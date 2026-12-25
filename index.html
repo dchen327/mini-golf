@@ -9,10 +9,15 @@
     <script>
       // While a new version is going live, a file can be missing for a moment. Try again a few times.
       addEventListener('error', function (e) {
-        var tag = e.target && e.target.tagName, n = +(new URLSearchParams(location.hash.slice(1)).get('retry') || 0)
-        if ((tag === 'SCRIPT' || tag === 'LINK') && n < 4) setTimeout(function () { location.hash = 'retry=' + (n + 1); location.reload() }, 1000 + n * 1000)
+        var tag = e.target && e.target.tagName
+        if (tag !== 'SCRIPT' && tag !== 'LINK') return
+        try {
+          var n = +(sessionStorage.getItem('retry') || 0)
+          sessionStorage.setItem('retry', n + 1)
+          if (n < 4) setTimeout(function () { location.reload() }, 1000 + n * 1000)
+        } catch (_) { /* Without a count it could reload forever. */ }
       }, true)
-      if (location.hash.indexOf('retry=') > 0) addEventListener('load', function () { setTimeout(function () { if (document.querySelector('canvas')) history.replaceState(null, '', location.pathname + location.search) }, 1000) })
+      addEventListener('load', function () { setTimeout(function () { try { if (document.querySelector('canvas')) sessionStorage.removeItem('retry') } catch (_) { /* Nothing to clear. */ } }, 1000) })
     </script>
   </head>
   <body>

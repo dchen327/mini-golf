@@ -2,11 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { Game, type GameState } from './game/Game.ts'
 import { COURSE, FRESH } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
+import { PRACTICE } from './sim/practice.ts'
 import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
 /** The first holes on the public site, easiest first, so new players learn one thing at a time: bouncing off walls, a slope, then water. */
 const STARTERS = ['Wild Switchback', 'Brave Bobsled', 'Crooked Switchyard']
+/** The user's favorite of all: always sixth. */
+const GEM = 'Crooked Subway', GEM_SPOT = 5
+/** Being tried out in god mode before it goes public. */
+const TUTORIAL = !PUBLIC, TAUGHT = 'mini-golf-tutorial'
+const met = () => { try { return !!localStorage.getItem(TAUGHT) } catch { return true } }
+
+/** A link straight to one hole, like #crooked-subway. It keeps working when the numbers change. */
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+const linked = () => COURSE.findIndex((h) => location.hash.length > 1 && slug(h.name) === location.hash.slice(1).toLowerCase())
 /** Turns text into a scrambled number. */
 function scramble(text: string) {
   let n = 7
@@ -18,15 +28,49 @@ function scramble(text: string) {
 function holesIn(shelf: Shelf, ratings: Ratings) {
   const all = COURSE.map((_, i) => i)
   if (shelf !== 'Favorites') return shelf === 'New' ? FRESH : all
-  const favorites = all.filter((i) => isFavorite(COURSE[i].name, ratings))
-  if (!PUBLIC) return favorites
+  // The same order and numbers here as on the public site. Newer favorites come after.
+  const favorites = all.filter((i) => isFavorite(COURSE[i].name, {}))
+  const newer = all.filter((i) => !favorites.includes(i) && isFavorite(COURSE[i].name, ratings))
   // The list itself decides the order: the same for everyone, and reshuffled whenever a favorite is added or removed.
   const deal = scramble(favorites.map((i) => COURSE[i].name).join())
   const place = new Map(favorites.map((i) => {
     const start = STARTERS.indexOf(COURSE[i].name)
     return [i, start < 0 ? scramble(deal + COURSE[i].name) : start - STARTERS.length]
   }))
-  return favorites.sort((a, b) => place.get(a)! - place.get(b)!)
+  favorites.sort((a, b) => place.get(a)! - place.get(b)!)
+  const gem = favorites.findIndex((i) => COURSE[i].name === GEM)
+  if (gem >= 0) favorites.splice(GEM_SPOT, 0, ...favorites.splice(gem, 1))
+  return [...favorites, ...newer]
+}
+
+/** The collection to start with. A hole someone was sent a link to is always in it. */
+function firstShelf(ratings: Ratings): { shelf: Shelf; list: number[]; start: number } {
+  const shelf = PUBLIC ? 'Favorites' : 'New', list = holesIn(shelf, ratings), start = linked()
+  if (start < 0 || list.includes(start)) return { shelf, list, start: start < 0 ? list[0] ?? 0 : start }
+  return PUBLIC ? { shelf, list: [...list, start], start } : { shelf: 'All', list: holesIn('All', ratings), start }
+}
+
+/** Go to a hole by number or name, or copy a link to this one. */
+function Picker({ list, spot, best, onGo, onClose, onLearn }: { list: number[]; spot: number; best: number[]; onGo: (spot: number) => void; onClose: () => void; onLearn?: () => void }) {
+  const [text, setText] = useState(''), [copied, setCopied] = useState(''), n = Number(text), good = Number.isInteger(n) && n >= 1 && n <= list.length
+  const link = `https://mini-golf-zen.vercel.app/#${slug(COURSE[list[spot]].name)}`
+  const copy = () => navigator.clipboard.writeText(link).then(() => setCopied('Link copied'), () => setCopied(link))
+  return (
+    <div className="veil" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <form className="card" role="dialog" aria-label="Choose a level" onSubmit={(e) => { e.preventDefault(); if (good) onGo(n - 1) }} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+        <button type="button" className="close" aria-label="Close" onClick={onClose}>×</button>
+        <label>Go to level
+          <input autoFocus inputMode="numeric" autoComplete="off" aria-label="Level number" placeholder={`1 to ${list.length}`} value={text} onChange={(e) => setText(e.target.value.replace(/\D/g, ''))} />
+        </label>
+        <button disabled={!good}>Go</button>
+        <select aria-label="Hole" value={spot} onChange={(e) => onGo(+e.target.value)}>
+          {list.map((hole, i) => <option key={hole} value={i}>{i + 1}. {COURSE[hole].name}{best[hole] ? ` ★ ${(best[hole] / 10).toFixed(1)}s` : ''}</option>)}
+        </select>
+        <button type="button" className="text" onClick={() => void copy()}>{copied || 'Copy a link to this level'}</button>
+        {onLearn && <button type="button" className="text" onClick={onLearn}>Play the tutorial</button>}
+      </form>
+    </div>
+  )
 }
 
 function Stars({ value, onRate }: { value?: Rating; onRate: (stars: Rating) => void }) {
@@ -46,26 +90,32 @@ export default function App() {
   const [state, setState] = useState<GameState | null>(null)
   const [ratings, setRatings] = useState(savedRatings)
   // The list is fixed when a collection is opened, so rating a hole doesn't move it.
-  const [{ shelf, list }, setShelf] = useState<{ shelf: Shelf; list: number[] }>(() => {
-    const first = PUBLIC ? 'Favorites' : 'New'
-    return { shelf: first, list: holesIn(first, ratings) }
-  })
+  const [first] = useState(() => firstShelf(ratings))
+  const [{ shelf, list }, setShelf] = useState<{ shelf: Shelf; list: number[] }>(first)
+  const [picking, setPicking] = useState(false)
+  const [asking, setAsking] = useState(() => TUTORIAL && !met())
 
   useEffect(() => {
     const g = new Game(canvas.current!, DEFAULT_TUNING, setState)
     game.current = g
-    g.load((PUBLIC ? holesIn('Favorites', {}) : FRESH)[0] ?? 0)
+    g.load(first.start)
+    if (linked() >= 0) history.replaceState(null, '', location.pathname + location.search)
+    // A link pasted into a page that's already open.
+    const onLink = () => { if (linked() >= 0) location.reload() }
+    window.addEventListener('hashchange', onLink)
     const onKey = (e: KeyboardEvent) => {
       // Leave Ctrl+R and Cmd+R to reload the page.
+      if (e.target instanceof HTMLInputElement) return
       if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) g.restart()
     }
     window.addEventListener('keydown', onKey)
     void sendRatings()
     return () => {
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('hashchange', onLink)
       g.destroy()
     }
-  }, [])
+  }, [first])
 
   const rate = (name: string, r: Rating) => {
     const next = { ...ratings, [name]: r }
@@ -80,6 +130,11 @@ export default function App() {
     setShelf({ shelf: next, list: holes })
     game.current?.load(holes[0])
   }
+  /** Remember that this player has seen the tutorial, or passed on it. */
+  const taught = () => { setAsking(false); try { localStorage.setItem(TAUGHT, 'done') } catch { /* Private browsing: it asks again next time. */ } }
+  const learn = () => { taught(); setPicking(false); game.current?.practice(1) }
+  const leave = () => { taught(); game.current?.load(index) }
+  const lesson = state?.practice ?? 0
   const spot = Math.max(0, list.indexOf(index))
   const go = (to: number) => game.current?.load(list[(to + list.length) % list.length])
   const name = COURSE[index].name
@@ -91,15 +146,42 @@ export default function App() {
   return (
     <>
       <canvas ref={canvas} className={state?.aiming ? 'aiming' : ''} />
-      {state && (
+      {state && lesson > 0 && (
+        <>
+          <header><nav><span className="count">Tutorial {lesson} of {PRACTICE.length}</span></nav></header>
+          {!state.done && (
+            <div className="coach">
+              <p role="status">{{ '': PRACTICE[lesson - 1].text, more: 'So close! Drag a bit further', less: 'Too hard! Drag a bit less', aim: 'Copy the moving finger' }[state.tip]}</p>
+              <button className="text" onClick={leave}>Skip</button>
+            </div>
+          )}
+          {state.done && (
+            <div className="result" role="status">
+              <h1>{lesson < PRACTICE.length ? 'Nice shot!' : 'You’ve got it!'}</h1>
+              {lesson === PRACTICE.length && <p>Every level can be done in one shot. If you miss, just try again.</p>}
+              <button onClick={() => { if (lesson < PRACTICE.length) game.current?.practice(lesson + 1); else leave() }}>{lesson < PRACTICE.length ? 'Next' : 'Start playing'}</button>
+            </div>
+          )}
+        </>
+      )}
+      {asking && !lesson && (
+        <div className="veil" onClick={(e) => { if (e.target === e.currentTarget) leave() }}>
+          <div className="card" role="dialog" aria-label="Tutorial">
+            <button className="close" aria-label="Close" onClick={leave}>×</button>
+            <h1>New here?</h1>
+            <p>Learn how to shoot in two quick levels.</p>
+            <button onClick={learn}>Play the tutorial</button>
+            <button className="text" onClick={leave}>Skip to the levels</button>
+          </div>
+        </div>
+      )}
+      {picking && state && !lesson && <Picker list={list} spot={spot} best={state.best} onClose={() => setPicking(false)} onLearn={TUTORIAL ? learn : undefined} onGo={(to) => { setPicking(false); go(to) }} />}
+      {state && !lesson && (
         <>
           <header>
             <nav aria-label="Holes">
               <button className="dot" aria-label="Previous hole" onClick={() => go(spot - 1)}>‹</button>
-              <select aria-label="Hole" value={spot} onChange={(e) => { go(+e.target.value); e.target.blur() }}>
-                {list.map((hole, i) => <option key={hole} value={i}>{i + 1}. {COURSE[hole].name}{state.best[hole] ? ` ★ ${clock(state.best[hole])}` : ''}</option>)}
-              </select>
-              <span className="count" aria-hidden="true">{state.best[index] ? '★ ' : ''}{spot + 1} of {list.length}</span>
+              <button className="count" aria-label={`Level ${spot + 1} of ${list.length}. Choose a level`} onClick={() => setPicking(true)}>{state.best[index] ? '★ ' : ''}{spot + 1} of {list.length}</button>
               <button className="dot" aria-label="Next hole" onClick={() => go(spot + 1)}>›</button>
             </nav>
             <p>

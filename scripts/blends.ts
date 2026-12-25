@@ -3,7 +3,7 @@
 // Its cup goes on the path of a real shot, and that shot has to be forgiving
 // before any time is spent on a plain way beside it.
 import { analyze, loopTime, rateRoutes, sketch, type Route } from '../src/sim/analyze.ts'
-import { type Hole, type Vec, type Wall, type Wrecker, wreckerAt, DEFAULT_TUNING as T, MILL_SIDE, USED, newWorld, shoot } from '../src/sim/physics.ts'
+import { type Hole, type Vec, type Wall, type Wrecker, wreckerAt, BALL_R, DEFAULT_TUNING as T, MILL_SIDE, USED, newWorld, shoot } from '../src/sim/physics.ts'
 import { type Draft, type Rng, UP, arc, arrows, between, blank, bridge, cannon, carry, echo, fence, grind, ice, lake, pick, rad, rng, room, slide, spin, tidy, v, walled } from '../src/sim/recipes.ts'
 
 /** `at`: what the interesting shot aims for first. `must`: everything it has to use. `kind`: what makes it the interesting way. */
@@ -159,10 +159,17 @@ const IDEAS = {
     const s = pick(r, [-1, 1]), w = river(r, s, 92, 102), to = v(50 + s * between(r, -10, 26), w.top - between(r, 8, 12)), from = v(50 + s * between(r, 14, 32), w.low + between(r, 11, 17)), deep = between(r, 28, 38)
     return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [w.zone, arrows(50, w.top - 16 - deep / 2, 90, deep, pick(r, [0, Math.PI]), between(r, 90, 160))], pipes: [{ from, to, angle: UP + rad(between(r, -35, 35)) }] }, at: from, must: U.pipe | U.slope, kind: U.pipe, low: w.top - 14, plain: w.plain, gate: w.gate }
   },
-  /** Smash the window, and a curved mirror behind the cup sends the ball home. */
+  /**
+   * Smash the window, and a curved mirror sends the ball home. The window is well off to the side, or the
+   * ball has to come off a side wall first. Straight ahead was too obvious, so the cup isn't behind the window.
+   */
   showroom(r: Rng): Idea {
-    const s = pick(r, [-1, 1]), tee = teeNear(r), y = between(r, 88, 104), x = 50 + s * between(r, 8, 26), half = between(r, 12, 16), cup = v(between(r, 34, 66), between(r, 40, 58))
-    return { h: { ...blank, tee, cup, outline: room(r), panes: [{ a: v(x - half, y), b: v(x + half, y), r: 1.4 }], curbs: [echo(tee, cup, between(r, 11, 20), -between(r, 40, 90), between(r, 40, 90))], walls: fence(y, [{ x, half }]) }, at: v(x, y), must: U.pane | U.mirror, kind: U.pane, low: y - 14, plain: wall(y, x, half, s), gate: { y, s: -s } }
+    const s = pick(r, [-1, 1]), tee = teeNear(r), y = between(r, 88, 106), half = between(r, 11, 15), bank = r() < 0.6
+    // Coming off a wall loses some sideways speed, so the ball seems to come from a point this far beyond it.
+    const side = 50 - s * (45 - BALL_R), from = bank ? v(side + (side - tee.x) * (1 - T.bounceLoss), tee.y) : tee
+    const x = 50 + s * between(r, bank ? -12 : 14, 27), at = bank ? v(side, tee.y - ((tee.y - y) * (side - tee.x)) / (side - tee.x + (side - x) / (1 - T.bounceLoss))) : v(x, y)
+    const cup = v(50 - s * between(r, -4, 30), between(r, 26, 66))
+    return { h: { ...blank, tee, cup, outline: room(r), panes: [{ a: v(x - half, y), b: v(x + half, y), r: 1.4 }], curbs: [echo(from, cup, between(r, 9, 22), -between(r, 25, 95), between(r, 25, 95))], walls: fence(y, [{ x, half }]) }, at, must: U.pane | U.mirror, kind: U.pane, low: y - 14, plain: wall(y, x, half, s), gate: { y, s: 0 } }
   },
   /** A rail that lets go on to ice, so the ball glides a long way. */
   icerail(r: Rng): Idea {

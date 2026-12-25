@@ -4,10 +4,10 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 25 December 2026: 83 holes are in New. They're shuffled, with the two already rated (Cheeky Skimmer 5, Sly Secret Passage 4) last. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
+- 25 December 2026: 75 holes are in New, shuffled, with the reworked Wild Showroom first. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
 - 14 of the 18 record, pond and brick holes are rated and are now favorites: 4 stars for Grand Jukebox, Golden Skipping Stone and Hidden Chimney, 5 for the rest.
 - The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21, 31, 61, 71 and 81 are used. Add `-f pairs=skip+hill,carousel+wind` to search only some.
-- The public site has 100 favorites, updated on 25 December 2026 with 14 new ones and Dizzy Icebound.
+- The public site has 108 favorites, updated on 25 December 2026. Crooked Subway is the user's favorite so far and is always sixth (`GEM` in `src/App.tsx`).
 - Never found a good layout for `stargate`, `cannonball`, `asteroid`, `crater`, `pinballpipe`, `echoes`, `snake`, `icebreaker` or `skatepark`, nor most grid pairs with a propeller or bumper finish.
 - Grid pairs left out because an easy shot skips the finish: jump with bumper, goalie, mirror or curl; trapdoor with bumper, ice or mirror; turning bridge with hollow, mirror or ice; portal with magnet, hollow or ice; windmill with mirror or ice. One-way doors act like plain gaps, so none were used.
 - The computer now gives Linux 12 processors (8 GB of memory). `npm run hunt` and `npm run shots` use them all; a full `shots` check takes about 40 seconds.
@@ -35,6 +35,9 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- Tapping the level count opens a box to type a number, pick a name, or copy a link like `#crooked-subway`. Links work for every hole on the public site, even ones not in favorites. Numbers change when favorites change, links don't. Favorites has the same numbers in god mode and in public.
+- The tutorial (`src/sim/practice.ts`, two practice holes) is only in god mode until the user approves it. To make it public, set `TUTORIAL` to true in `src/App.tsx`.
+- Wild Showroom got 3 stars because the window, gold wall and cup were in one line. The `showroom` recipe now puts the window off to the side, or needs a bank first.
 - Never shake the screen. Bounces, broken glass, bricks and cannons used to, and the user disliked it (Wild Showroom, 3 stars). Use sound and flying bits instead.
 - After adding holes, run `npm run mix` to shuffle everything in New, with holes that share an obstacle kept apart. Name any already rated ones so they go last: `npm run mix -- "Cheeky Skimmer"`. New holes no longer go first as a block.
 - The reveal only shows shots that also have a blue patch in the winning shots circle (`clearPatches`). Sleepy Music Box used to reveal one too tiny to draw.

@@ -44,11 +44,8 @@ header select {
 header select:focus-visible { outline: 3px solid #fff; }
 nav { display: inline-flex; gap: 4px; }
 .dot { width: 44px; font-size: 26px; padding: 0; background: none; color: #0d2450; pointer-events: auto; border-radius: 50%; }
-/* The hole picker sits unseen on top of the count, so tapping the count opens it. */
-nav { position: relative; align-items: center; }
-nav select { position: absolute; inset: 0 48px; width: auto; height: 44px; opacity: 0; font-size: 16px; }
-.count { min-width: 116px; padding: 7px 14px; border-radius: 18px; background: #1d2f63; color: #fff; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
-nav select:focus-visible + .count { outline: 3px solid #fff; }
+nav { align-items: center; }
+.count { min-width: 116px; min-height: 40px; pointer-events: auto; padding: 7px 14px; border-radius: 18px; background: #1d2f63; color: #fff; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 footer {
   position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom));
@@ -63,6 +60,26 @@ footer .plain:only-child { margin: 0 auto; }
 .result .stars { margin-bottom: 14px; }
 .result .stars button { width: 44px; margin: 0; color: #ffffff40; font-size: 34px; }
 .result .stars .lit { color: #ffd23f; }
+
+.veil { position: fixed; inset: 0; z-index: 2; background: #0d245066; }
+.card {
+  position: fixed; left: 50%; top: 42%; translate: -50% -50%; width: min(300px, 86vw); padding: 22px 20px 12px;
+  border-radius: 22px; background: #1d2f63; text-align: center;
+}
+.card h1 { margin-bottom: 6px; font-size: 26px; font-weight: 900; }
+.card p { margin-bottom: 16px; }
+.card label { display: block; margin-bottom: 8px; font-weight: 800; }
+.card input, .card select { height: 46px; border: 0; border-radius: 14px; background: #fff; color: #0d2450; font: inherit; font-size: 17px; font-weight: 800; text-align: center; }
+.card input { display: inline-block; width: 100%; margin-top: 8px; }
+.card select { width: 100%; margin-top: 12px; padding: 0 10px; font-size: 16px; }
+.card > button:not(.text, .close) { width: 100%; }
+.card :focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.close { position: absolute; right: 4px; top: 4px; width: 44px; padding: 0; background: none; color: #fff; font-size: 26px; }
+.text { background: none; color: #ffd23f; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.card .text { display: block; margin: 4px auto 0; }
+.coach { position: fixed; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); text-align: center; pointer-events: none; }
+.coach p { width: max-content; max-width: 94vw; margin: 0 auto; padding: 8px 18px; border-radius: 16px; background: #1d2f63; font-size: 17px; font-weight: 800; }
+.coach .text { pointer-events: auto; color: #0d2450; }
 
 .result {
   position: fixed; left: 50%; top: 50%; translate: -50% -50%;

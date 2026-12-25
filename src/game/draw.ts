@@ -594,6 +594,23 @@ export function drawPaths(c: Ctx, paths: Vec[][]) {
   })
 }
 
+/** A finger slowly pulling back and letting go, over and over, to show how it's done. */
+export function drawLesson(c: Ctx, ball: Vec, shot: { angle: number; power: number }, pull: number, time: number) {
+  const t = (time % 4) / 4, k = Math.min(1, Math.max(0, (t - 0.12) / 0.5)), far = k * k * (3 - 2 * k)
+  c.save()
+  c.globalAlpha = 0.85 * Math.min(1, t / 0.1, Math.max(0, (0.84 - t) / 0.08))
+  if (far > 0.05) drawAim(c, ball, shot.angle, shot.power * far, pull)
+  const len = 4 + pull * shot.power * far
+  c.beginPath()
+  c.arc(ball.x - Math.cos(shot.angle) * len, ball.y - Math.sin(shot.angle) * len, 6, 0, 7)
+  c.fillStyle = 'rgba(255,255,255,0.75)'
+  c.strokeStyle = '#1d2f63'
+  c.lineWidth = 1
+  c.fill()
+  c.stroke()
+  c.restore()
+}
+
 /** `wins` turns the dots green: letting go now would sink it. */
 export function drawAim(c: Ctx, ball: Vec, angle: number, power: number, pull: number, wins = false) {
   const dx = Math.cos(angle), dy = Math.sin(angle)

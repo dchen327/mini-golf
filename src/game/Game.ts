@@ -2,6 +2,7 @@ import { type Ball, type Hole, type Tuning, type Vec, type World, CUP_R, cannonA
 import { type RatedMap, loadShots, savedShots } from '../sim/shots.ts'
 import { easiest } from '../sim/review.ts'
 import { COURSE } from '../sim/course.ts'
+import { PRACTICE } from '../sim/practice.ts'
 import * as draw from './draw.ts'
 import { sound, unlockSound } from './sound.ts'
 
@@ -22,6 +23,10 @@ export interface GameState {
   revealed: boolean
   /** After an ace: looking at the winning paths, with the result kept. */
   review: boolean
+  /** Which tutorial hole this is, counting from 1. 0 on the real course. */
+  practice: number
+  /** What was off about the last tutorial shot. */
+  tip: '' | 'more' | 'less' | 'aim'
 }
 
 interface Aim { angle: number; power: number }
@@ -35,7 +40,7 @@ const MOUSE_TRAVEL = 1.4
 const CONFETTI = ['#ffd23f', '#ef3d64', '#3da9fc', '#fff', '#b15cff']
 
 export class Game {
-  state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, busy: false, aiming: false, map: null, revealed: false, review: false }
+  state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, busy: false, aiming: false, map: null, revealed: false, review: false, practice: 0, tip: '' }
 
   private hole: Hole = COURSE[0]
   private world: World
@@ -50,6 +55,7 @@ export class Game {
   /** The path of the last shot. Where it was pulled from is left for the player to remember. */
   private ghost: Vec[] | null = null
   private recording: Vec[] | null = null
+  private last: Aim = { angle: 0, power: 0 }
   private streak: Vec[] = []
   private bits: Bit[] = []
   private sinkAge = 0
@@ -106,11 +112,22 @@ export class Game {
   // ---- Controls used by the interface ----
 
   load(index: number) {
-    this.hole = COURSE[index]
+    this.set({ index, practice: 0 })
+    this.open(COURSE[index])
+  }
+
+  /** Play a tutorial hole, counting from 1. */
+  practice(n: number) {
+    this.set({ practice: n, tip: '' })
+    this.open(PRACTICE[n - 1].hole)
+  }
+
+  private open(hole: Hole) {
+    this.hole = hole
     this.world = newWorld(this.hole, this.tuning)
     this.ghost = this.drag = null
     this.bits = this.swing = this.recoil = this.squash = []
-    this.set({ index, revealed: false })
+    this.set({ revealed: false })
     this.paintCourse()
     this.restart()
     void this.refreshMap()
@@ -246,6 +263,7 @@ export class Game {
     if (moving(this.ball) || this.ball.sunk) return
     if (!aim) { this.set({ busy: false }); return }
     this.set({ tries: this.state.tries + 1 })
+    this.last = aim
     this.launch(aim)
   }
   private cancel = () => {
@@ -345,8 +363,18 @@ export class Game {
     } else if (was) {
       this.recording = null
       if (b.sunk) this.sunk()
-      else this.toTee()
+      else {
+        this.toTee()
+        if (this.state.practice) this.set({ tip: this.judge() })
+      }
     }
+  }
+
+  /** What to change about a tutorial shot that missed. */
+  private judge() {
+    const { shot } = PRACTICE[this.state.practice - 1], off = this.last.angle - shot.angle
+    if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > 0.12) return 'aim'
+    return this.last.power < shot.power ? 'more' : 'less'
   }
 
   private fire(i: number, time: number) {
@@ -379,11 +407,11 @@ export class Game {
   private sunk() {
     sound.sink()
     navigator.vibrate?.(35)
-    const { tenths, best, index } = this.state
+    const { tenths, best, index, practice } = this.state
     this.drag = null
     sound.ace()
     for (let i = 0; i < 70; i++) this.burst(this.hole.cup.x, this.hole.cup.y, 60, CONFETTI[i % CONFETTI.length], 1.4)
-    this.set({ done: true, busy: false, best: best.map((s, i) => (i === index && (!s || tenths < s) ? Math.max(1, tenths) : s)) })
+    this.set({ done: true, busy: false, best: practice ? best : best.map((s, i) => (i === index && (!s || tenths < s) ? Math.max(1, tenths) : s)) })
   }
 
   private animate(dt: number) {
@@ -480,6 +508,7 @@ export class Game {
       c.fillStyle = `rgba(255,255,255,${0.22 + 0.12 * pulse})`
       c.fill()
     }
+    if (this.state.practice && onTee && !this.drag) draw.drawLesson(c, at, PRACTICE[this.state.practice - 1].shot, pull, time)
     draw.drawStreak(c, this.streak)
     if (aim) draw.drawAim(c, at, aim.angle, aim.power, pull, wins)
     if (aim && this.mapLayer) draw.drawMapDot(c, hole.tee, aim.angle, aim.power, wins)
