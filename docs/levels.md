@@ -26,6 +26,10 @@ The first 10 holes with records, ponds and bricks (25 December 2026) got eight 5
 - The obstacle shows what it does without words: arrows for spin, ripples for skipping, bricks that look breakable.
 - It comes from real life or a well-known game, so people already know how it should behave.
 - **The plain way needs a bank first.** If a plain bridge or gap sits between the ball and the hole, everyone aims at it and never looks at the interesting way, even when it only works 70% of the time (Hidden Hatch Hill, 3 stars).
+- **Glass needs a reason.** Just hitting through a window is boring (Wild Showroom, 3 stars). Good glass makes power a choice: bounce off it softly, or break it but not at full power. The best find: smash the window, then kiss a second pane into the hole, and full power breaks both.
+- **Nothing funnels everything in.** A gold ellipse round the hole made every shot go in.
+- **Easy to see counts, not just easy to hit.** Tipsy Tractor Beam's pipe had far more winning shots than its bridge, but the bridge still felt easier, because a pipe and a magnet are harder to picture.
+- **A windmill needs more than waiting for a gap.** Timing it alone is boring (Hidden Mill Hill, dropped).
 - It feels zen. Decorations drift slowly, and there are few moving parts.
 - Lots of empty grass. Nothing overlaps, and the cup is easy to spot.
 

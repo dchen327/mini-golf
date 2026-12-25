@@ -4,7 +4,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 25 December 2026: 47 holes are in New: the reworked Grand Loop Shot and Tipsy Weathercock first, then shuffled, then four rated 3 that still need work (Wild Showroom, Tipsy Shop Window, Hidden Mill Hill, Tipsy Tractor Beam; the user hasn't said why). 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
+- 25 December 2026: 46 holes are in New: the reworked Wild Showroom, Tipsy Shop Window, Tipsy Tractor Beam, Grand Loop Shot and Tipsy Weathercock first, then shuffled. Hidden Mill Hill was dropped as boring. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
 - 14 of the 18 record, pond and brick holes are rated and are now favorites: 4 stars for Grand Jukebox, Golden Skipping Stone and Hidden Chimney, 5 for the rest.
 - The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21, 31, 61, 71 and 81 are used. Add `-f pairs=skip+hill,carousel+wind` to search only some.
 - The public site has 131 favorites, updated on 25 December 2026. Crooked Subway is the user's favorite so far and is always sixth (`GEM` in `src/App.tsx`).
@@ -35,6 +35,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- `touch.ts` in the test tools finds holes where glass works both ways (smash one pane, kiss the next). About one good hole a minute per core pair.
 - Fixed a real bug: after a flight the ball only checked the outer walls for a while, so it could sink into a curved wall and get thrown out the other side, 27 units away (Grand Loop Shot, 1 star). `jumps.ts` in the test tools looks for this on every hole. Landing right on top of a wall still pushes the ball up to 10 units, about 1 shot in 300 on some jump holes.
 - Read the ratings again right before swapping reworked holes in. The user had rated nine of them 4 or 5 in the meantime, so those kept their old layout. A bridge you aim at isn't always bad: Dizzy Gangway has one and got 5.
 - Dropped for having no good bridge: Cheeky Swing Hill, Bouncy Boomerang, Brave Ice Keeper, Quiet Pendulum, Quiet Updraft. They're in git before this change.
