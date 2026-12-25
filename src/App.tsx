@@ -5,10 +5,19 @@ import { DEFAULT_TUNING } from './sim/physics.ts'
 import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
+/** A scrambled number for each name, so the public order is mixed up but the same for everyone. */
+function shuffled(name: string) {
+  let n = 7
+  for (const c of name) n = Math.imul(n ^ c.charCodeAt(0), 0x5bd1e995) ^ (n >>> 13)
+  return Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) >>> 0
+}
+
 /** The holes in a collection, as positions in COURSE. */
 function holesIn(shelf: Shelf, ratings: Ratings) {
   const all = COURSE.map((_, i) => i)
-  return shelf === 'New' ? FRESH : shelf === 'All' ? all : all.filter((i) => isFavorite(COURSE[i].name, ratings))
+  if (shelf !== 'Favorites') return shelf === 'New' ? FRESH : all
+  const favorites = all.filter((i) => isFavorite(COURSE[i].name, ratings))
+  return PUBLIC ? favorites.sort((a, b) => shuffled(COURSE[a].name) - shuffled(COURSE[b].name)) : favorites
 }
 
 function Stars({ value, onRate }: { value?: Rating; onRate: (stars: Rating) => void }) {
