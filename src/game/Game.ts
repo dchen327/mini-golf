@@ -39,6 +39,9 @@ const DEAD_ZONE = 14
 const MOUSE_TRAVEL = 1.4
 const CONFETTI = ['#ffd23f', '#ef3d64', '#3da9fc', '#fff', '#b15cff']
 
+/** How much of a slip is left after each tick: nearly gone after a fifth of a second. */
+const SLIP = Math.exp(-DT * 15)
+
 export class Game {
   state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, busy: false, aiming: false, map: null, revealed: false, review: false, practice: 0, tip: '' }
 
@@ -46,6 +49,8 @@ export class Game {
   private world: World
   private ball: Ball
   private prev: Vec
+  /** How far the ball is drawn from where it really is. A ball that lands on top of a wall is pushed off it at once, so this lets it be seen sliding off. */
+  private slip: Vec = { x: 0, y: 0 }
   private ticks = 0
   private leftover = 0
   private lastFrame = 0
@@ -88,6 +93,7 @@ export class Game {
     this.world = newWorld(this.hole, tuning)
     this.ball = newBall(this.hole.tee)
     this.prev = this.hole.tee
+    this.slip = { x: 0, y: 0 }
     canvas.addEventListener('pointerdown', this.down)
     canvas.addEventListener('pointermove', this.move)
     canvas.addEventListener('pointerup', this.up)
@@ -146,6 +152,7 @@ export class Game {
   private toTee() {
     this.ball = newBall(this.hole.tee)
     this.prev = this.hole.tee
+    this.slip = { x: 0, y: 0 }
     this.streak = []
     this.sinkAge = 0
     this.set({ busy: !!this.drag })
@@ -302,7 +309,18 @@ export class Game {
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
     const { air, tube, kicks, pressed, gun, ride, warped, broken, tilts } = b
+    const speed = Math.hypot(b.vx, b.vy)
     step(this.world, b, time, this.hit)
+    this.slip.x *= SLIP
+    this.slip.y *= SLIP
+    if (tube <= 0 && b.tube <= 0 && !ride && !b.ride && b.warped === warped) {
+      const dx = b.x - this.prev.x - b.vx * DT, dy = b.y - this.prev.y - b.vy * DT
+      if (Math.hypot(b.x - this.prev.x, b.y - this.prev.y) > Math.max(speed, Math.hypot(b.vx, b.vy)) * DT + 1) {
+        this.slip.x -= dx
+        this.slip.y -= dy
+        this.prev = { x: b.x - b.vx * DT, y: b.y - b.vy * DT }
+      }
+    }
     if (gun && !b.gun) this.fire(gun - 1, time)
     else if (b.air > air) {
       const i = this.hole.trampolines?.findIndex((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.r + 3) ?? -1
@@ -353,7 +371,7 @@ export class Game {
     const is = moving(b)
     if (is) {
       if (this.ticks % 4 === 0 && b.tube <= 0) {
-        this.streak.push({ x: b.x, y: b.y })
+        this.streak.push({ x: b.x + this.slip.x, y: b.y + this.slip.y })
         if (this.streak.length > 14) this.streak.shift()
         this.recording?.push({ x: b.x, y: b.y })
       }
@@ -480,7 +498,7 @@ export class Game {
     const { hole, ball: b } = this
     const time = (this.ticks - 1) * DT + this.leftover
     const f = this.leftover / DT
-    const at = { x: this.prev.x + (b.x - this.prev.x) * f, y: this.prev.y + (b.y - this.prev.y) * f }
+    const at = { x: this.prev.x + (b.x - this.prev.x) * f + this.slip.x, y: this.prev.y + (b.y - this.prev.y) * f + this.slip.y }
 
     c.setTransform(1, 0, 0, 1, 0, 0)
     c.clearRect(0, 0, this.canvas.width, this.canvas.height)

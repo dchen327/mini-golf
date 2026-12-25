@@ -35,6 +35,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- A cannon must drop the ball on open grass, never on a rail or curve. Landing on one pushes the ball off in a single tick, which looks like a bug (Grand Loop Shot, reported twice). `loops.ts` now requires at least 8 units of roll first. `slip` in `Game.ts` also draws the ball sliding off smoothly on every hole; it changes only the drawing, not the physics.
 - `touch.ts` in the test tools finds holes where glass works both ways (smash one pane, kiss the next). About one good hole a minute per core pair.
 - Fixed a real bug: after a flight the ball only checked the outer walls for a while, so it could sink into a curved wall and get thrown out the other side, 27 units away (Grand Loop Shot, 1 star). `jumps.ts` in the test tools looks for this on every hole. Landing right on top of a wall still pushes the ball up to 10 units, about 1 shot in 300 on some jump holes.
 - Read the ratings again right before swapping reworked holes in. The user had rated nine of them 4 or 5 in the meantime, so those kept their old layout. A bridge you aim at isn't always bad: Dizzy Gangway has one and got 5.
