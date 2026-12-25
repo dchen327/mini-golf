@@ -35,6 +35,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- Never shake the screen. Bounces, broken glass, bricks and cannons used to, and the user disliked it (Wild Showroom, 3 stars). Use sound and flying bits instead.
 - After adding holes, run `npm run mix` to shuffle everything in New, with holes that share an obstacle kept apart. Name any already rated ones so they go last: `npm run mix -- "Cheeky Skimmer"`. New holes no longer go first as a block.
 - The reveal only shows shots that also have a blue patch in the winning shots circle (`clearPatches`). Sleepy Music Box used to reveal one too tiny to draw.
 - For a second or two during a deploy, the page can ask for a file that was just replaced (404). A small script in `index.html` reloads the page a few times when that happens.

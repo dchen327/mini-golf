@@ -53,7 +53,6 @@ export class Game {
   private streak: Vec[] = []
   private bits: Bit[] = []
   private sinkAge = 0
-  private shake = 0
   /** How far open each one-way door is, 0-1. */
   private swing: number[] = []
   /** How far each cannon has sprung back from its last shot, 0-1. */
@@ -306,12 +305,10 @@ export class Game {
     if (b.broken !== broken && this.hole.panes![b.broken.findIndex((x, i) => x && !broken[i])]?.brick) {
       sound.crumble()
       navigator.vibrate?.(25)
-      this.shake = 0.9
       for (let i = 0; i < 22; i++) this.burst(b.x, b.y - 3, 50, i % 3 ? '#f0783c' : '#8a3517', 1.6)
     } else if (b.broken !== broken) {
       sound.smash()
       navigator.vibrate?.(35)
-      this.shake = 1.2
       for (let i = 0; i < 26; i++) this.burst(b.x, b.y, 60, i % 3 ? '#d8f4ff' : '#fff', 1.3)
     }
     if (b.tilts.some((t, i) => Math.abs(t) === 1 && Math.abs(tilts[i] ?? -1) < 1)) { sound.thud(); navigator.vibrate?.(20) }
@@ -357,7 +354,6 @@ export class Game {
     navigator.vibrate?.(45)
     this.recoil = [...this.recoil]
     this.recoil[i] = 1
-    this.shake = 1.6
     const o = this.hole.cannons![i], a = cannonAngle(o, time), x = o.c.x + Math.cos(a) * 13, y = o.c.y + Math.sin(a) * 13
     for (let k = 0; k < 26; k++) {
       this.burst(x, y, 26, k % 5 ? ['#fff', '#e8e8ee', '#cfd3de'][k % 3] : '#ffb03a', 2.6)
@@ -372,7 +368,6 @@ export class Game {
     if (strength < 0.03) return
     sound.wall(strength)
     if (strength > 0.25) navigator.vibrate?.(Math.round(12 * strength))
-    this.shake = Math.max(this.shake, strength > 0.5 ? strength * 0.8 : 0)
     for (let i = 0; i < 7 * strength; i++) this.burst(x, y, 35 * strength, '#fff6d8', 0.7)
   }
 
@@ -395,7 +390,6 @@ export class Game {
     if (this.state.aiming !== !!this.drag) this.set({ aiming: !!this.drag })
     if (this.ball.sunk) this.sinkAge += dt
     if (!moving(this.ball)) this.streak.shift()
-    this.shake *= Math.exp(-14 * dt)
     this.swing = this.swing.map((s) => s * Math.exp(-7 * dt))
     this.squash = this.squash.map((s) => (s ?? 0) * Math.exp(-6 * dt))
     this.recoil = this.recoil.map((s) => (s ?? 0) * Math.exp(-6 * dt))
@@ -450,9 +444,8 @@ export class Game {
 
     c.setTransform(1, 0, 0, 1, 0, 0)
     c.clearRect(0, 0, this.canvas.width, this.canvas.height)
-    const sx = (Math.random() - 0.5) * this.shake * this.scale, sy = (Math.random() - 0.5) * this.shake * this.scale
-    c.drawImage(this.course, sx, sy)
-    c.setTransform(this.scale, 0, 0, this.scale, this.origin.x + sx, this.origin.y + sy)
+    c.drawImage(this.course, 0, 0)
+    c.setTransform(this.scale, 0, 0, this.scale, this.origin.x, this.origin.y)
     c.lineCap = c.lineJoin = 'round'
 
     draw.drawSlopes(c, hole, time)
