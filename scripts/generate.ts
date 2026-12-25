@@ -242,7 +242,7 @@ else {
       for (const b of r.best) console.log(`   ${b.score.toFixed(2)} ${b.note}`)
     }
   }
-  await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, next))
+  await Promise.all(Array.from({ length: Math.min(10, availableParallelism()) }, next))
   const pack: Hole[] = COURSE.slice(HOLES.length)
   const taken = new Set(COURSE.map((h) => h.name))
   const before = pack.length

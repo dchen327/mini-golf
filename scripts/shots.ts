@@ -42,7 +42,7 @@ if (job === 'one') {
 } else {
   const hash = (path: string) => createHash('sha1').update(readFileSync(at(path))).digest('hex')
   const physics = hash('../src/sim/physics.ts'), analyser = hash('../src/sim/analyze.ts'), rules = `${physics}-${analyser}`
-  const old = load(), [was, how] = (old?.rules ?? '').split('-'), cores = Math.min(4, availableParallelism())
+  const old = load(), [was, how] = (old?.rules ?? '').split('-'), cores = Math.min(10, availableParallelism())
   // The analyser decides how shots are grouped, so replaying can't vouch for a change to it.
   const kept = job === 'all' || !old || how !== analyser ? [] : COURSE.flatMap((h, i) => (old.holes[h.name]?.key === holeKey(h) ? [i] : []))
   const good = new Set(was === physics || !kept.length ? kept : (await Promise.all(Array.from({ length: cores }, (_, k) => {

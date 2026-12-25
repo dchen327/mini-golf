@@ -7,7 +7,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 - 25 December 2026: 16 new holes are in New, waiting for ratings. They come from `npm run blend -- <kind> <seconds>` (kinds are in `scripts/blends.ts`) and add two new obstacles, portals and breakable glass.
 - Dizzy Icebound got 5 stars. Add it to `ratings.json` with the next favorites update, and drop the `OPENER` pin then too. The public site was left alone because a friend is testing it.
 - No good layout yet for `stargate`, `cannonball`, `asteroid`, `crater` (all cannons), `pinballpipe`, `echoes`, `snake`, `icebreaker` or `skatepark`. Cannon holes mostly fail on the plain bridge.
-- Searching is limited by processor cores. `.wslconfig` on the Windows side gives Linux only 2 of the laptop's 20 threads.
+- Searching is limited by processor cores. `.wslconfig` was raised from 2 to 12 processors on 25 December 2026; it takes effect after `wsl --shutdown`. Run `nproc` to check, then run about 10 searches or tests at once, watching memory (8 GB).
 - Still without a good layout: `pipeline` (pipe into a sticky wall), `millpond` (windmill into a sticky wall), `ricochet` (cannon into a bumper), `toboggans` (sticky slide into a bumper). The interesting route fails before any bridge is tried, so change those recipes rather than searching longer.
 
 ## Decisions
@@ -25,6 +25,10 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 - Cheeky Half Pipe: the bridge was no use, so every win was the rail.
 - River current and conveyor belts: the same as arrow slopes.
 - Sticky wall past a turning bridge: an ellipse from the pivot to the cup worked far better.
+
+## Test tools
+
+Throwaway test scripts (play every new hole in a browser, look for escapes, draw candidates, check each piece matters) are kept in `~/.cache/mini-golf-tools`, because a restart can clear the temporary folder. Run `npm install` there first. `JOBS` sets how many searches `blend.sh` runs at once.
 
 ## Traps for whoever tests
 
