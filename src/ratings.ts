@@ -9,7 +9,16 @@ const KEY = 'mini-golf-ratings', SENT = `${KEY}-sent`, PLAYER = `${KEY}-player`
 export const PUBLIC = location.hostname === 'mini-golf-zen.vercel.app' || new URLSearchParams(location.search).has('public')
 
 /** Holes reworked since they were rated, so they need a fresh opinion. Raise the number after another rework. */
-const REWORKED: Record<string, number> = { 'Dizzy Comet': 1, 'Golden River': 1, 'Bouncy Backflip': 1, 'Dizzy Mudslide': 1, 'Quiet Lookout': 1, 'Dizzy Gorge': 2, 'Swift Bumpers': 3, 'Golden Watchman': 1, 'Sly Mogul Run': 1 }
+const REWORKED: Record<string, number> = { 'Dizzy Comet': 1, 'Golden River': 1, 'Bouncy Backflip': 1, 'Dizzy Mudslide': 1, 'Quiet Lookout': 1, 'Dizzy Gorge': 2, 'Swift Bumpers': 3, 'Golden Watchman': 1, 'Sly Mogul Run': 1, 'Tipsy Big Bang': 1, 'Swift Bombardier': 1 }
+/** Favorites added to the public site since it opened, newest round first. They come before the rest, so friends coming back see them first. */
+const ROUNDS = [
+  ['Bouncy Mirage', 'Grand Trident', 'Bouncy Skipping Stone', 'Sleepy Sheep Track', 'Hidden Glissade', 'Bouncy Twin Skaters', 'Sly Harbor', 'Grand Moonscape'],
+  ['Tipsy Polar Bear', 'Crooked Zamboni', 'Grand Delta', 'Cheeky Beachhead', 'Grand Cold Beach', 'Crooked Big Air', 'Lucky Punchbowl', 'Brave Weave', 'Lucky Expressway'],
+]
+export function round(name: string) {
+  const i = ROUNDS.findIndex((names) => names.includes(name))
+  return i < 0 ? ROUNDS.length : i
+}
 const FIRST_FIVE = ['Dizzy Comet', 'Golden River', 'Bouncy Backflip', 'Dizzy Mudslide', 'Quiet Lookout']
 
 /** Ratings made in this browser. */

@@ -1,5 +1,5 @@
 // Canvas drawing. Everything here is in course units; Game sets the transform.
-import { type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, cannonAngle } from '../sim/physics.ts'
+import { type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
 import { type AceMap, angleAt, powerAt } from '../sim/analyze.ts'
 
 export const COURSE_W = 100
@@ -140,6 +140,22 @@ function drawGround(c: Ctx, hole: Hole) {
     const sides = chuteWalls(o)
     for (const w of sides) line(c, w.a, w.b, w.r * 2 + 0.6, '#8f5f33', 1.6)
     for (const w of sides) line(c, w.a, w.b, w.r * 2 + 0.6, CREAM)
+  }
+  // Soft walls look like foam, with a stripe that runs the way you can ride.
+  for (const { points } of hole.curbs ?? []) {
+    const path = new Path2D(), low = new Path2D()
+    points.forEach((p) => { path.lineTo(p.x, p.y); low.lineTo(p.x, p.y + 1.6) })
+    c.save()
+    c.lineWidth = CURB_R * 2
+    c.strokeStyle = '#0f7f86'
+    c.stroke(low)
+    c.strokeStyle = '#2cc7c9'
+    c.stroke(path)
+    c.setLineDash([0.1, 4.2])
+    c.lineWidth = 1.7
+    c.strokeStyle = '#d6fbf7'
+    c.stroke(path)
+    c.restore()
   }
   for (const m of hole.magnets ?? []) {
     for (const f of [1, 0.75, 0.5]) {
@@ -719,30 +735,44 @@ export function drawMills(c: Ctx, hole: Hole, time: number) {
   }
 }
 
-/** Where each cannon would land the ball right now. Under the ball. */
-export function drawTargets(c: Ctx, hole: Hole, time: number) {
-  for (const o of hole.cannons ?? []) {
-    const a = cannonAngle(o, time), x = o.c.x + Math.cos(a) * o.reach, y = o.c.y + Math.sin(a) * o.reach
-    c.lineWidth = 0.8
-    if (o.period) {
-      // The arc it sweeps along.
+/** The strip each cannon can land the ball on, and a target where it will land once it's loaded. Under the ball. */
+export function drawTargets(c: Ctx, hole: Hole, time: number, b: Ball, pace: number) {
+  hole.cannons?.forEach((o, i) => {
+    const loaded = b.gun === i + 1, [near, far] = CANNON_RANGE
+    turned(c, { c: o.c, angle: cannonAngle(o, time) }, () => {
+      const from = o.reach * near, to = o.reach * far, wide = (d: number) => 2.5 + (d / to) * 2
       c.beginPath()
-      c.arc(o.c.x, o.c.y, o.reach, o.angle - (o.swing ?? 0), o.angle + (o.swing ?? 0))
-      c.setLineDash([0.1, 3])
-      c.lineWidth = 1.2
-      c.strokeStyle = 'rgba(255,255,255,0.7)'
-      c.stroke()
-      c.setLineDash([])
-    }
-    for (const [r, color] of [[5.2, '#ef3d4f'], [3.6, '#fff'], [2, '#ef3d4f']] as const) {
-      c.beginPath()
-      c.arc(x, y, r, 0, 7)
-      c.globalAlpha = 0.85
-      c.fillStyle = color
+      c.moveTo(from, -wide(from))
+      c.lineTo(to, -wide(to))
+      c.arc(to, 0, wide(to), -Math.PI / 2, Math.PI / 2)
+      c.lineTo(from, wide(from))
+      c.arc(from, 0, wide(from), Math.PI / 2, -Math.PI / 2)
+      c.fillStyle = 'rgba(255,255,255,0.16)'
       c.fill()
-      c.globalAlpha = 1
-    }
-  }
+      c.lineWidth = 0.7
+      c.strokeStyle = 'rgba(255,255,255,0.6)'
+      c.stroke()
+      // Arrows grow with distance: hit it harder to land further up.
+      for (let k = 0; k < 4; k++) {
+        const x = from + ((k + 0.5) * (to - from)) / 4, r = 1.2 + k * 0.5
+        c.beginPath()
+        c.moveTo(x - r * 0.6, -r)
+        c.lineTo(x + r * 0.6, 0)
+        c.lineTo(x - r * 0.6, r)
+        c.lineWidth = 1
+        c.strokeStyle = 'rgba(255,255,255,0.8)'
+        c.stroke()
+      }
+      if (!loaded) return
+      const x = cannonReach(o, Math.hypot(b.vx, b.vy), pace)
+      for (const [r, color] of [[5.2, '#ef3d4f'], [3.6, '#fff'], [2, '#ef3d4f']] as const) {
+        c.beginPath()
+        c.arc(x, 0, r, 0, 7)
+        c.fillStyle = color
+        c.fill()
+      }
+    })
+  })
 }
 
 /** Over the ball, which sits in the barrel until the fuse burns down. `fuse`: seconds left if loaded, `kick`: recoil, 0-1. */
@@ -791,4 +821,111 @@ export function drawCannons(c: Ctx, hole: Hole, time: number, gun: number, fuse:
       }
     })
   })
+}
+
+/** Trapdoors, turning bridges and trampolines, under the ball. `squash`: how far each trampoline is pushed in, 0-1. */
+export function drawDecks(c: Ctx, hole: Hole, time: number, squash: number[]) {
+  for (const o of hole.traps ?? []) {
+    const k = trapTime(o, time), soon = SHUT - k
+    // How far it hangs open, 0-1. It drops fast and swings back up a little before it can hold a ball.
+    const open = k < SHUT ? 0 : Math.min(1, (k - SHUT) * o.period / 0.12, (1 - k) * o.period / 0.3)
+    const shake = soon > 0 && soon * o.period < 0.7 ? Math.sin(time * 70) * 0.5 : 0
+    turned(c, o, () => {
+      // Posts on the banks show where the doors are, even while they're open.
+      for (const x of [-1, 1]) for (const y of [-1, 1]) {
+        c.beginPath()
+        c.arc((x * o.h) / 2, y * (o.w / 2 + 1.2), 1.7, 0, 7)
+        c.fillStyle = shake ? '#ffb03a' : open > 0 ? '#ef4a5f' : '#fbe6bd'
+        c.fill()
+      }
+      const long = (o.h / 2) * (1 - 0.82 * open)
+      for (const side of [-1, 1]) {
+        const x = side < 0 ? -o.h / 2 : o.h / 2 - long
+        c.fillStyle = open ? '#8a5a26' : '#d9a05b'
+        c.fillRect(x, -o.w / 2 + shake, long, o.w)
+        c.fillStyle = 'rgba(110,60,20,0.55)'
+        for (let i = 1; i < 4; i++) c.fillRect(x + (long * i) / 4 - 0.3, -o.w / 2 + shake, 0.6, o.w)
+        c.strokeStyle = shake ? '#ffb03a' : '#8a4f1d'
+        c.lineWidth = 0.9
+        c.strokeRect(x, -o.w / 2 + shake, long, o.w)
+      }
+    })
+  }
+  for (const o of hole.turners ?? []) {
+    const deck = { c: o.c, w: o.w, h: o.len * 2, angle: turnerAngle(o, time) }
+    // The ring its ends sweep round.
+    c.beginPath()
+    if (o.swing) for (const end of [0, Math.PI]) { c.moveTo(o.c.x + Math.cos(o.angle + end - o.swing) * o.len, o.c.y + Math.sin(o.angle + end - o.swing) * o.len); c.arc(o.c.x, o.c.y, o.len, o.angle + end - o.swing, o.angle + end + o.swing) }
+    else c.arc(o.c.x, o.c.y, o.len, 0, 7)
+    c.setLineDash([0.1, 3])
+    c.lineWidth = 1.2
+    c.strokeStyle = 'rgba(255,255,255,0.6)'
+    c.stroke()
+    c.setLineDash([])
+    drawPlanks(c, deck)
+    turned(c, deck, () => {
+      for (const side of [-1, 1]) {
+        const y = side * (o.w / 2 + RAIL)
+        line(c, { x: -o.len, y }, { x: o.len, y }, RAIL * 2, '#c23349', 0.8)
+        line(c, { x: -o.len, y }, { x: o.len, y }, RAIL * 2, '#ef4a5f')
+      }
+      c.beginPath()
+      c.arc(0, 0, 2, 0, 7)
+      c.fillStyle = '#8a4f1d'
+      c.fill()
+    })
+  }
+  hole.trampolines?.forEach((o, i) => {
+    const dip = squash[i] ?? 0, bob = Math.sin(time * 2 + i * 2) * 0.3
+    const disc = (r: number, dy: number, fill: string) => { c.beginPath(); c.arc(o.c.x, o.c.y + dy + bob, r, 0, 7); c.fillStyle = fill; c.fill() }
+    disc(o.r + 0.6, 1.8, 'rgba(10,40,110,0.4)')
+    disc(o.r, 0, '#fff')
+    // Striped rim.
+    for (let k = 0; k < 8; k += 2) {
+      c.beginPath()
+      c.arc(o.c.x, o.c.y + bob, o.r - 1, (k * Math.PI) / 4, ((k + 1) * Math.PI) / 4)
+      c.lineWidth = 2
+      c.strokeStyle = '#ff7a2f'
+      c.stroke()
+    }
+    disc(o.r - 2, 0, '#2b2f63')
+    disc((o.r - 2) * (1 - 0.35 * dip), dip * 1.2, dip > 0.05 ? '#5a62c4' : '#3c4390')
+    c.beginPath()
+    c.arc(o.c.x, o.c.y + bob + dip * 1.2, (o.r - 2) * 0.45, 0, 7)
+    c.lineWidth = 0.7
+    c.strokeStyle = 'rgba(255,255,255,0.55)'
+    c.stroke()
+  })
+}
+
+/** Grind rails stand above everything, with the ball on top. */
+export function drawGrinds(c: Ctx, hole: Hole, time: number) {
+  for (const { points } of hole.grinds ?? []) {
+    const path = new Path2D(), low = new Path2D()
+    points.forEach((p, i) => { path[i ? 'lineTo' : 'moveTo'](p.x, p.y); low[i ? 'lineTo' : 'moveTo'](p.x + 0.8, p.y + 3) })
+    c.lineWidth = 4
+    c.strokeStyle = 'rgba(10,50,40,0.22)'
+    c.stroke(low)
+    for (const [width, color] of [[4.6, '#5b2a86'], [3.4, '#a45be0'], [1.4, '#5b2a86']] as const) {
+      c.lineWidth = width
+      c.strokeStyle = color
+      c.stroke(path)
+    }
+    // Glints run the way it carries you.
+    c.setLineDash([3, 9])
+    c.lineDashOffset = -time * 14
+    c.lineWidth = 0.9
+    c.strokeStyle = 'rgba(255,255,255,0.85)'
+    c.stroke(path)
+    c.setLineDash([])
+    c.lineDashOffset = 0
+    const [p, q] = points
+    turned(c, { c: p, angle: Math.atan2(q.y - p.y, q.x - p.x) }, () => {
+      // An open mouth, as wide as the catch.
+      for (const side of [-1, 1]) {
+        line(c, { x: -4.5, y: side * 6 }, { x: 3, y: side * 1.6 }, 2.6, '#5b2a86', 0.8)
+        line(c, { x: -4.5, y: side * 6 }, { x: 3, y: side * 1.6 }, 1.6, '#ffd23f')
+      }
+    })
+  }
 }

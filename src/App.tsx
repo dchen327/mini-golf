@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Game, type GameState } from './game/Game.ts'
 import { COURSE, FRESH } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
-import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
+import { round, PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
 /** A scrambled number for each name, so the public order is mixed up but the same for everyone. */
@@ -17,7 +17,7 @@ function holesIn(shelf: Shelf, ratings: Ratings) {
   const all = COURSE.map((_, i) => i)
   if (shelf !== 'Favorites') return shelf === 'New' ? FRESH : all
   const favorites = all.filter((i) => isFavorite(COURSE[i].name, ratings))
-  return PUBLIC ? favorites.sort((a, b) => shuffled(COURSE[a].name) - shuffled(COURSE[b].name)) : favorites
+  return PUBLIC ? favorites.sort((a, b) => round(COURSE[a].name) - round(COURSE[b].name) || shuffled(COURSE[a].name) - shuffled(COURSE[b].name)) : favorites
 }
 
 function Stars({ value, onRate }: { value?: Rating; onRate: (stars: Rating) => void }) {
@@ -112,7 +112,7 @@ export default function App() {
           )}
           {state.done && state.review && (
             <div className="review">
-              <p><strong>{result}</strong><br />White dots: your shot. Lines: other ways in</p>
+              <p><strong>{result}</strong></p>
               <button className="plain" onClick={() => void game.current?.setReview(false)}>Back</button>
               <button className="plain" onClick={() => game.current?.restart()}>Again</button>
               {next}

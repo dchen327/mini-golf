@@ -1,6 +1,6 @@
 // Each recipe turns random numbers into a hole of one style. Most results are
 // poor; scripts/generate.ts scores them and keeps the best.
-import { type Cannon, type Bumper, type Chute, type Gate, MAGNET_R, MILL_SIDE, chuteWalls, millWalls, type Hole, type Pipe, type Slider, type Spinner, type Vec, type Wall, type Zone, BALL_R, CUP_R, MOUTH, USED, DEFAULT_TUNING, newWorld, shoot } from './physics.ts'
+import { CANNON_RANGE, curbWalls, type Cannon, type Rail, type Turner, CATCH, type Bumper, type Chute, type Gate, MAGNET_R, MILL_SIDE, chuteWalls, millWalls, type Hole, type Pipe, type Slider, type Spinner, type Vec, type Wall, type Zone, BALL_R, CUP_R, MOUTH, USED, DEFAULT_TUNING, newWorld, shoot } from './physics.ts'
 import { ellipse } from './holes.ts'
 
 export type Rng = () => number
@@ -1055,9 +1055,9 @@ function expressway(r: Rng): Draft {
 }
 
 /** Where a cannon's shot comes down, f from -1 to 1 across its swing. */
-function lands(o: Cannon, f = 0) {
-  const a = o.angle + f * (o.swing ?? 0)
-  return v(o.c.x + Math.cos(a) * o.reach, o.c.y + Math.sin(a) * o.reach)
+function lands(o: Cannon, f = 0, far = 1) {
+  const a = o.angle + f * (o.swing ?? 0), d = o.reach * far
+  return v(o.c.x + Math.cos(a) * d, o.c.y + Math.sin(a) * d)
 }
 const cannon = (c: Vec, to: Vec, swing = 0, period = 0): Cannon => ({ c, angle: Math.atan2(to.y - c.y, to.x - c.x), reach: apart(c, to), ...(period && { swing, period, phase: 0 }) })
 
@@ -1074,7 +1074,15 @@ function cannonade(r: Rng): Draft {
   // The cup goes where the ball rolls to after landing.
   let last: Vec | null = null
   const o = h.cannons![0], ghost = newWorld({ ...h, cup: v(-99, -99), name: '' }, DEFAULT_TUNING)
-  for (let k = 0; k < 40 && !last; k++) shoot(ghost, h.tee, r() * Math.PI * 2, between(r, 0.5, 1), 0, (b) => { if (b.used & USED.cannon && b.air <= 0 && !b.gun && Math.hypot(b.vx, b.vy) > 60 && apart(b, o.c) > 20) last = v(b.x, b.y) })
+  for (let k = 0; k < 40 && !last; k++) {
+    let hits = -1
+    shoot(ghost, h.tee, r() * Math.PI * 2, between(r, 0.4, 0.95), 0, (b) => {
+      if (!(b.used & USED.cannon) || b.air > 0 || b.gun || apart(b, o.c) < 20) return
+      // Only after a bounce, or any power would do.
+      if (hits < 0) hits = b.bounces
+      if (b.bounces > hits && Math.hypot(b.vx, b.vy) > 50) last = v(b.x, b.y)
+    })
+  }
   return above({ ...h, cup: last ?? v(-99, -99) }, y - wide / 2 - 10)
 }
 
@@ -1221,6 +1229,107 @@ function serpentine(r: Rng): Draft {
   return above(cupAfter(r, h, v(h.chutes![0].points[0].x, low + wide / 2 + 3), USED.chute), high - wide / 2 - 9)
 }
 
+/** A grind rail, sometimes with a full loop part way along. */
+function grind(a: Vec, from: number, b: Vec, to: number, loop = 0): Rail {
+  const { points } = slide(a, from, b, to, 0)
+  if (!loop) return { points }
+  const p = points[8], t = Math.atan2(points[9].y - points[7].y, points[9].x - points[7].x), turn = Math.sign(loop), big = Math.abs(loop)
+  const c = v(p.x - Math.sin(t) * loop, p.y + Math.cos(t) * loop)
+  const ring = Array.from({ length: 23 }, (_, i) => { const k = t - (turn * Math.PI) / 2 + (turn * (i + 1) * Math.PI) / 12; return v(c.x + Math.cos(k) * big, c.y + Math.sin(k) * big) })
+  return { points: [...points.slice(0, 9), ...ring, ...points.slice(8)] }
+}
+
+/** Ride a looping rail over the lake and out sideways, or bank off a tilted bridge. */
+function coaster(r: Rng): Draft {
+  const y = between(r, 82, 92), wide = between(r, 26, 36), s = pick(r, [-1, 1]), low = y + wide / 2, top = y - wide / 2
+  const a = v(50 + s * between(r, 14, 30), low + between(r, 9, 14)), b = v(50 + s * between(r, -26, 10), top - between(r, 10, 24))
+  const h: Draft = {
+    ...blank, tee: v(between(r, 34, 66), 148), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    grinds: [grind(a, UP + rad(s * between(r, -25, 25)), b, UP - rad(s * between(r, 20, 100)), r() < 0.75 ? pick(r, [-1, 1]) * between(r, 7, 10) : 0)],
+    bridges: [walled(50 - s * between(r, 18, 30), y, wide, between(r, 13, 16), rad(between(r, -28, 28)))],
+  }
+  return above(cupAfter(r, h, a, USED.grind), top - 12)
+}
+
+/** Two rails that cross in mid air, so each comes out on the far side. */
+function crossover(r: Rng): Draft {
+  const y = between(r, 84, 94), wide = between(r, 24, 34), low = y + wide / 2, top = y - wide / 2
+  const one = (s: number, loop: number) => grind(v(50 + s * between(r, 16, 28), low + between(r, 9, 14)), UP + rad(s * between(r, -10, 20)), v(50 - s * between(r, 10, 28), top - between(r, 9, 26)), UP - rad(s * between(r, -15, 75)), loop)
+  const h: Draft = {
+    ...blank, tee: v(between(r, 40, 60), 148), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    grinds: [one(-1, 0), one(1, r() < 0.5 ? pick(r, [-1, 1]) * between(r, 7, 9) : 0)],
+    walls: r() < 0.6 ? [{ a: v(50 - 9, top - 34), b: v(50 + 9, top - 34), r: 2.5 }] : [],
+  }
+  return above(cupAfter(r, h, pick(r, h.grinds!).points[0], USED.grind), top - 12)
+}
+
+const spin = (r: Rng, x: number, y: number, wide: number, swing: number): Turner => {
+  const w = between(r, 14, 17), len = swing ? (wide / 2 + 5) / Math.cos(swing) + (w / 2) * Math.tan(swing) : wide / 2 + between(r, 8, 11)
+  return { c: v(x, y), len, w, angle: swing ? UP : UP + between(r, 0, 3), period: swing ? between(r, 5, 6.5) : between(r, 5.5, 7.5), ...(swing && { swing, phase: 0 }) }
+}
+/** Swing bridge: always open, but where it lets you off depends on when you get there. */
+function drawspan(r: Rng): Draft {
+  const y = between(r, 84, 94), wide = between(r, 24, 32), s = pick(r, [-1, 1]), top = y - wide / 2
+  const h: Draft = {
+    ...blank, tee: v(between(r, 36, 64), 149), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    turners: [spin(r, 50 + s * between(r, 4, 14), y, wide, rad(between(r, 18, 30)))],
+    bridges: [walled(50 - s * between(r, 28, 33), y, wide, between(r, 12, 14), rad(between(r, -14, 14)))],
+  }
+  return above(cupAfter(r, h, v(h.turners![0].c.x, y + wide / 2), USED.turner), top - 16)
+}
+/** A bridge that never stops turning, so half the time there's no way on. */
+function turntable(r: Rng): Draft {
+  const y = between(r, 84, 94), wide = between(r, 20, 27), s = pick(r, [-1, 1]), top = y - wide / 2
+  const h: Draft = {
+    ...blank, tee: v(between(r, 36, 64), 149), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    turners: [spin(r, 50 + s * between(r, 6, 16), y, wide, 0)],
+    bridges: [walled(50 - s * between(r, 28, 33), y, wide, between(r, 12, 14), rad(between(r, -14, 14)))],
+  }
+  return above(cupAfter(r, h, v(h.turners![0].c.x, y + wide / 2), USED.turner), top - 16)
+}
+
+/** Two trapdoors that take turns, so there's always one to use, then a second river. */
+function trapdoors(r: Rng): Draft {
+  const low = between(r, 98, 106), high = between(r, 58, 64), wide = between(r, 18, 24), two = r() < 0.6, period = between(r, 3.6, 4.8)
+  const h: Draft = {
+    ...blank, tee: v(between(r, 40, 60), 148), cup: v(0, 0), outline: room(r), zones: [lake(low, wide), ...(two ? [lake(high, 15)] : [])],
+    traps: [0, 1].map((i) => ({ ...bridge(i ? between(r, 66, 78) : between(r, 22, 34), low, wide, between(r, 18, 23)), period, phase: i / 2 })),
+    ...(two && { bridges: [bridge(between(r, 20, 34), high, 15, between(r, 18, 23)), bridge(between(r, 66, 80), high, 15, between(r, 18, 23))] }),
+    walls: two ? [] : [{ a: v(between(r, 36, 44), between(r, 58, 70)), b: v(between(r, 56, 64), between(r, 58, 70)), r: 2.5 }],
+  }
+  return above(cupAfter(r, h, v(h.traps![0].c.x, low), USED.trap), two ? high - 16 : low - 40)
+}
+
+/** Off a ramp and across the lake in hops, or the long bridge. Hop length is all power. */
+function trampolines(r: Rng): Draft {
+  const count = pick(r, [1, 2, 2]), hop = between(r, 27, count > 1 ? 32 : 40), s = pick(r, [-1, 1]), low = between(r, 112, 118), lean = rad(-s * between(r, 0, 24)), x = 50 + s * between(r, 10, 28)
+  const ramp = { c: v(x, low + 11), w: 20, h: 12, angle: UP + lean }, dx = Math.cos(ramp.angle), dy = Math.sin(ramp.angle)
+  // It takes off as it rolls on to the ramp.
+  const at = (d: number) => v(ramp.c.x + dx * (d - 6), ramp.c.y + dy * (d - 6)), wide = low - at(hop * count).y + between(r, 12, 15), y = low - wide / 2
+  const h: Draft = {
+    ...blank, tee: v(between(r, 36, 64), 149), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)], ramps: [ramp],
+    trampolines: Array.from({ length: count }, (_, i) => ({ c: at(hop * (i + 1)), r: between(r, 8.5, 10) })),
+    bridges: [walled(50 - s * between(r, 22, 32), y, wide, between(r, 13, 16), rad(between(r, -12, 12)))],
+  }
+  return above(cupAfter(r, h, ramp.c, USED.jump | USED.trampoline), y - wide / 2 - 9)
+}
+
+/** Part of a circle, in degrees: 180 is its left side, 270 its top. */
+const arc = (c: Vec, big: number, from: number, to: number) => ({ points: Array.from({ length: 25 }, (_, i) => { const a = rad(from + ((to - from) * i) / 24); return v(c.x + Math.cos(a) * big, c.y + Math.sin(a) * big) }) })
+
+/** Cross on one side and ride a soft wall round to the cup, or cross on the other and bank it in. */
+function wallride(r: Rng): Draft {
+  const y = between(r, 98, 108), wide = between(r, 17, 24), top = y - wide / 2, s = pick(r, [-1, 1]), big = between(r, 24, 34)
+  const c = v(50 + s * between(r, -6, 10), top - between(r, 12, 24) - big * 0.3), x = c.x + s * (big - between(r, 6, 14))
+  // Starts on the outside, runs over the top and lets go on the way down the far side.
+  const span = between(r, 120, 215), h: Draft = {
+    ...blank, tee: v(between(r, 36, 64), 148), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    curbs: [s < 0 ? arc(c, big, 172, 172 + span) : arc(c, big, 8, 8 - span)],
+    bridges: [bridge(Math.max(18, Math.min(82, x)), y, wide, between(r, 16, 20)), walled(50 - s * between(r, 22, 32), y, wide, between(r, 13, 16), rad(between(r, -24, 24)))],
+  }
+  return above(cupAfter(r, h, v(h.bridges![0].c.x, y), USED.bridge | USED.curb), top - 9)
+}
+
 /** Drop extra gimmicks into the free space of a hole. */
 function addExtras(r: Rng, h: Draft): Draft {
   const spinners = [...h.spinners], pads = [...h.pads], walls = [...h.walls]
@@ -1252,7 +1361,7 @@ function addExtras(r: Rng, h: Draft): Draft {
   return { ...h, spinners, pads, walls }
 }
 
-export const RECIPES = { zigzag, propeller, slingshot, pinball, whisper, sprint, bumpers, pipes, sidewind, volcano, orbit, splash, shutters, frostbite, mousetrap, funfair, stunt, rocket, leapfrog, island, hopscotch, landslide, comet, summit, rapids, crossing, moguls, drawgate, waterslide, windtunnel, icejump, chute, pass, chimney, roundabout, climb, moat, carousel, lakepipe, guard, detour, kickback, dunes, switchyard, railway, viaduct, toboggan, luge, lightswitch, trigger, drawbridge, sandbar, windmill, compass, ferry, snowslide, signals, slalom, icebreaker, gondola, bobrun, bunker, glacier, islandhop, flipper, curling, delta, punchbowl, crosswinds, iceisland, beachhead, skijump, skater, foothill, expressway, cannonade, broadside, howitzer, glissade, doublejump, duet, patchwork, sandbank, harbor, icebound, craters, trident, sidehill, serpentine }
+export const RECIPES = { zigzag, propeller, slingshot, pinball, whisper, sprint, bumpers, pipes, sidewind, volcano, orbit, splash, shutters, frostbite, mousetrap, funfair, stunt, rocket, leapfrog, island, hopscotch, landslide, comet, summit, rapids, crossing, moguls, drawgate, waterslide, windtunnel, icejump, chute, pass, chimney, roundabout, climb, moat, carousel, lakepipe, guard, detour, kickback, dunes, switchyard, railway, viaduct, toboggan, luge, lightswitch, trigger, drawbridge, sandbar, windmill, compass, ferry, snowslide, signals, slalom, icebreaker, gondola, bobrun, bunker, glacier, islandhop, flipper, curling, delta, punchbowl, crosswinds, iceisland, beachhead, skijump, skater, foothill, expressway, cannonade, broadside, howitzer, glissade, doublejump, duet, patchwork, sandbank, harbor, icebound, craters, trident, sidehill, serpentine, coaster, crossover, drawspan, turntable, trapdoors, trampolines, wallride }
 export type Style = keyof typeof RECIPES
 
 const FIRST = ['Crooked', 'Lucky', 'Sneaky', 'Wild', 'Sleepy', 'Dizzy', 'Hidden', 'Golden', 'Bouncy', 'Sly', 'Brave', 'Tipsy', 'Swift', 'Quiet', 'Cheeky', 'Grand']
@@ -1345,6 +1454,13 @@ const LAST: Record<Style, string[]> = {
   trident: ['Trident', 'Three Ways', 'Crossfire'],
   sidehill: ['Sidehill', 'Leaning Tower', 'Sheep Track'],
   serpentine: ['Serpentine', 'Helter Skelter', 'Water Park'],
+  coaster: ['Loop the Loop', 'Rollercoaster', 'Half Pipe'],
+  crossover: ['Crossover', 'Monorail', 'Spaghetti Junction'],
+  drawspan: ['Swing Bridge', 'Weathervane', 'Metronome'],
+  turntable: ['Turntable', 'Merry-Go-Round', 'Clockwork'],
+  trapdoors: ['Trapdoor', 'Booby Trap', 'Plank Walk'],
+  trampolines: ['Trampoline', 'Lily Pads', 'Bouncy Castle'],
+  wallride: ['Wall Ride', 'Skate Bowl', 'Velodrome'],
   sprint: ['Dash', 'Sprint', 'Arrow', 'Keyhole', 'Express'],
 }
 
@@ -1369,6 +1485,11 @@ function mirrored(h: Draft): Draft {
     ...(h.gates && { gates: h.gates.map((o) => ({ ...o, a: m(o.a), b: m(o.b), move: v(-o.move.x, o.move.y) })) }),
     ...(h.mills && { mills: h.mills.map((o) => ({ ...move(o), speed: -o.speed, phase: -o.phase })) }),
     ...(h.magnets && { magnets: h.magnets.map(move) }),
+    ...(h.grinds && { grinds: h.grinds.map((o) => ({ points: o.points.map(m) })) }),
+    ...(h.turners && { turners: h.turners.map((o) => ({ ...flip(move(o)), ...(o.swing ? { phase: (o.phase ?? 0) + Math.PI } : { period: -o.period }) })) }),
+    ...(h.curbs && { curbs: h.curbs.map((o) => ({ points: o.points.map(m) })) }),
+    ...(h.traps && { traps: h.traps.map((o) => flip(move(o))) }),
+    ...(h.trampolines && { trampolines: h.trampolines.map(move) }),
     ...(h.cannons && { cannons: h.cannons.map((o) => ({ ...flip(move(o)), ...(o.period && { phase: (o.phase ?? 0) + Math.PI }) })) }),
     tee: m(h.tee), cup: m(h.cup), outline: h.outline.map(m).reverse(),
     walls: h.walls.map((w) => ({ a: m(w.a), b: m(w.b), r: w.r })),
@@ -1385,7 +1506,8 @@ export function make(style: Style, seed: number, combo = false): Hole | null {
     if (!tidy(h)) return null
     h = addExtras(r, h)
   }
-  h = openUp(h, () => ({ x: between(r, 14, 86), half: between(r, 7.5, 9) }))
+  // These come with their own two ways across.
+  if (!h.grinds && !h.turners && !h.traps && !h.trampolines) h = openUp(h, () => ({ x: between(r, 14, 86), half: between(r, 7.5, 9) }))
   if (r() < 0.5) h = mirrored(h)
   // Three or more blades come round quickly, so keep them slow enough to time.
   h = { ...h, spinners: h.spinners.map((s) => (s.arms > 2 ? { ...s, speed: Math.sign(s.speed) * Math.min(Math.abs(s.speed), 1.3) } : s)) }
@@ -1410,7 +1532,7 @@ function tidy(h: Draft) {
     for (const { a, b } of loops) if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) k = !k
     return k
   }
-  const built = [...(h.chutes ?? []).flatMap(chuteWalls), ...(h.mills ?? []).flatMap(millWalls)]
+  const built = [...(h.curbs ?? []).flatMap(curbWalls), ...(h.chutes ?? []).flatMap(chuteWalls), ...(h.mills ?? []).flatMap(millWalls)]
   const gates = (h.gates ?? []).flatMap(({ a, b, r, move }: Gate) => [{ a, b, r }, { a: v(a.x + move.x, a.y + move.y), b: v(b.x + move.x, b.y + move.y), r }])
   const all = [...loops, ...h.walls, ...built]
   // Small round things need room for a ball to pass between them.
@@ -1426,10 +1548,18 @@ function tidy(h: Draft) {
   if (!spots.every((o, i) => inside(o.c) && toWall(o.c, all) > o.r + 2 && apart(o.c, h.tee) > o.r + 12 && apart(o.c, h.cup) > o.r + 9
     && spots.every((q, j) => j === i || apart(o.c, q.c) > o.r + q.r + 6))) return false
   if (wet(h.tee) || wet(h.cup)) return false
+  // Rails can cross over anything, but both ends need open ground.
+  for (const { points } of h.grinds ?? []) {
+    const a = points[0], b = points[points.length - 1]
+    if (!points.every((p) => inside(p) && toWall(p, loops) > 4) || [a, b].some((p) => wet(p) || toWall(p, all) < CATCH + 2 || apart(p, h.cup) < 14) || apart(a, h.tee) < 13) return false
+    if ((h.grinds ?? []).some((o) => o.points !== points && (apart(o.points[0], a) < 20 || apart(o.points[o.points.length - 1], b) < 14))) return false
+  }
+  for (const o of h.turners ?? []) if (!inside(o.c) || toWall(o.c, all) < o.len + 3 || [h.tee, h.cup].some((p) => apart(p, o.c) < o.len + 11)) return false
+  if (!(h.trampolines ?? []).every((o) => inside(o.c) && toWall(o.c, all) > o.r + 1)) return false
   // Cannons land the ball on the course, whichever way they point.
   for (const o of h.cannons ?? []) for (const f of [-1, 0, 1]) {
     const p = lands(o, f)
-    if (!inside(p) || toWall(p, loops) < 7 || wet(p) || toWall(p, h.walls) < 5) return false
+    if (!inside(p) || toWall(p, loops) < 7 || wet(p) || toWall(p, h.walls) < 5 || toWall(lands(o, f, CANNON_RANGE[1]), loops) < 5 || !inside(lands(o, f, CANNON_RANGE[1]))) return false
   }
   if (!built.every((w) => inside(w.a) && inside(w.b)) || !gates.every((w) => inside(w.a) && inside(w.b) && toWall(h.cup, [w]) > CUP_R + 1 && toWall(h.tee, [w]) > 10)) return false
   // Slides need room for the ball at both ends, and must not touch each other or the course.

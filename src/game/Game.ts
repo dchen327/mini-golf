@@ -56,6 +56,8 @@ export class Game {
   private swing: number[] = []
   /** How far each cannon has sprung back from its last shot, 0-1. */
   private recoil: number[] = []
+  /** The same for trampolines. */
+  private squash: number[] = []
   private onPad = false
 
   private scale = 1
@@ -104,7 +106,7 @@ export class Game {
     this.hole = COURSE[index]
     this.world = newWorld(this.hole, this.tuning)
     this.ghost = this.drag = null
-    this.bits = this.swing = this.recoil = []
+    this.bits = this.swing = this.recoil = this.squash = []
     this.set({ index, revealed: false })
     this.paintCourse()
     this.restart()
@@ -245,10 +247,21 @@ export class Game {
     const time = this.ticks * DT
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
-    const { air, tube, kicks, pressed, gun } = b
+    const { air, tube, kicks, pressed, gun, ride } = b
     step(this.world, b, time, this.hit)
     if (gun && !b.gun) this.fire(gun - 1, time)
-    else if (b.air > air) sound.jump()
+    else if (b.air > air) {
+      const i = this.hole.trampolines?.findIndex((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.r + 3) ?? -1
+      if (i < 0) sound.jump()
+      else {
+        sound.boing()
+        navigator.vibrate?.(20)
+        this.squash = [...this.squash]
+        this.squash[i] = 1
+      }
+    }
+    if (b.ride > ride) { sound.clank(); navigator.vibrate?.(15) }
+    if (b.ride && this.ticks % 5 === 0) { sound.grind(); this.burst(b.x, b.y, 34, this.ticks % 10 ? '#ffd23f' : '#fff', 1.1) }
     if (b.pressed !== pressed) { sound.button(); navigator.vibrate?.(20) }
     if (b.kicks > kicks) { sound.kick(); navigator.vibrate?.(20) }
     if (b.tube > tube) { if (b.gun) sound.fuse(); else sound.pipe(); this.streak = [] }
@@ -329,6 +342,7 @@ export class Game {
     if (!moving(this.ball)) this.streak.shift()
     this.shake *= Math.exp(-14 * dt)
     this.swing = this.swing.map((s) => s * Math.exp(-7 * dt))
+    this.squash = this.squash.map((s) => (s ?? 0) * Math.exp(-6 * dt))
     this.recoil = this.recoil.map((s) => (s ?? 0) * Math.exp(-6 * dt))
     for (const p of this.bits) {
       p.x += p.vx * dt
@@ -388,9 +402,10 @@ export class Game {
 
     draw.drawSlopes(c, hole, time)
     draw.drawMovers(c, hole, b, time)
+    draw.drawDecks(c, hole, time, this.squash)
     draw.drawMagnets(c, hole, time)
     draw.drawPads(c, hole, time)
-    draw.drawTargets(c, hole, time)
+    draw.drawTargets(c, hole, time, b, this.tuning.pace)
     draw.drawCup(c, hole.cup)
 
     const aim = moving(b) || b.sunk ? null : this.aim
@@ -424,7 +439,7 @@ export class Game {
     if (b.sunk) {
       const k = Math.min(1, this.sinkAge / 0.22)
       if (k < 1) draw.drawBall(c, { x: b.x + (hole.cup.x - b.x) * k, y: b.y + (hole.cup.y - b.y) * k }, 1 - 0.5 * k)
-    } else if (b.tube <= 0 && b.air <= 0) draw.drawBall(c, at, draw.heightScale(hole, at))
+    } else if (b.tube <= 0 && b.air <= 0 && !b.ride) draw.drawBall(c, at, draw.heightScale(hole, at))
 
     draw.drawSpinners(c, hole, time)
     draw.drawSliders(c, hole, time)
@@ -432,6 +447,8 @@ export class Game {
     draw.drawGates(c, hole, b)
     draw.drawMills(c, hole, time)
     draw.drawCannons(c, hole, time, b.gun, b.tube, this.recoil)
+    draw.drawGrinds(c, hole, time)
+    if (b.ride) draw.drawBall(c, at, 1.08, 0.12)
     // In the air the ball looks bigger and passes over everything.
     if (b.air > 0) draw.drawBall(c, at, 1, Math.sin((Math.PI * b.air) / b.fly) * (b.fly > 0.5 ? 1.5 : 1))
     const near = Math.hypot(b.x - hole.cup.x, b.y - hole.cup.y)

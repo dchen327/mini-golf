@@ -1,6 +1,6 @@
 // Which winning shots to draw after an ace.
 import type { Route } from './analyze.ts'
-import { type Hole, type Tuning, type Vec, newWorld, shoot } from './physics.ts'
+import { type Hole, type Tuning, type Vec, CATCH, MOUTH, newWorld, shoot } from './physics.ts'
 
 /** Shots a decent player sinks less often than this aren't worth showing. */
 const FORGIVING = 0.4
@@ -26,6 +26,16 @@ function follows(path: Vec[], other: Vec[]) {
 const APART = (6 * Math.PI) / 180
 const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
+/** The first cannon or rail a path goes into. Different ways into the same one are really one way in. */
+function via(hole: Hole, path: Vec[]) {
+  const mouths = [...(hole.cannons ?? []).map((o) => ({ c: o.c, r: MOUTH })), ...(hole.grinds ?? []).map((o) => ({ c: o.points[0], r: CATCH }))]
+  for (const p of path) {
+    const i = mouths.findIndex((m) => Math.hypot(p.x - m.c.x, p.y - m.c.y) < m.r)
+    if (i >= 0) return i
+  }
+  return -1
+}
+
 /**
  * The shots with the biggest winning areas, so the least precision. Patches that
  * leave the tee the same way count as one area. Leaves out `mine`, and long thin
@@ -38,16 +48,18 @@ export function easiest(hole: Hole, tuning: Tuning, routes: Route[], mine: Vec[]
   const list = fair.length ? fair : [...routes].sort((a, b) => b.chance - a.chance).slice(0, 1)
   const off = mine.find((p) => Math.hypot(p.x - hole.tee.x, p.y - hole.tee.y) > 2)
   const aim = off && Math.atan2(off.y - hole.tee.y, off.x - hole.tee.x)
-  const areas: { route: Route; path: Vec[]; size: number }[] = []
+  const mineVia = via(hole, mine)
+  const areas: { route: Route; path: Vec[]; size: number; via: number }[] = []
   for (const route of [...list].sort((a, b) => b.cells - a.cells)) {
     const path: Vec[] = [hole.tee]
     let n = 0
     const { sunk } = shoot(world, hole.tee, route.best.angle, route.best.power, route.start, (b) => { if (++n % 4 === 0) path.push({ x: b.x, y: b.y }) })
     if (!sunk) continue
-    const same = areas.find((o) => turn(route.best.angle, o.route.best.angle) < APART || alike(path, o.path))
+    const into = via(hole, path)
+    const same = areas.find((o) => (into >= 0 && into === o.via) || turn(route.best.angle, o.route.best.angle) < APART || alike(path, o.path))
     if (same) same.size += route.cells
-    else areas.push({ route, path, size: route.cells })
+    else areas.push({ route, path, size: route.cells, via: into })
   }
-  return areas.filter((o) => !(aim !== undefined && turn(aim, o.route.best.angle) < APART) && !alike(o.path, mine))
+  return areas.filter((o) => !(mineVia >= 0 && o.via === mineVia) && !(aim !== undefined && turn(aim, o.route.best.angle) < APART) && !alike(o.path, mine))
     .sort((a, b) => b.size - a.size).slice(0, most)
 }
