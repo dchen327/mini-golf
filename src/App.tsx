@@ -7,10 +7,6 @@ import { PRACTICE } from './sim/practice.ts'
 import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
-/** The first holes on the public site, easiest first, so new players learn one thing at a time: bouncing off walls, a slope, then water. */
-const STARTERS = ['Wild Switchback', 'Brave Bobsled', 'Crooked Switchyard']
-/** The user's favorite of all: always sixth. */
-const GEM = 'Crooked Subway', GEM_SPOT = 5
 /** Set once this player has seen the tutorial, or skipped it. */
 const TAUGHT = 'mini-golf-tutorial'
 const met = () => { try { return !!localStorage.getItem(TAUGHT) } catch { return true } }
@@ -34,13 +30,8 @@ function holesIn(shelf: Shelf, ratings: Ratings) {
   const newer = all.filter((i) => !favorites.includes(i) && isFavorite(COURSE[i].name, ratings))
   // The list itself decides the order: the same for everyone, and reshuffled whenever a favorite is added or removed.
   const deal = scramble(favorites.map((i) => COURSE[i].name).join())
-  const place = new Map(favorites.map((i) => {
-    const start = STARTERS.indexOf(COURSE[i].name)
-    return [i, start < 0 ? scramble(deal + COURSE[i].name) : start - STARTERS.length]
-  }))
+  const place = new Map(favorites.map((i) => [i, scramble(deal + COURSE[i].name)]))
   favorites.sort((a, b) => place.get(a)! - place.get(b)!)
-  const gem = favorites.findIndex((i) => COURSE[i].name === GEM)
-  if (gem >= 0) favorites.splice(GEM_SPOT, 0, ...favorites.splice(gem, 1))
   return [...favorites, ...newer]
 }
 

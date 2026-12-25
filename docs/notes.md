@@ -4,10 +4,10 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 25 December 2026: 46 holes are in New: the reworked Wild Showroom, Tipsy Shop Window, Tipsy Tractor Beam, Grand Loop Shot and Tipsy Weathercock first, then shuffled. Hidden Mill Hill was dropped as boring. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
+- 25 December 2026: 16 holes are in New, shuffled, with the reworked Lucky Cannon Echo first.
 - 14 of the 18 record, pond and brick holes are rated and are now favorites: 4 stars for Grand Jukebox, Golden Skipping Stone and Hidden Chimney, 5 for the rest.
 - The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21, 31, 61, 71 and 81 are used. Add `-f pairs=skip+hill,carousel+wind` to search only some.
-- The public site has 131 favorites, updated on 25 December 2026. Crooked Subway is the user's favorite so far and is always sixth (`GEM` in `src/App.tsx`).
+- The public site has 161 favorites, updated on 25 December 2026. Crooked Subway is the user's favorite so far, but no longer has a fixed spot.
 - Never found a good layout for `stargate`, `cannonball`, `asteroid`, `crater`, `pinballpipe`, `echoes`, `snake`, `icebreaker` or `skatepark`, nor most grid pairs with a propeller or bumper finish.
 - Grid pairs left out because an easy shot skips the finish: jump with bumper, goalie, mirror or curl; trapdoor with bumper, ice or mirror; turning bridge with hollow, mirror or ice; portal with magnet, hollow or ice; windmill with mirror or ice. One-way doors act like plain gaps, so none were used.
 - The computer now gives Linux 12 processors (8 GB of memory). `npm run hunt` and `npm run shots` use them all; a full `shots` check takes about 40 seconds.
@@ -19,7 +19,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Decisions
 
-- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). The first three never move (`STARTERS` in `src/App.tsx`): Wild Switchback, Brave Bobsled and Crooked Switchyard. New players asked for simple holes with no odd mechanics to learn on. Swift Bombardier, the other cannon, is shuffled in.
+- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). The whole list is shuffled, with nothing pinned: the user dropped the three easy openers and Crooked Subway's fixed spot once the tutorial went public. Swift Bombardier, the other cannon, is shuffled in.
 - Both cannons load when the ball gets near the base (`LOAD`), with no black circle.
 - With winning shots showing, a nearly right pull snaps to the closest winner, and letting go plays the shot that was on screen. Normal play never snaps.
 - Trapdoors wobble gently before they open.
