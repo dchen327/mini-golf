@@ -4,7 +4,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 25 December 2026: 75 holes are in New, shuffled, with the reworked Wild Showroom first. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
+- 25 December 2026: 75 holes are in New, shuffled, with the reworked Hidden Hatch Hill, Golden Satellite and Wild Showroom first. The last 26 are 25 with a bridge you just aim at, where no better bridge was found, and Bouncy Gale Mill, already rated 4. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
 - 14 of the 18 record, pond and brick holes are rated and are now favorites: 4 stars for Grand Jukebox, Golden Skipping Stone and Hidden Chimney, 5 for the rest.
 - The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21, 31, 61, 71 and 81 are used. Add `-f pairs=skip+hill,carousel+wind` to search only some.
 - The public site has 108 favorites, updated on 25 December 2026. Crooked Subway is the user's favorite so far and is always sixth (`GEM` in `src/App.tsx`).
@@ -35,6 +35,9 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- The winning shots circle shows every winning spot, even tiny specks, because the dot turns green on them too. The reveal after an ace still skips those.
+- A plain bridge can also be too hard: Golden Satellite's had 71% but only 23 winning cells. Aim for 40 or more.
+- 30 holes in New had a plain bridge you just aim at. Five got a new bridge that needs a bank first. The search in `scripts/blends.ts` now turns such holes down (`aim at it`).
 - Keep sounds soft. The breaking glass was four square waves around 3,000 Hz and "too sharp", so it's now a low thump with quiet sine chimes. Avoid loud square waves above about 1,500 Hz.
 - The gear at the bottom right opens settings: sound on or off, and replay tutorial (hidden wherever `TUTORIAL` is off).
 - Tapping the level count opens a box to type a number, pick a name, or copy a link like `#crooked-subway`. Links work for every hole on the public site, even ones not in favorites. Numbers change when favorites change, links don't. Favorites has the same numbers in god mode and in public.

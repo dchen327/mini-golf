@@ -266,6 +266,12 @@ function swatted(hole: Hole, r: Route) {
   return hit
 }
 type Kind = keyof typeof IDEAS
+/** How many walls a shot comes off before it gets to the lake or fence. */
+function banks(hole: Hole, r: Route, y: number) {
+  let n = -1
+  shoot(newWorld(hole, T), hole.tee, r.best.angle, r.best.power, r.start + loopTime(hole), (b) => { if (n < 0 && b.y < y + 12) n = b.bounces })
+  return n
+}
 /** Would this shot go in without the finishing piece? A wrecking ball only has to be in the way for a good part of its swing. */
 function needless(hole: Hole, extra: Partial<Draft>, r: { best: { angle: number; power: number }; start: number }) {
   if (extra.wreckers) return blocked(hole, r) < 3
@@ -333,7 +339,7 @@ export interface Found { hole: Hole; special: number; plain: number; share: numb
 /** Things that change where the ball is heading. */
 const BENDS = U.pad | U.bumper | U.pipe | U.jump | U.slope | U.chute | U.magnet | U.cannon | U.grind | U.turner | U.trampoline | U.curb | U.mirror | U.slider | U.mill | U.trap | U.disc | U.seesaw
 /** Hold a finished hole to the targets in docs/levels.md. */
-function judge(hole: Hole, { kind, must, extra }: Idea, fine: boolean): Omit<Found, 'hole'> | string {
+function judge(hole: Hole, { kind, must, extra, gate }: Idea, fine: boolean): Omit<Found, 'hole'> | string {
   const loop = loopTime(hole)
   const map = fine ? analyze(hole, T, loop ? 5 : 1) : sketch(hole, T, loop ? 4 : 1, { angles: 360, powers: 25 })
   const routes = rateRoutes(hole, T, map.ways, 14)
@@ -354,6 +360,8 @@ function judge(hole: Hole, { kind, must, extra }: Idea, fine: boolean): Omit<Fou
   }
   if (b < 0.58) return 'plain'
   if (kind && (most(others) > 0.82 || most(others) > a + 0.03)) return 'plain easy'
+  // A plain bridge or gap you just aim at is what everyone picks, so it has to need a bank first.
+  if (kind && gate && others.some((r) => r.chance > 0.5 && r.bounces <= 2 && banks(hole, r, gate.y) === 0)) return 'aim at it'
   // Rings and glass don't bend the shot, so a straight line through them is still a straight shot.
   if (routes.some((r) => !r.bounces && r.chance > 0.6 && !(r.used & BENDS))) return 'straight'
   // Getting to the interesting part isn't enough: power has to matter too.

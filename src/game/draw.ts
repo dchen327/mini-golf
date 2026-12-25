@@ -654,9 +654,10 @@ const mapRadius = (power: number) => MAP_IN + (MAP_OUT - MAP_IN) * power
 
 /**
  * The winning patches worth showing. Hairline gaps are closed so each patch
- * reads as one shape, and specks that nobody could hit on purpose are left out.
+ * reads as one shape, and specks that nobody could hit on purpose are left out,
+ * unless `specks` asks for them.
  */
-export function clearPatches({ angles, powers, phases, wins }: Omit<AceMap, 'ways'>) {
+export function clearPatches({ angles, powers, phases, wins }: Omit<AceMap, 'ways'>, specks = false) {
   const at = (i: number, j: number) => ((i + angles) % angles) * powers + j
   // Join cells a few steps apart, about 1.5 degrees or 4% power.
   const di = Math.max(1, Math.round(angles / 360)), dj = Math.max(1, Math.round(powers * 0.04))
@@ -677,7 +678,7 @@ export function clearPatches({ angles, powers, phases, wins }: Omit<AceMap, 'way
     }
     sizes.push(size)
   }
-  const least = Math.max(...sizes, 0) * SPECK
+  const least = specks ? 0 : Math.max(...sizes, 0) * SPECK
   const kept = wins.map((n, k) => (n && sizes[group[k]] >= least ? n : 0)), shown = kept.slice()
   // Fill a gap when the same patch is on both sides of it.
   for (let i = 0; i < angles; i++) for (let j = 0; j < powers; j++) {
@@ -704,7 +705,7 @@ export function drawAceMap(c: Ctx, tee: Vec, map: Omit<AceMap, 'ways'>) {
   c.arc(tee.x, tee.y, MAP_OUT, 0, 7)
   c.fillStyle = 'rgba(10,25,60,0.45)'
   c.fill()
-  const half = Math.PI / map.angles, thick = 0.5 / map.powers, shown = clearPatches(map)
+  const half = Math.PI / map.angles, thick = 0.5 / map.powers, shown = clearPatches(map, true)
   for (let i = 0; i < map.angles; i++)
     for (let j = 0; j < map.powers; j++) {
       const wins = shown[i * map.powers + j]
@@ -713,7 +714,7 @@ export function drawAceMap(c: Ctx, tee: Vec, map: Omit<AceMap, 'ways'>) {
       c.beginPath()
       c.arc(tee.x, tee.y, mapRadius(p + thick), a - half, a + half)
       c.arc(tee.x, tee.y, mapRadius(p - thick), a + half, a - half, true)
-      c.fillStyle = `rgba(110,215,255,${0.4 + (0.6 * wins) / map.phases})`
+      c.fillStyle = `rgba(110,215,255,${0.5 + (0.5 * wins) / map.phases})`
       c.fill()
     }
 }

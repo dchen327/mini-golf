@@ -456,6 +456,18 @@ export class Game {
   private paintCourse() {
     draw.drawCourse(this.layer(this.course), this.hole)
   }
+  /** The saved map is a grid, so a sliver can fall between its points. If the dot turns green on one, colour it in. */
+  private addSpeck(aim: Aim) {
+    const { map } = this.state
+    if (!map || !this.mapLayer) return
+    const i = ((Math.round((aim.angle / (Math.PI * 2)) * map.angles) % map.angles) + map.angles) % map.angles
+    const k = i * map.powers + Math.max(0, Math.min(map.powers, Math.round(aim.power * map.powers)) - 1)
+    if (map.wins[k]) return
+    const found = map.wins.slice()
+    found[k] = 1
+    this.state = { ...this.state, map: { ...map, wins: found } }
+    this.paintMap()
+  }
   private paintMap() {
     if (!this.state.map) return
     const canvas = document.createElement('canvas')
@@ -511,6 +523,7 @@ export class Game {
     if (this.state.practice && onTee && !this.drag) draw.drawLesson(c, at, PRACTICE[this.state.practice - 1].shot, pull, time)
     draw.drawStreak(c, this.streak)
     if (aim) draw.drawAim(c, at, aim.angle, aim.power, pull, wins)
+    if (aim && wins) this.addSpeck(aim)
     if (aim && this.mapLayer) draw.drawMapDot(c, hole.tee, aim.angle, aim.power, wins)
     if (b.sunk) {
       const k = Math.min(1, this.sinkAge / 0.22)
