@@ -51,4 +51,4 @@ Nobody edits levels by hand. Code makes many layouts, throws out the bad ones, a
 - A rated hole with no comment is liked as it is. Take it out of `fresh.json` and don't ask for a replay.
 - Clear stars only on holes that were changed because of a comment.
 - `npm run ratings` prints them. Copy new ones to `ratings.json`.
-- Four stars or more makes a favorite. Add each round to the top of `ROUNDS` in `src/ratings.ts`, so returning players see it first.
+- Four stars or more makes a favorite. The public site reshuffles by itself whenever the favorites change, so new holes land all through the list.

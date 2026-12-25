@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Game, type GameState } from './game/Game.ts'
 import { COURSE, FRESH } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
-import { round, PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
+import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
-/** A scrambled number for each name, so the public order is mixed up but the same for everyone. */
-function shuffled(name: string) {
+/** Turns text into a scrambled number. */
+function scramble(text: string) {
   let n = 7
-  for (const c of name) n = Math.imul(n ^ c.charCodeAt(0), 0x5bd1e995) ^ (n >>> 13)
+  for (const c of text) n = Math.imul(n ^ c.charCodeAt(0), 0x5bd1e995) ^ (n >>> 13)
   return Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) >>> 0
 }
 
@@ -17,7 +17,11 @@ function holesIn(shelf: Shelf, ratings: Ratings) {
   const all = COURSE.map((_, i) => i)
   if (shelf !== 'Favorites') return shelf === 'New' ? FRESH : all
   const favorites = all.filter((i) => isFavorite(COURSE[i].name, ratings))
-  return PUBLIC ? favorites.sort((a, b) => round(COURSE[a].name) - round(COURSE[b].name) || shuffled(COURSE[a].name) - shuffled(COURSE[b].name)) : favorites
+  if (!PUBLIC) return favorites
+  // The list itself decides the order: the same for everyone, and reshuffled whenever a favorite is added or removed.
+  const deal = scramble(favorites.map((i) => COURSE[i].name).join())
+  const place = new Map(favorites.map((i) => [i, scramble(deal + COURSE[i].name)]))
+  return favorites.sort((a, b) => place.get(a)! - place.get(b)!)
 }
 
 function Stars({ value, onRate }: { value?: Rating; onRate: (stars: Rating) => void }) {

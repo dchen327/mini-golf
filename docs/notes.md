@@ -10,7 +10,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Decisions
 
-- Public site: favorites only (4 stars or more), newest round first. Once a cannon hole gets 4 stars, the best one goes first and another goes among the favorites.
+- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). Once a cannon hole gets 4 stars, the best one goes first and another goes among the favorites.
 - Both cannons load when the ball gets near the base (`LOAD`), with no black circle.
 - With winning shots showing, a nearly right pull snaps to the closest winner, and letting go plays the shot that was on screen. Normal play never snaps.
 - Trapdoors wobble gently before they open.
