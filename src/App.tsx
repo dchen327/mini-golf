@@ -8,7 +8,7 @@ import kept from '../ratings.json'
 type Rating = 'like' | 'dislike'
 const RATINGS = 'mini-golf-ratings'
 /** Holes reworked since they were rated, so they need a fresh opinion. Raise the number after another rework. */
-const REWORKED: Record<string, number> = { 'Dizzy Comet': 1, 'Golden River': 1, 'Bouncy Backflip': 1, 'Dizzy Mudslide': 1, 'Quiet Lookout': 1, 'Dizzy Gorge': 2, 'Swift Bumpers': 2 }
+const REWORKED: Record<string, number> = { 'Dizzy Comet': 1, 'Golden River': 1, 'Bouncy Backflip': 1, 'Dizzy Mudslide': 1, 'Quiet Lookout': 1, 'Dizzy Gorge': 2, 'Swift Bumpers': 3 }
 const FIRST_FIVE = ['Dizzy Comet', 'Golden River', 'Bouncy Backflip', 'Dizzy Mudslide', 'Quiet Lookout']
 
 /** Ratings made in this browser, or the project's own if there are none. */
