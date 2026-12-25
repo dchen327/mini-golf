@@ -5,10 +5,10 @@ import { type Hole, type Tuning, type Vec, newWorld, shoot } from './physics.ts'
 /** Shots a decent player sinks less often than this aren't worth showing. */
 const FORGIVING = 0.4
 
-/** The same way in: close together until near the end, where a harder shot may bounce once more. */
+/** The same way in if they start out together. A harder shot may well end differently. */
 function alike(path: Vec[], other: Vec[]) {
   const far = (list: Vec[]) => list.reduce((sum, p, i) => sum + (i ? Math.hypot(p.x - list[i - 1].x, p.y - list[i - 1].y) : 0), 0)
-  const most = 0.65 * Math.min(far(path), far(other))
+  const most = 0.4 * Math.min(far(path), far(other))
   if (!most) return false
   for (let i = 1, gone = 0; i < path.length && gone < most; i++) {
     const p = path[i]
