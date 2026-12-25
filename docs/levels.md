@@ -31,6 +31,7 @@ Nobody edits levels by hand. Code makes many layouts, throws out the bad ones, a
 1. Write or pick a recipe in `src/sim/recipes.ts`. It draws one random layout of a style.
 2. `npm run generate -- <plan> <style>` tries layouts for that style and prints the best as JSON. `judge` in `scripts/generate.ts` holds the rules above.
    `npm run blend -- <kind> <seconds>` is the faster way for new kinds (`scripts/blends.ts`). It puts the cup on the path of a real shot, checks that shot is forgiving, then builds the plain route where working shots cross the lake or fence. It checks the targets on the game's full grid.
+   For a big varied batch, use `npm run hunt`, or the GitHub job, which tries every pair of a way across and a finish.
 3. Look at pictures of the best ones, and pick by hand for variety.
 4. Add them to `src/sim/pack.json`, and their names to `src/sim/fresh.json` so they show under New.
 5. `npm run shots` works out the winning shots. After a change to `physics.ts` it replays samples of every hole and redoes only the ones that play differently (about 40 seconds). A change to `analyze.ts`, or `npm run shots -- all`, redoes everything (about 5 minutes). Don't touch `pack.json` while it runs.

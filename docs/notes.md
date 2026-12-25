@@ -4,9 +4,11 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 25 December 2026: 16 new holes are in New, waiting for ratings. They come from `npm run blend -- <kind> <seconds>` (kinds are in `scripts/blends.ts`) and add two new obstacles, portals and breakable glass.
+- 25 December 2026: 64 holes are in New, waiting for ratings. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. They include two new obstacles, portals and breakable glass.
+- The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=3` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1 and 2 are used.
 - Dizzy Icebound got 5 stars. Add it to `ratings.json` with the next favorites update, and drop the `OPENER` pin then too. The public site was left alone because a friend is testing it.
-- No good layout yet for `stargate`, `cannonball`, `asteroid`, `crater` (all cannons), `pinballpipe`, `echoes`, `snake`, `icebreaker` or `skatepark`. Cannon holes mostly fail on the plain bridge.
+- Never found a good layout for `stargate`, `cannonball`, `asteroid`, `crater`, `pinballpipe`, `echoes`, `snake`, `icebreaker` or `skatepark`, nor most grid pairs with a propeller or bumper finish.
+- Grid pairs left out because an easy shot skips the finish: jump with bumper, goalie, mirror or curl; trapdoor with bumper, ice or mirror; turning bridge with hollow, mirror or ice; portal with magnet, hollow or ice; windmill with mirror or ice. One-way doors act like plain gaps, so none were used.
 - Searching is limited by processor cores. `.wslconfig` was raised from 2 to 12 processors on 25 December 2026; it takes effect after `wsl --shutdown`. Run `nproc` to check, then run about 10 searches or tests at once, watching memory (8 GB).
 - Still without a good layout: `pipeline` (pipe into a sticky wall), `millpond` (windmill into a sticky wall), `ricochet` (cannon into a bumper), `toboggans` (sticky slide into a bumper). The interesting route fails before any bridge is tried, so change those recipes rather than searching longer.
 
@@ -32,6 +34,7 @@ Throwaway test scripts (play every new hole in a browser, look for escapes, draw
 
 ## Traps for whoever tests
 
+- Check that no easy shot skips the interesting piece: play the best shots with that piece taken away, and drop the hole if one still sinks.
 - Check that every piece matters: take each one away and see if any winning shot changes. Pictures hide this.
 - The search uses a coarse grid and can miss an easy straight shot or overrate a moving bridge. Check picks on the game's own full grid (`analyze` with its default settings) against the targets before adding them.
 - `USED.spinner` is set when a ball passes through the blades' circle, not only when it's hit. To find real hits, look for a bounce inside the circle.
