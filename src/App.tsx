@@ -11,8 +11,8 @@ type Shelf = 'New' | 'Favorites' | 'All'
 const STARTERS = ['Wild Switchback', 'Brave Bobsled', 'Crooked Switchyard']
 /** The user's favorite of all: always sixth. */
 const GEM = 'Crooked Subway', GEM_SPOT = 5
-/** Being tried out in god mode before it goes public. */
-const TUTORIAL = !PUBLIC, TAUGHT = 'mini-golf-tutorial'
+/** Set once this player has seen the tutorial, or skipped it. */
+const TAUGHT = 'mini-golf-tutorial'
 const met = () => { try { return !!localStorage.getItem(TAUGHT) } catch { return true } }
 
 /** A link straight to one hole, like #crooked-subway. It keeps working when the numbers change. */
@@ -84,7 +84,7 @@ function Stars({ value, onRate }: { value?: Rating; onRate: (stars: Rating) => v
   )
 }
 
-function Settings({ onClose, onLearn }: { onClose: () => void; onLearn?: () => void }) {
+function Settings({ onClose, onLearn }: { onClose: () => void; onLearn: () => void }) {
   const [quiet, setQuiet] = useState(isMuted)
   return (
     <div className="veil" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
@@ -92,7 +92,7 @@ function Settings({ onClose, onLearn }: { onClose: () => void; onLearn?: () => v
         <button className="close" aria-label="Close" autoFocus onClick={onClose}>×</button>
         <h1>Settings</h1>
         <button className="plain" role="switch" aria-checked={!quiet} onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>Sound: {quiet ? 'off' : 'on'}</button>
-        {onLearn && <button onClick={onLearn}>Replay tutorial</button>}
+        <button onClick={onLearn}>Replay tutorial</button>
       </div>
     </div>
   )
@@ -108,7 +108,7 @@ export default function App() {
   const [{ shelf, list }, setShelf] = useState<{ shelf: Shelf; list: number[] }>(first)
   const [picking, setPicking] = useState(false)
   const [setting, setSetting] = useState(false)
-  const [asking, setAsking] = useState(() => TUTORIAL && !met())
+  const [asking, setAsking] = useState(() => !met())
 
   useEffect(() => {
     const g = new Game(canvas.current!, DEFAULT_TUNING, setState)
@@ -191,7 +191,7 @@ export default function App() {
         </div>
       )}
       {picking && state && !lesson && <Picker list={list} spot={spot} best={state.best} onClose={() => setPicking(false)} onGo={(to) => { setPicking(false); go(to) }} />}
-      {setting && !lesson && <Settings onClose={() => setSetting(false)} onLearn={TUTORIAL ? learn : undefined} />}
+      {setting && !lesson && <Settings onClose={() => setSetting(false)} onLearn={learn} />}
       {state && !lesson && (
         <>
           <header>

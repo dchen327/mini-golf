@@ -43,9 +43,9 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 - A plain bridge can also be too hard: Golden Satellite's had 71% but only 23 winning cells. Aim for 40 or more.
 - 30 holes in New had a plain bridge you just aim at. Five got a new bridge that needs a bank first. The search in `scripts/blends.ts` now turns such holes down (`aim at it`).
 - Keep sounds soft. The breaking glass was four square waves around 3,000 Hz and "too sharp", so it's now a low thump with quiet sine chimes. Avoid loud square waves above about 1,500 Hz.
-- The gear at the bottom right opens settings: sound on or off, and replay tutorial (hidden wherever `TUTORIAL` is off).
+- The gear at the bottom right opens settings: sound on or off, and replay tutorial.
 - Tapping the level count opens a box to type a number, pick a name, or copy a link like `#crooked-subway`. Links work for every hole on the public site, even ones not in favorites. Numbers change when favorites change, links don't. Favorites has the same numbers in god mode and in public.
-- The tutorial (`src/sim/practice.ts`, two practice holes) is only in god mode until the user approves it. To make it public, set `TUTORIAL` to true in `src/App.tsx`.
+- The tutorial (`src/sim/practice.ts`, two practice holes) is on both sites since 2026-12-25. It's offered once to anyone who hasn't seen or skipped it, then only from settings. Someone opening a link to a level is asked first, then lands on that level.
 - Wild Showroom got 3 stars because the window, gold wall and cup were in one line. The `showroom` recipe now puts the window off to the side, or needs a bank first.
 - Never shake the screen. Bounces, broken glass, bricks and cannons used to, and the user disliked it (Wild Showroom, 3 stars). Use sound and flying bits instead.
 - After adding holes, run `npm run mix` to shuffle everything in New, with holes that share an obstacle kept apart. Name any already rated ones so they go last: `npm run mix -- "Cheeky Skimmer"`. New holes no longer go first as a block.
