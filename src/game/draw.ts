@@ -1,5 +1,5 @@
 // Canvas drawing. Everything here is in course units; Game sets the transform.
-import { type Wrecker, POST_R, wreckerAt, type Pane, type Hill, type Hole, type Vec, type Zone, BALL_R, BASKET, basketAngle, CUP_R, CATCH, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
+import { type Wrecker, POST_R, wreckerAt, type Pane, type Hill, type Disc, type Hole, type Vec, type Zone, BALL_R, BASKET, RIM, basketAngle, dishAt, discTurn, hoopAngle, CUP_R, CATCH, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
 import { type AceMap, angleAt, powerAt } from '../sim/analyze.ts'
 
 export const COURSE_W = 100
@@ -841,10 +841,65 @@ export function drawPortals(c: Ctx, hole: Hole, time: number) {
 }
 
 /** Records spinning on the floor, or floating on water. */
+/** Dim sum riding round on a wooden turntable. */
+function lazySusan(c: Ctx, o: Disc, time: number) {
+  const turn = time * discTurn(o), way = Math.sign(o.spin), { count, at, r } = o.dishes!
+  const round = (x: number, y: number, size: number, fill: string) => { c.beginPath(); c.arc(x, y, size, 0, 7); c.fillStyle = fill; c.fill() }
+  const ring = (x: number, y: number, size: number, width: number, color: string) => { c.beginPath(); c.arc(x, y, size, 0, 7); c.lineWidth = width; c.strokeStyle = color; c.stroke() }
+  round(o.c.x, o.c.y + 2, o.r + 0.8, 'rgba(10,30,40,0.35)')
+  round(o.c.x, o.c.y, o.r + 0.8, '#7a3b1d')
+  round(o.c.x, o.c.y, o.r - 0.6, '#c9834a')
+  ring(o.c.x, o.c.y, o.r - 2.2, 0.7, '#f3cf8e')
+  // Between the dishes, arrows for the way it turns.
+  for (let k = 0; k < count; k++) {
+    const a = turn + ((k + 0.5) / count) * Math.PI * 2
+    c.save()
+    c.translate(o.c.x + Math.cos(a) * at, o.c.y + Math.sin(a) * at)
+    c.rotate(a + (way * Math.PI) / 2)
+    chevron(c, 0, 0, 2.6, 1.2, 'rgba(255,240,205,0.85)')
+    c.restore()
+  }
+  round(o.c.x, o.c.y, o.r * 0.17, '#d8432f')
+  ring(o.c.x, o.c.y, o.r * 0.1, 0.6, '#ffd98a')
+  for (let k = 0; k < count; k++) {
+    const p = dishAt(o, k, time), kind = k % 3
+    round(p.x + 0.5, p.y + 1.5, r, 'rgba(60,20,5,0.4)')
+    c.save()
+    c.translate(p.x, p.y)
+    c.rotate(turn)
+    if (kind === 1) {
+      // A teapot. Its spout and handle stay inside the round part that the ball hits.
+      line(c, { x: 0, y: 0 }, { x: r * 0.86, y: -r * 0.2 }, r * 0.28, '#3f7fd0')
+      c.beginPath()
+      c.arc(-r * 0.62, 0, r * 0.28, 0, 7)
+      c.lineWidth = r * 0.14
+      c.strokeStyle = '#3f7fd0'
+      c.stroke()
+      ring(0, 0, r - 0.25, 0.5, 'rgba(255,255,255,0.75)')
+      round(0, 0, r * 0.66, '#f7fbff')
+      ring(0, 0, r * 0.46, 0.5, '#3f7fd0')
+      round(0, 0, r * 0.17, '#3f7fd0')
+    } else {
+      // A bamboo steamer of dumplings, or of pink buns.
+      round(0, 0, r, '#a8692c')
+      round(0, 0, r * 0.88, '#e8bd74')
+      round(0, 0, r * 0.74, '#f7e3b5')
+      for (let j = 0; j < 3; j++) {
+        const x = Math.cos((j * Math.PI * 2) / 3) * r * 0.37, y = Math.sin((j * Math.PI * 2) / 3) * r * 0.37
+        round(x, y + 0.2, r * 0.31, 'rgba(120,70,20,0.35)')
+        round(x, y, r * 0.29, kind ? '#ffc2cf' : '#fffaf0')
+        round(x, y, r * 0.09, kind ? '#ff6f8e' : '#ffab4a')
+      }
+    }
+    c.restore()
+  }
+}
+
 export function drawDiscs(c: Ctx, hole: Hole, time: number) {
   for (const o of hole.discs ?? []) {
     const disc = (r: number, fill: string, dy = 0) => { c.beginPath(); c.arc(o.c.x, o.c.y + dy, r, 0, 7); c.fillStyle = fill; c.fill() }
-    const turn = time * o.spin * 0.16, way = Math.sign(o.spin)
+    const turn = time * discTurn(o), way = Math.sign(o.spin)
+    if (o.dishes) { lazySusan(c, o, time); continue }
     disc(o.r + 0.8, 'rgba(10,30,40,0.35)', 1.8)
     disc(o.r + 0.8, '#e9e4f5')
     disc(o.r, '#2a2340')
@@ -1180,6 +1235,23 @@ export function drawLoose(c: Ctx, hole: Hole, b: Ball) {
       disc(x - o.r * 0.42, y - o.r * 0.5, o.r * 0.17, 'rgba(255,255,255,0.6)')
     }
   })
+}
+
+/** `back`: how far it still has to turn back to its starting place after a miss. */
+export function drawHoops(c: Ctx, hole: Hole, time: number, back = 0) {
+  for (const o of hole.hoops ?? []) {
+    const mid = hoopAngle(o, time) + back, from = mid + o.gap / 2, to = mid - o.gap / 2 + Math.PI * 2
+    const arc = (width: number, color: string, dy = 0) => { c.beginPath(); c.arc(o.c.x, o.c.y + dy, o.r, from, to); c.lineWidth = width; c.strokeStyle = color; c.stroke() }
+    c.beginPath()
+    c.arc(o.c.x, o.c.y, o.r, 0, 7)
+    c.fillStyle = 'rgba(255,255,255,0.13)'
+    c.fill()
+    c.lineCap = 'round'
+    arc(RIM * 2, 'rgba(15,70,20,0.35)', 2.4)
+    arc(RIM * 2, '#b8571a', 1.4)
+    arc(RIM * 2, '#ff9a3d')
+    arc(0.9, '#ffd7a1', -0.5)
+  }
 }
 
 const BASKETS = ['#ff7a6b', '#ffc94d', '#6fc3ff', '#b58cff', '#7fdc9a']

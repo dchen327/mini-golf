@@ -1671,7 +1671,7 @@ export function tidy(h: Draft) {
     ...(h.buttons ?? []).filter((o) => !o.to).map((o) => ({ c: o.c, r: o.r })),
     ...(h.magnets ?? []).map((o) => ({ c: o.c, r: MAGNET_R + 3 })),
     ...(h.cannons ?? []).map((o) => ({ c: o.c, r: 7 })),
-    ...(h.mushrooms ?? []), ...(h.prisms ?? []),
+    ...(h.mushrooms ?? []), ...(h.prisms ?? []), ...(h.hoops ?? []).map((o) => ({ c: o.c, r: o.r + 6 })),
   ]
   const wet = (p: Vec) => (h.zones ?? []).some((z) => z.kind === 'water' && Math.abs(p.y - z.c.y) < z.h / 2 + CUP_R + 2 && Math.abs(p.x - z.c.x) < z.w / 2 + CUP_R + 2)
   if (!spots.every((o, i) => inside(o.c) && toWall(o.c, all) > o.r + 2 && apart(o.c, h.tee) > o.r + 12 && apart(o.c, h.cup) > o.r + 9

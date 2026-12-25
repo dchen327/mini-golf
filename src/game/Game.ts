@@ -52,6 +52,11 @@ export class Game {
   /** How far the ball is drawn from where it really is. A ball that lands on top of a wall is pushed off it at once, and a rail pulls one in from the edge of its ring, so this lets it be seen sliding across. */
   private slip: Vec = { x: 0, y: 0 }
   private ticks = 0
+  /** Holes with a hoop start their moving parts over on every shot, so a miss never means waiting for the gap to come round again. This is when they last did. */
+  private since = 0
+  /** How far the hoops still have to turn back, just for show. */
+  private back = 0
+  private get now() { return (this.ticks - this.since) * DT }
   private leftover = 0
   private lastFrame = 0
   private frame = 0
@@ -143,7 +148,7 @@ export class Game {
 
   /** Start the hole and its clock again, with moving parts in the same place every time. */
   restart() {
-    this.ticks = 0
+    this.ticks = this.since = this.back = 0
     this.toTee()
     this.recording = null
     this.paths = []
@@ -152,6 +157,12 @@ export class Game {
 
   /** Every shot is from the tee. The clock keeps running. */
   private toTee() {
+    const o = this.hole.hoops?.[0]
+    if (o) {
+      const turned = (this.now / o.period) * Math.PI * 2
+      this.back = Math.atan2(Math.sin(turned), Math.cos(turned))
+      this.since = this.ticks
+    }
     this.ball = newBall(this.hole.tee)
     this.prev = this.hole.tee
     this.slip = { x: 0, y: 0 }
@@ -228,7 +239,7 @@ export class Game {
   private snap(aim: Aim): { aim: Aim; wins: boolean } {
     const { map } = this.state
     if (!map || !this.mapLayer) return { aim, wins: false }
-    const sinks = (a: Aim) => shoot(this.world, this.hole.tee, a.angle, a.power, this.ticks * DT).sunk
+    const sinks = (a: Aim) => shoot(this.world, this.hole.tee, a.angle, a.power, this.now).sunk
     if (sinks(aim)) return { aim, wins: true }
     const { angles, powers, wins } = map, near: { aim: Aim; off: number }[] = []
     const i0 = Math.round((aim.angle / (Math.PI * 2)) * angles), j0 = Math.round(aim.power * powers) - 1
@@ -307,7 +318,7 @@ export class Game {
 
   private advance() {
     const b = this.ball
-    const time = this.ticks * DT
+    const time = this.now
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
     const { air, tube, kicks, pressed, gun, ride, warped, broken, tilts, basket, left, r, split, id } = b, others = b.twins.filter(moving), speeds = b.loose.map((o) => Math.hypot(o.vx, o.vy)), sunken = b.loose.map((o) => o.gone)
@@ -455,6 +466,7 @@ export class Game {
     if (!moving(this.ball)) this.streak.shift()
     this.swing = this.swing.map((s) => s * Math.exp(-7 * dt))
     this.squash = this.squash.map((s) => (s ?? 0) * Math.exp(-6 * dt))
+    this.back *= Math.exp(-7 * dt)
     this.ringing = this.ringing.map((s) => (s ?? 0) * Math.exp(-4 * dt))
     this.recoil = this.recoil.map((s) => (s ?? 0) * Math.exp(-6 * dt))
     for (const p of this.bits) {
@@ -514,7 +526,7 @@ export class Game {
   private render() {
     const c = this.canvas.getContext('2d')!
     const { hole, ball: b } = this
-    const time = (this.ticks - 1) * DT + this.leftover
+    const time = this.now - DT + this.leftover
     const f = this.leftover / DT
     const at = { x: this.prev.x + (b.x - this.prev.x) * f + this.slip.x, y: this.prev.y + (b.y - this.prev.y) * f + this.slip.y }
 
@@ -533,6 +545,7 @@ export class Game {
     draw.drawSwings(c, hole)
     draw.drawWheels(c, hole, time)
     draw.drawPrisms(c, hole)
+    draw.drawHoops(c, hole, time, this.back)
     draw.drawLoose(c, hole, b)
     draw.drawCradles(c, hole, this.ringing)
     draw.drawMagnets(c, hole, time)
