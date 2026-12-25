@@ -1,6 +1,6 @@
 // Which winning shots to draw after an ace.
 import type { Route } from './analyze.ts'
-import { type Hole, type Tuning, type Vec, CATCH, MOUTH, newWorld, shoot } from './physics.ts'
+import { type Hole, type Tuning, type Vec, CATCH, MOUTH, USED, newWorld, shoot } from './physics.ts'
 
 /** Shots a decent player sinks less often than this aren't worth showing. */
 const FORGIVING = 0.4
@@ -26,6 +26,15 @@ function follows(path: Vec[], other: Vec[]) {
 const APART = (6 * Math.PI) / 180
 const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
+/** Obstacles that send the ball somewhere new. Rolling past a hill or a plain wall doesn't make a different shot. */
+const U = USED, TRICKS = U.pad | U.bumper | U.pipe | U.jump | U.door | U.bridge | U.chute | U.mill | U.cannon | U.grind | U.turner | U.trap | U.trampoline | U.curb | U.mirror | U.portal | U.pane | U.skip | U.disc | U.brick | U.gap | U.seesaw
+/** Start the same but use different obstacles, and spend a good part of the way apart: like going through some bricks or round them. */
+function split(a: Vec[], usedA: number, b: Vec[], usedB: number) {
+  if (((usedA ^ usedB) & TRICKS) === 0) return false
+  const alone = (p: Vec[], q: Vec[]) => p.filter((x) => !q.some((y) => Math.hypot(x.x - y.x, x.y - y.y) < 8)).length / p.length
+  return Math.max(alone(a, b), alone(b, a)) > 0.25
+}
+
 /** The first cannon or rail a path goes into. Different ways into the same one are really one way in. */
 function via(hole: Hole, path: Vec[]) {
   const mouths = [...(hole.cannons ?? []).map((o) => ({ c: o.c, r: MOUTH })), ...(hole.grinds ?? []).map((o) => ({ c: o.points[0], r: CATCH }))]
@@ -38,10 +47,10 @@ function via(hole: Hole, path: Vec[]) {
 
 /**
  * The shots with the biggest winning areas, so the least precision. Patches that
- * leave the tee the same way count as one area. Leaves out `mine`, and long thin
+ * leave the tee the same way count as one area, unless they split up later. Leaves out `mine`, and long thin
  * patches that look big but rarely go in when the aim is a bit off.
  */
-export function easiest(hole: Hole, tuning: Tuning, routes: Route[], mine: Vec[] = [], most = 3) {
+export function easiest(hole: Hole, tuning: Tuning, routes: Route[], mine: Vec[] = [], mineUsed = 0, most = 3) {
   const world = newWorld(hole, tuning)
   const fair = routes.filter((r) => r.chance >= FORGIVING)
   // Always something to show, even on the hardest holes.
@@ -56,10 +65,10 @@ export function easiest(hole: Hole, tuning: Tuning, routes: Route[], mine: Vec[]
     const { sunk } = shoot(world, hole.tee, route.best.angle, route.best.power, route.start, (b) => { if (++n % 4 === 0) path.push({ x: b.x, y: b.y }) })
     if (!sunk) continue
     const into = via(hole, path)
-    const same = areas.find((o) => (into >= 0 && into === o.via) || turn(route.best.angle, o.route.best.angle) < APART || alike(path, o.path))
+    const same = areas.find((o) => (into >= 0 && into === o.via) || ((turn(route.best.angle, o.route.best.angle) < APART || alike(path, o.path)) && !split(path, route.used, o.path, o.route.used)))
     if (same) same.size += route.cells
     else areas.push({ route, path, size: route.cells, via: into })
   }
-  return areas.filter((o) => !(mineVia >= 0 && o.via === mineVia) && !(aim !== undefined && turn(aim, o.route.best.angle) < APART) && !alike(o.path, mine))
+  return areas.filter((o) => !(mineVia >= 0 && o.via === mineVia) && !(((aim !== undefined && turn(aim, o.route.best.angle) < APART) || alike(o.path, mine)) && !split(o.path, o.route.used, mine, mineUsed)))
     .sort((a, b) => b.size - a.size).slice(0, most)
 }

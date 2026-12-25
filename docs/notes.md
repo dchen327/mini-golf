@@ -35,9 +35,10 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- The reveal used to hide any shot that left the tee within 6 degrees of yours, even if it split off later (Cheeky Skimmer's bricks). Now shots that start alike still count as different if they use different obstacles and spend a quarter of the way apart (`split` in `src/sim/review.ts`).
 - `npm run build` also runs `npm run shots`. After a change to `analyze.ts` that takes about 3 minutes, so don't start a second copy.
 - A wrecking ball has to block a shot for at least a quarter of its swing, or it's only decoration. The search checks 12 moments.
-- Keep movement calm. The user found the portal swirl overstimulating, so it was slowed by 40%.
+- Keep it zen: calm movement, and few fast-moving parts. Pond ripples were "wayyy too fast" at 2 seconds a ring, so they take 8 now, and records and magnet rings were slowed to match. The user found the portal swirl overstimulating, so it was slowed by 40%.
 - A skipping pond has to be a strip in a deep lake. A whole pond can be crossed anywhere, so an easy bank shot always avoided the rest of the hole.
 - A brick fence has to be nearly straight ahead of the tee, or the ball doesn't come back to the gap it made.
 

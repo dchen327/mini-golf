@@ -384,7 +384,7 @@ export function drawRipples(c: Ctx, hole: Hole, time: number) {
     c.clip()
     const count = Math.max(3, Math.round(z.h / 10)), big = Math.min(z.w * 0.46, 9)
     for (let k = 0; k < count; k++) {
-      const x = ((k + 0.5) / count - 0.5) * z.h, y = (k % 2 ? 1 : -1) * z.w * 0.13, beat = time * 0.55 - k * 0.2
+      const x = ((k + 0.5) / count - 0.5) * z.h, y = (k % 2 ? 1 : -1) * z.w * 0.13, beat = time * 0.12 - k * 0.2
       for (let ring = 0; ring < 3; ring++) {
         const f = (((beat + ring / 3) % 1) + 1) % 1
         c.beginPath()
@@ -802,7 +802,7 @@ export function drawPortals(c: Ctx, hole: Hole, time: number) {
 export function drawDiscs(c: Ctx, hole: Hole, time: number) {
   for (const o of hole.discs ?? []) {
     const disc = (r: number, fill: string, dy = 0) => { c.beginPath(); c.arc(o.c.x, o.c.y + dy, r, 0, 7); c.fillStyle = fill; c.fill() }
-    const turn = time * o.spin * 0.45, way = Math.sign(o.spin)
+    const turn = time * o.spin * 0.16, way = Math.sign(o.spin)
     disc(o.r + 0.8, 'rgba(10,30,40,0.35)', 1.8)
     disc(o.r + 0.8, '#e9e4f5')
     disc(o.r, '#2a2340')
@@ -878,7 +878,7 @@ export function drawPanes(c: Ctx, hole: Hole, b: Ball) {
 export function drawMagnets(c: Ctx, hole: Hole, time: number) {
   for (const m of hole.magnets ?? []) {
     for (const step of [0, 1 / 3, 2 / 3]) {
-      const f = 1 - ((time * 0.35 + step) % 1)
+      const f = 1 - ((time * 0.18 + step) % 1)
       c.beginPath()
       c.arc(m.c.x, m.c.y, MAGNET_R + f * (m.r - MAGNET_R), 0, 7)
       c.lineWidth = 0.8

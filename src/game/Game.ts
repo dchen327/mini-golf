@@ -148,7 +148,7 @@ export class Game {
     const { hole, tuning } = this
     const saved = await savedShots(hole, tuning)
     if (!saved || hole !== this.hole || !this.state.review) return
-    this.paths = easiest(hole, tuning, saved.routes, this.ghost ?? []).map((p) => p.path)
+    this.paths = easiest(hole, tuning, saved.routes, this.ghost ?? [], this.ball.used).map((p) => p.path)
   }
 
   private set(change: Partial<GameState>) {

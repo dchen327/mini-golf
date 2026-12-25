@@ -25,6 +25,7 @@ The first 10 holes with records, ponds and bricks (25 December 2026) got eight 5
 - No easy shot gets in without the far piece, and few shots go in by luck (0.7 to 2.3% of all of them).
 - The obstacle shows what it does without words: arrows for spin, ripples for skipping, bricks that look breakable.
 - It comes from real life or a well-known game, so people already know how it should behave.
+- It feels zen. Decorations drift slowly, and there are few moving parts.
 - Lots of empty grass. Nothing overlaps, and the cup is easy to spot.
 
 Both 4s ended on a sticky curved wall. That's too few to be sure, but it steers for you, so there's less to picture. Use it sparingly.
