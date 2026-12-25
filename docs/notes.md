@@ -74,3 +74,12 @@ Throwaway test scripts (play every new hole in a browser, look for escapes, draw
 - Test a jump and a bridge apart. "Doesn't use the pads" can mean a long jump, not the bridge.
 - A turning bridge or propeller shot has to be judged at the moment it works best (`rateRoutes` does this).
 - Browser tests must block `/api/ratings`, or they save fake ratings.
+
+## New obstacles and the even batch (25 December 2026, evening)
+
+- Eight new obstacles (see `ideas.md`), 24 new levels, 40 in New. The first 8 in New show one prototype each and stay in front: `npm run mix -- --first ...`.
+- Each way across is used once and each finish once or twice.
+- `USED` has no bits left, so new obstacles share a bit with an old one they never meet on the same hole. Check `DONE` in `scripts/blends.ts` before pairing them.
+- After a prism, `ball.twins` holds the other two balls. If the main one stops or sinks, `step` carries on as another, so everything else still follows one ball. `Trail` in `src/sim/review.ts` keeps only the path of the ball that counts.
+- Holes with a hoop restart their moving parts after every miss (`since` in `Game.ts`). The race clock keeps going. The first opening comes about 2 seconds in.
+- Hard to find in the search: 8 balls (small aiming mistakes grow), bricks and trampolines as the way across (they want full power), blades right before the hole.

@@ -1,10 +1,11 @@
-// npm run mix -- "Rated Hole" ...: shuffle New so holes with the same obstacle are far apart. Names given go last, for ones already rated.
+// npm run mix -- "Rated Hole" ... --first "Prototype" ...: shuffle New so holes with the same obstacle are far apart.
+// Names given go last, for ones already rated. Names after --first stay at the front in that order, for new things to try first.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { COURSE } from '../src/sim/course.ts'
 
 const file = new URL('../src/sim/fresh.json', import.meta.url)
 const names = JSON.parse(readFileSync(file, 'utf8')) as string[]
-const last = process.argv.slice(2), list = names.filter((n) => !last.includes(n))
+const args = process.argv.slice(2), cut = args.indexOf('--first'), first = cut < 0 ? [] : args.slice(cut + 1), last = cut < 0 ? args : args.slice(0, cut), list = names.filter((n) => !last.includes(n) && !first.includes(n))
 const PLAIN = ['name', 'tee', 'cup', 'outline', 'walls', 'zones']
 const parts = new Map(list.map((name) => {
   const hole = COURSE.find((h) => h.name === name)!
@@ -34,7 +35,7 @@ for (let n = 0; n < 60000; n++) {
   if (now <= best) best = now
   else [order[i], order[j]] = [order[j], order[i]]
 }
-const mixed = [...order.map((i) => list[i]), ...names.filter((n) => last.includes(n))]
+const mixed = [...first, ...order.map((i) => list[i]), ...names.filter((n) => last.includes(n))]
 writeFileSync(file, JSON.stringify(mixed, null, 2) + '\n')
 mixed.slice(0, 25).forEach((n, i) => console.log(i + 1, n, '|', [...(parts.get(n) ?? [])].join(' ')))
 for (const [k, c] of [...count].sort((a, b) => a[1] - b[1])) {
