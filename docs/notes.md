@@ -4,10 +4,10 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 25 December 2026: 75 holes are in New, shuffled, with the reworked Hidden Hatch Hill, Golden Satellite and Wild Showroom first. The last 26 are 25 with a bridge you just aim at, where no better bridge was found, and Bouncy Gale Mill, already rated 4. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
+- 25 December 2026: 47 holes are in New: the reworked Grand Loop Shot and Tipsy Weathercock first, then shuffled, then four rated 3 that still need work (Wild Showroom, Tipsy Shop Window, Hidden Mill Hill, Tipsy Tractor Beam; the user hasn't said why). 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
 - 14 of the 18 record, pond and brick holes are rated and are now favorites: 4 stars for Grand Jukebox, Golden Skipping Stone and Hidden Chimney, 5 for the rest.
 - The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21, 31, 61, 71 and 81 are used. Add `-f pairs=skip+hill,carousel+wind` to search only some.
-- The public site has 108 favorites, updated on 25 December 2026. Crooked Subway is the user's favorite so far and is always sixth (`GEM` in `src/App.tsx`).
+- The public site has 131 favorites, updated on 25 December 2026. Crooked Subway is the user's favorite so far and is always sixth (`GEM` in `src/App.tsx`).
 - Never found a good layout for `stargate`, `cannonball`, `asteroid`, `crater`, `pinballpipe`, `echoes`, `snake`, `icebreaker` or `skatepark`, nor most grid pairs with a propeller or bumper finish.
 - Grid pairs left out because an easy shot skips the finish: jump with bumper, goalie, mirror or curl; trapdoor with bumper, ice or mirror; turning bridge with hollow, mirror or ice; portal with magnet, hollow or ice; windmill with mirror or ice. One-way doors act like plain gaps, so none were used.
 - The computer now gives Linux 12 processors (8 GB of memory). `npm run hunt` and `npm run shots` use them all; a full `shots` check takes about 40 seconds.
@@ -35,6 +35,9 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- Fixed a real bug: after a flight the ball only checked the outer walls for a while, so it could sink into a curved wall and get thrown out the other side, 27 units away (Grand Loop Shot, 1 star). `jumps.ts` in the test tools looks for this on every hole. Landing right on top of a wall still pushes the ball up to 10 units, about 1 shot in 300 on some jump holes.
+- Read the ratings again right before swapping reworked holes in. The user had rated nine of them 4 or 5 in the meantime, so those kept their old layout. A bridge you aim at isn't always bad: Dizzy Gangway has one and got 5.
+- Dropped for having no good bridge: Cheeky Swing Hill, Bouncy Boomerang, Brave Ice Keeper, Quiet Pendulum, Quiet Updraft. They're in git before this change.
 - The winning shots circle shows every winning spot, even tiny specks, because the dot turns green on them too. The reveal after an ace still skips those.
 - A plain bridge can also be too hard: Golden Satellite's had 71% but only 23 winning cells. Aim for 40 or more.
 - 30 holes in New had a plain bridge you just aim at. Five got a new bridge that needs a bank first. The search in `scripts/blends.ts` now turns such holes down (`aim at it`).

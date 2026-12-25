@@ -757,7 +757,11 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
     if (b.clear <= 0) walls(w, b, flying, steep, onHit)
   }
 
-  if (flying) return
+  if (flying) {
+    // Only the outer wall was looked at in the air. Once down, look at them all, or the ball sinks into one unnoticed.
+    if (b.air <= 0) b.clear = 0
+    return
+  }
   if (b.wait-- <= 0) {
     b.free = room(w, b)
     if (b.free <= 0) b.wait = 5
