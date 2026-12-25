@@ -5,8 +5,12 @@ import { type Hole, type Tuning, type Vec, newWorld, shoot } from './physics.ts'
 /** Shots a decent player sinks less often than this aren't worth showing. */
 const FORGIVING = 0.4
 
-/** The same way in if they start out together. A harder shot may well end differently. */
-function alike(path: Vec[], other: Vec[]) {
+/**
+ * The same way in: one starts out along the other. A harder shot may end
+ * differently, and a bounce off the back wall first may lead onto the same line.
+ */
+const alike = (a: Vec[], b: Vec[]) => follows(a, b) || follows(b, a)
+function follows(path: Vec[], other: Vec[]) {
   const far = (list: Vec[]) => list.reduce((sum, p, i) => sum + (i ? Math.hypot(p.x - list[i - 1].x, p.y - list[i - 1].y) : 0), 0)
   const most = 0.4 * Math.min(far(path), far(other))
   if (!most) return false
@@ -17,6 +21,10 @@ function alike(path: Vec[], other: Vec[]) {
   }
   return true
 }
+
+/** Shots leaving the tee closer together than this look like the same one. */
+const APART = (6 * Math.PI) / 180
+const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
 /**
  * The most forgiving shots: the ones that still go in when angle, power and
@@ -29,7 +37,7 @@ export function easiest(hole: Hole, tuning: Tuning, routes: Route[], mine: Vec[]
     const path: Vec[] = [hole.tee]
     let n = 0
     const { sunk } = shoot(world, hole.tee, route.best.angle, route.best.power, route.start, (b) => { if (++n % 4 === 0) path.push({ x: b.x, y: b.y }) })
-    if (sunk && !alike(path, mine) && !picked.some((p) => alike(path, p.path))) picked.push({ route, path })
+    if (sunk && !alike(path, mine) && !picked.some((p) => turn(route.best.angle, p.route.best.angle) < APART || alike(path, p.path))) picked.push({ route, path })
   }
   return picked
 }
