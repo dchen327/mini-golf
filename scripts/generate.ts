@@ -27,10 +27,11 @@ const PLANS: Record<string, { sets: number; combo: boolean; styles: [Style, numb
     sets: 1, combo: false,
     styles: [['moat', 20], ['chimney', 12], ['guard', 20], ['kickback', 12], ['roundabout', 10], ['climb', 16], ['lakepipe', 12], ['detour', 10], ['carousel', 18], ['dunes', 12]],
   },
+  rails: { sets: 1, combo: false, styles: [['switchyard', 45], ['railway', 40], ['viaduct', 40]] },
   ramps: { sets: 1, combo: false, styles: [['moat', 20], ['stunt', 40], ['leapfrog', 16], ['rocket', 14], ['hopscotch', 8]] },
 }
 /** What fair routes have to use in some styles. Holes with a jump or a lone pipe also need a way that skips it. */
-const NEEDED: Partial<Record<Style, number>> = { chimney: USED.pipe | USED.slope, roundabout: USED.slope, climb: USED.slope, carousel: USED.ground, lakepipe: USED.jump | USED.pipe, detour: USED.bridge, kickback: USED.bumper, bumpers: USED.bumper, landslide: USED.jump | USED.slope, comet: USED.jump | USED.slope, summit: USED.jump | USED.slope, stunt: USED.jump | USED.bumper, rocket: USED.jump | USED.slope, waterslide: USED.pipe | USED.slope, crossing: USED.bridge, pass: USED.bridge, icejump: USED.jump, rapids: USED.slope, moguls: USED.slope, island: USED.jump }
+const NEEDED: Partial<Record<Style, number>> = { switchyard: USED.bridge, railway: USED.bridge, viaduct: USED.bridge, chimney: USED.pipe | USED.slope, roundabout: USED.slope, climb: USED.slope, carousel: USED.ground, lakepipe: USED.jump | USED.pipe, detour: USED.bridge, kickback: USED.bumper, bumpers: USED.bumper, landslide: USED.jump | USED.slope, comet: USED.jump | USED.slope, summit: USED.jump | USED.slope, stunt: USED.jump | USED.bumper, rocket: USED.jump | USED.slope, waterslide: USED.pipe | USED.slope, crossing: USED.bridge, pass: USED.bridge, icejump: USED.jump, rapids: USED.slope, moguls: USED.slope, island: USED.jump }
 /** Styles where jumping and staying on the ground both have to be fair choices. */
 const CHOICE: Style[] = ['leapfrog', 'hopscotch', 'drawgate', 'moat', 'guard', 'dunes']
 const [planName = 'combo', only] = process.argv.slice(2) as [string?, Style?]

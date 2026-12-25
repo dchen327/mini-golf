@@ -9,6 +9,7 @@ A hole-in-one game: picture the shot, take it, watch it come true.
 - `npm run generate -- ramps` makes ramp holes, and `-- terrain` mixes ramps with slopes, hills and dips
 - `npm run generate -- fields` makes holes from arrow fields, bridges, hills and gates, with no snap boosters
 - `npm run generate -- tour` makes one each of ten more styles (moats, roundabouts, guarded bridges, ice rinks and so on)
+- `npm run generate -- rails` makes holes with walled bridges
 - `npm run shots` saves every hole's winning shots so the game shows them at once (`npm run build` does this too)
 
 The menu at the top picks which holes to play: New (the latest batch, listed in `src/sim/fresh.json`), Favorites (every hole with a 👍, kept in `ratings.json`) or All.

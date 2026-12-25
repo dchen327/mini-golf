@@ -1,5 +1,5 @@
 // Canvas drawing. Everything here is in course units; Game sets the transform.
-import { type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle } from '../sim/physics.ts'
+import { type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails } from '../sim/physics.ts'
 import { type AceMap, angleAt, powerAt } from '../sim/analyze.ts'
 
 export const COURSE_W = 100
@@ -127,8 +127,13 @@ function drawGround(c: Ctx, hole: Hole) {
       c.fillStyle = i % 2 ? '#c98f52' : '#d8a266'
       c.fillRect(-o.h / 2 + i * step, -o.w / 2, step - 0.4, o.w)
     }
-    for (const side of [-1, 1]) line(c, { x: -o.h / 2, y: (side * o.w) / 2 }, { x: o.h / 2, y: (side * o.w) / 2 }, 1.1, '#8a5a2b')
+    if (!o.rails) for (const side of [-1, 1]) line(c, { x: -o.h / 2, y: (side * o.w) / 2 }, { x: o.h / 2, y: (side * o.w) / 2 }, 1.1, '#8a5a2b')
   })
+  // Walls look like the course's own walls, because the ball bounces off them the same way.
+  for (const w of (hole.bridges ?? []).flatMap(rails)) {
+    line(c, w.a, w.b, w.r * 2 + 0.6, '#8f5f33', 1.6)
+    line(c, w.a, w.b, w.r * 2 + 0.6, CREAM)
+  }
   for (const h of hole.hills ?? []) drawHill(c, h)
 }
 

@@ -9,8 +9,8 @@ export interface Wall {
   na?: Vec; nb?: Vec
 }
 export interface Spinner { c: Vec; arms: number; len: number; r: number; speed: number; phase: number }
-/** Runs along its angle: h long, w wide. */
-export interface Bridge { c: Vec; w: number; h: number; angle: number }
+/** Runs along its angle: h long, w wide. Rails keep the ball on; without them it can roll off the side. */
+export interface Bridge { c: Vec; w: number; h: number; angle: number; rails?: boolean }
 export interface Pad { c: Vec; w: number; h: number; angle: number }
 /** Kicks the ball away fast. A round post when a and b match, else a flat bar. */
 export interface Bumper { a: Vec; b: Vec; r: number }
@@ -126,7 +126,18 @@ export function moving(b: Ball) { return !b.sunk && !b.lost && (b.vx !== 0 || b.
 
 export interface World { hole: Hole; fixed: Wall[]; tuning: Tuning; decel: number; drag: number }
 export function newWorld(hole: Hole, tuning: Tuning): World {
-  return { hole, fixed: [...loopWalls(hole.outline), ...hole.walls], tuning, ...friction(tuning) }
+  return { hole, fixed: [...loopWalls(hole.outline), ...hole.walls, ...(hole.bridges ?? []).flatMap(rails)], tuning, ...friction(tuning) }
+}
+
+export const RAIL = 1.3
+/** The two side walls of a bridge, just outside its planks. */
+export function rails(o: Bridge): Wall[] {
+  if (!o.rails) return []
+  const x = Math.cos(o.angle), y = Math.sin(o.angle), l = o.h / 2
+  return [-1, 1].map((side) => {
+    const d = side * (o.w / 2 + RAIL), cx = o.c.x - y * d, cy = o.c.y + x * d
+    return { a: { x: cx - x * l, y: cy - y * l }, b: { x: cx + x * l, y: cy + y * l }, r: RAIL }
+  })
 }
 
 function loopWalls(loop: Vec[]): Wall[] {

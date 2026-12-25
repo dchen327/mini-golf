@@ -658,6 +658,44 @@ export function openUp(h: Draft, at: () => { x: number; half: number }): Draft {
   }
 }
 
+/** A walled bridge set at an angle, which steers whatever rolls onto it. */
+function walled(x: number, y: number, over: number, w: number, tilt: number) {
+  return { c: v(x, y), w, h: (over + 6) / Math.cos(tilt) + w * Math.abs(Math.tan(tilt)), angle: UP + tilt, rails: true }
+}
+
+/** A walled bridge that turns the ball, or a narrow open one that doesn't. */
+function switchyard(r: Rng): Draft {
+  const y = between(r, 82, 92), wide = between(r, 20, 28), side = pick(r, [-1, 1]), x = 50 + side * between(r, 14, 22)
+  const h: Draft = {
+    ...blank, tee: v(between(r, 35, 65), 152), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    bridges: [walled(x, y, wide, between(r, 12, 15), rad(-side * between(r, 18, 38))), bridge(50 - side * between(r, 22, 32), y, wide, between(r, 10, 12))],
+    walls: r() < 0.6 ? [{ a: v(50 - 9, y - wide / 2 - 18), b: v(50 + 9, y - wide / 2 - 18), r: 2.5 }] : [],
+  }
+  return cupAfter(r, h, v(x + side * 4, y + wide / 2 + 6), USED.bridge | USED.block)
+}
+
+/** A walled bridge at an angle beside a ramp. */
+function railway(r: Rng): Draft {
+  const y = between(r, 78, 90), wide = between(r, 22, 32), side = pick(r, [-1, 1]), x = 50 + side * between(r, 12, 22)
+  const h: Draft = {
+    ...blank, tee: teeAt(r), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    bridges: [walled(x, y, wide, between(r, 11, 14), rad(side * between(r, -36, 20)))],
+    ramps: [{ c: v(50 - side * between(r, 18, 30), y + wide / 2 + 11), w: 18, h: 12, angle: UP + rad(between(r, -20, 20)) }],
+  }
+  return cupAfter(r, h, v(x, y + wide / 2 + 6), USED.bridge | USED.block)
+}
+
+/** A long walled bridge over a wide lake, with ground that tips sideways beyond it. */
+function viaduct(r: Rng): Draft {
+  const y = between(r, 88, 94), wide = between(r, 38, 46), side = pick(r, [-1, 1]), x = 50 + side * between(r, 6, 24), top = y - wide / 2
+  const h: Draft = {
+    ...blank, tee: teeAt(r), cup: v(0, 0), outline: room(r), zones: [lake(y, wide), arrows(50, top - 24, 90, 32, side > 0 ? Math.PI : 0, between(r, 120, 190))],
+    bridges: [walled(x, y, wide, between(r, 11, 13), rad(between(r, -16, 16)))],
+    ramps: [{ c: v(50 - side * between(r, 16, 30), y + wide / 2 + 11), w: 18, h: 12, angle: UP + rad(between(r, -20, 20)) }],
+  }
+  return cupAfter(r, h, v(x, y + wide / 2 + 6), USED.bridge | USED.slope)
+}
+
 /** Drop extra gimmicks into the free space of a hole. */
 function addExtras(r: Rng, h: Draft): Draft {
   const spinners = [...h.spinners], pads = [...h.pads], walls = [...h.walls]
@@ -689,7 +727,7 @@ function addExtras(r: Rng, h: Draft): Draft {
   return { ...h, spinners, pads, walls }
 }
 
-export const RECIPES = { zigzag, propeller, slingshot, pinball, whisper, sprint, bumpers, pipes, sidewind, volcano, orbit, splash, shutters, frostbite, mousetrap, funfair, stunt, rocket, leapfrog, island, hopscotch, landslide, comet, summit, rapids, crossing, moguls, drawgate, waterslide, windtunnel, icejump, chute, pass, chimney, roundabout, climb, moat, carousel, lakepipe, guard, detour, kickback, dunes }
+export const RECIPES = { zigzag, propeller, slingshot, pinball, whisper, sprint, bumpers, pipes, sidewind, volcano, orbit, splash, shutters, frostbite, mousetrap, funfair, stunt, rocket, leapfrog, island, hopscotch, landslide, comet, summit, rapids, crossing, moguls, drawgate, waterslide, windtunnel, icejump, chute, pass, chimney, roundabout, climb, moat, carousel, lakepipe, guard, detour, kickback, dunes, switchyard, railway, viaduct }
 export type Style = keyof typeof RECIPES
 
 const FIRST = ['Crooked', 'Lucky', 'Sneaky', 'Wild', 'Sleepy', 'Dizzy', 'Hidden', 'Golden', 'Bouncy', 'Sly', 'Brave', 'Tipsy', 'Swift', 'Quiet', 'Cheeky', 'Grand']
@@ -736,6 +774,9 @@ const LAST: Record<Style, string[]> = {
   detour: ['Detour', 'Back Road', 'Long Way'],
   kickback: ['Kickback', 'Boomerang', 'Ricochet'],
   dunes: ['Dunes', 'Desert', 'Oasis'],
+  switchyard: ['Switchyard', 'Junction', 'Crossroads'],
+  railway: ['Railway', 'Express Line', 'Sidetrack'],
+  viaduct: ['Viaduct', 'Aqueduct', 'Skyway'],
   sprint: ['Dash', 'Sprint', 'Arrow', 'Keyhole', 'Express'],
 }
 
