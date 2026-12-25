@@ -15,4 +15,6 @@ The menu at the top picks which holes to play: New (the latest batch, listed in 
 `src/sim` is the game without a screen: physics, holes and the shot analyser.
 `src/game` draws it and handles input. `src/App.tsx` is the buttons and the tuning panel.
 
+Every push to `main` goes live at https://mini-golf-zen.vercel.app.
+
 The first attempt is on the `archive/first-attempt` branch.
