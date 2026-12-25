@@ -868,14 +868,15 @@ function lazySusan(c: Ctx, o: Disc, time: number) {
     c.translate(p.x, p.y)
     c.rotate(turn)
     if (kind === 1) {
-      // A teapot. Its spout and handle stay inside the round part that the ball hits.
+      // A teapot on its saucer. The spout and handle stay inside the round part that the ball hits.
+      round(0, 0, r, '#b9cde6')
+      round(0, 0, r * 0.9, '#e6effa')
       line(c, { x: 0, y: 0 }, { x: r * 0.86, y: -r * 0.2 }, r * 0.28, '#3f7fd0')
       c.beginPath()
       c.arc(-r * 0.62, 0, r * 0.28, 0, 7)
       c.lineWidth = r * 0.14
       c.strokeStyle = '#3f7fd0'
       c.stroke()
-      ring(0, 0, r - 0.25, 0.5, 'rgba(255,255,255,0.75)')
       round(0, 0, r * 0.66, '#f7fbff')
       ring(0, 0, r * 0.46, 0.5, '#3f7fd0')
       round(0, 0, r * 0.17, '#3f7fd0')

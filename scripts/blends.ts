@@ -353,7 +353,7 @@ function place(r: Rng, idea: Idea): { hole: Hole; route: Route } | null {
   let best: { hole: Hole; route: Route } | null = null
   const world = newWorld({ ...h, name: '', cup: v(-99, -99) }, T)
   for (let k = 0; k < (h.hoops ? 60 : fixed ? 10 : 14); k++) {
-    const angle = aim + between(r, -0.07, 0.07), power = between(r, 0.45, 1)
+    const angle = aim + between(r, -0.07, 0.07), power = between(r, 0.4, 0.86)
     if (fixed) {
       const hole = { name: '', ...h }
       if (!shoot(newWorld(hole, T), h.tee, angle, power, loop * r()).sunk) continue
@@ -429,7 +429,8 @@ function judge(hole: Hole, { kind, must, extra, gate }: Idea, fine: boolean): Om
   for (const r of special.filter((x) => x.chance > 0.55).slice(0, 4)) {
     let on = 0, sunk = 0
     for (let p = 0.2; p <= 1; p += 0.04) { const shot = shoot(w, hole.tee, r.best.angle, p, r.start + loop); if ((shot.ball.used & must) === must) { on++; if (shot.sunk) sunk++ } }
-    if (on > 4 && sunk > on * 0.6) return 'any power'
+    if (on > 4 && sunk > on * 0.45) return 'any power'
+    if ([0.96, 1].every((p) => shoot(w, hole.tee, r.best.angle, p, r.start + loop).sunk)) return 'full power'
   }
   const all = share(hole)
   if (all < 0.35 || all > 2.8) return 'share'
