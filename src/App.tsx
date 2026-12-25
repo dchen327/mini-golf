@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Game, type GameState } from './game/Game.ts'
-import { COURSE, FRESH, SET } from './sim/course.ts'
+import { COURSE, FRESH } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
 import { type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
@@ -26,7 +26,6 @@ export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
   const [state, setState] = useState<GameState | null>(null)
-  const [settings, setSettings] = useState(false)
   const [showMap, setShowMap] = useState(false)
   const [ratings, setRatings] = useState(savedRatings)
   // The list is fixed when a collection is opened, so rating a hole doesn't move it.
@@ -61,12 +60,9 @@ export default function App() {
     setShelf({ shelf: next, list: holes })
     game.current?.load(holes[0])
   }
-  const spot = Math.max(0, list.indexOf(index)), first = spot - (spot % SET)
-  const set = list.slice(first, first + SET)
-  const last = spot === first + set.length - 1
-  const go = (to: number) => game.current?.load(list[to])
+  const spot = Math.max(0, list.indexOf(index))
+  const go = (to: number) => game.current?.load(list[(to + list.length) % list.length])
   const name = COURSE[index].name
-  const times = set.map((i) => state?.best[i] ?? 0).filter(Boolean)
   const clock = (tenths: number) => `${(tenths / 10).toFixed(1)}s`
 
   return (
@@ -76,22 +72,17 @@ export default function App() {
         <>
           <header>
             <nav aria-label="Holes">
-              <button className="dot" aria-label="Previous set" onClick={() => go(first ? first - SET : Math.floor((list.length - 1) / SET) * SET)}>‹</button>
-              {set.map((hole, i) => {
-                const best = state.best[hole]
-                return (
-                  <button key={hole} className={`dot ${best ? 'ace' : ''}`} aria-current={hole === index}
-                    aria-label={`Hole ${i + 1}, ${COURSE[hole].name}`} onClick={() => go(first + i)}>
-                    {best ? '★' : i + 1}
-                  </button>
-                )
-              })}
-              <button className="dot" aria-label="Next set" onClick={() => go(first + SET < list.length ? first + SET : 0)}>›</button>
+              <button className="dot" aria-label="Previous hole" onClick={() => go(spot - 1)}>‹</button>
+              <select aria-label="Hole" value={spot} onChange={(e) => { go(+e.target.value); e.target.blur() }}>
+                {list.map((hole, i) => <option key={hole} value={i}>{i + 1}. {COURSE[hole].name}{state.best[hole] ? ` ★ ${clock(state.best[hole])}` : ''}</option>)}
+              </select>
+              <span className="count" aria-hidden="true">{state.best[index] ? '★ ' : ''}{spot + 1} of {list.length}</span>
+              <button className="dot" aria-label="Next hole" onClick={() => go(spot + 1)}>›</button>
             </nav>
             <p>
               <select aria-label="Collection" value={shelf} onChange={(e) => { open(e.target.value as Shelf); e.target.blur() }}>
                 {(['New', 'Favorites', 'All'] as const).map((s) => <option key={s} value={s} disabled={!holesIn(s, ratings).length}>{s}</option>)}
-              </select> {first / SET + 1} <strong>{name}</strong> <span className="clock">{clock(state.tenths)}</span>
+              </select> <strong>{name}</strong> <span className="clock">{clock(state.tenths)}</span>
             </p>
           </header>
 
@@ -99,26 +90,18 @@ export default function App() {
             <div className="result" role="status">
               <h1>Hole in one!</h1>
               <p>{clock(state.tenths)}, {state.tries === 1 ? 'first try' : `${state.tries} tries`}</p>
-              {last && <p>{times.length === set.length ? `Best set time: ${clock(times.reduce((a, b) => a + b, 0))}` : `${times.length} of ${set.length} holes done in this set`}</p>}
               <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />
               <button className="plain" onClick={() => game.current?.restart()}>Again</button>
-              <button onClick={() => go((spot + 1) % list.length)}>{!last ? 'Next hole' : spot + 1 < list.length ? 'Next set' : 'Back to the start'}</button>
+              <button onClick={() => go(spot + 1)}>{spot + 1 < list.length ? 'Next hole' : 'Back to the start'}</button>
             </div>
           )}
 
           <footer>
-            <button className="plain" onClick={() => game.current?.restart()}>Restart</button>
             <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />
-            <button className="plain" aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button>
+            <button className="plain" onClick={() => { setShowMap(!showMap); game.current?.setShowMap(!showMap) }}>
+              {showMap ? 'Hide winning shots' : 'Reveal winning shots'}
+            </button>
           </footer>
-
-          {settings && (
-            <section className={`settings ${state.busy ? 'away' : ''}`} aria-label="Settings">
-              <button onClick={() => { setShowMap(!showMap); setSettings(false); game.current?.setShowMap(!showMap) }}>
-                {showMap ? 'Hide winning shots' : 'Show winning shots'}
-              </button>
-            </section>
-          )}
         </>
       )}
     </>
