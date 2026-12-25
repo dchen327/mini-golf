@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Game, type GameState } from './game/Game.ts'
 import { COURSE, FRESH } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
-import { type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
+import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
 /** The holes in a collection, as positions in COURSE. */
@@ -29,12 +29,15 @@ export default function App() {
   const [showMap, setShowMap] = useState(false)
   const [ratings, setRatings] = useState(savedRatings)
   // The list is fixed when a collection is opened, so rating a hole doesn't move it.
-  const [{ shelf, list }, setShelf] = useState<{ shelf: Shelf; list: number[] }>({ shelf: 'New', list: FRESH })
+  const [{ shelf, list }, setShelf] = useState<{ shelf: Shelf; list: number[] }>(() => {
+    const first = PUBLIC ? 'Favorites' : 'New'
+    return { shelf: first, list: holesIn(first, ratings) }
+  })
 
   useEffect(() => {
     const g = new Game(canvas.current!, DEFAULT_TUNING, setState)
     game.current = g
-    g.load(FRESH[0] ?? 0)
+    g.load((PUBLIC ? holesIn('Favorites', {}) : FRESH)[0] ?? 0)
     const onKey = (e: KeyboardEvent) => {
       // Leave Ctrl+R and Cmd+R to reload the page.
       if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) g.restart()
@@ -80,9 +83,9 @@ export default function App() {
               <button className="dot" aria-label="Next hole" onClick={() => go(spot + 1)}>›</button>
             </nav>
             <p>
-              <select aria-label="Collection" value={shelf} onChange={(e) => { open(e.target.value as Shelf); e.target.blur() }}>
+              {!PUBLIC && <select aria-label="Collection" value={shelf} onChange={(e) => { open(e.target.value as Shelf); e.target.blur() }}>
                 {(['New', 'Favorites', 'All'] as const).map((s) => <option key={s} value={s} disabled={!holesIn(s, ratings).length}>{s}</option>)}
-              </select> <strong>{name}</strong> <span className="clock">{clock(state.tenths)}</span>
+              </select>} <strong>{name}</strong> <span className="clock">{clock(state.tenths)}</span>
             </p>
           </header>
 
@@ -90,14 +93,14 @@ export default function App() {
             <div className="result" role="status">
               <h1>Hole in one!</h1>
               <p>{clock(state.tenths)}, {state.tries === 1 ? 'first try' : `${state.tries} tries`}</p>
-              <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />
+              {!PUBLIC && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
               <button className="plain" onClick={() => game.current?.restart()}>Again</button>
               <button onClick={() => go(spot + 1)}>{spot + 1 < list.length ? 'Next hole' : 'Back to the start'}</button>
             </div>
           )}
 
           <footer>
-            <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />
+            {!PUBLIC && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
             <button className="plain" onClick={() => { setShowMap(!showMap); game.current?.setShowMap(!showMap) }}>
               {showMap ? 'Hide winning shots' : 'Reveal winning shots'}
             </button>

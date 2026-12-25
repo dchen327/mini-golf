@@ -22,3 +22,7 @@ The menu at the top picks which holes to play: New (the latest batch, listed in 
 Every push to `main` goes live at https://mini-golf-zen.vercel.app.
 
 The first attempt is on the `archive/first-attempt` branch.
+
+## Public site and full game
+
+Every push to `main` updates both. The public address (named in `src/ratings.ts`) shows only the favorites in `ratings.json`, with no star ratings. Any other address, including localhost, is the full game. Add `?public` to preview the public one.

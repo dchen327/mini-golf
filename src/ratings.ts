@@ -5,12 +5,16 @@ export type Rating = 1 | 2 | 3 | 4 | 5 | 'like' | 'dislike'
 export type Ratings = Record<string, Rating>
 const KEY = 'mini-golf-ratings', SENT = `${KEY}-sent`, PLAYER = `${KEY}-player`
 
+/** The public site has only the favorites and takes no ratings. Any other address is the full game; add ?public to see the public one. */
+export const PUBLIC = location.hostname === 'mini-golf-zen.vercel.app' || new URLSearchParams(location.search).has('public')
+
 /** Holes reworked since they were rated, so they need a fresh opinion. Raise the number after another rework. */
 const REWORKED: Record<string, number> = { 'Dizzy Comet': 1, 'Golden River': 1, 'Bouncy Backflip': 1, 'Dizzy Mudslide': 1, 'Quiet Lookout': 1, 'Dizzy Gorge': 2, 'Swift Bumpers': 3, 'Golden Watchman': 1 }
 const FIRST_FIVE = ['Dizzy Comet', 'Golden River', 'Bouncy Backflip', 'Dizzy Mudslide', 'Quiet Lookout']
 
 /** Ratings made in this browser. */
 export function savedRatings(): Ratings {
+  if (PUBLIC) return {}
   try {
     const mine = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Ratings
     const note = localStorage.getItem(`${KEY}-reworked`)
@@ -37,7 +41,7 @@ export function saveRatings(mine: Ratings) {
 let sending = false
 /** Send this browser's ratings if they changed since last time. Failed sends are tried again next time. */
 export async function sendRatings() {
-  if (sending) return
+  if (sending || PUBLIC) return
   sending = true
   try {
     for (;;) {
