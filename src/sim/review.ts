@@ -1,6 +1,6 @@
 // Which winning shots to draw after an ace.
 import type { Route } from './analyze.ts'
-import { type Hole, type Tuning, type Vec, CATCH, MOUTH, USED, newWorld, shoot } from './physics.ts'
+import { type Ball, type Hole, type Tuning, type Vec, CATCH, MOUTH, USED, newWorld, shoot } from './physics.ts'
 
 /** Shots a decent player sinks less often than this aren't worth showing. */
 const FORGIVING = 0.4
@@ -25,6 +25,20 @@ function follows(path: Vec[], other: Vec[]) {
 /** Shots leaving the tee closer together than this look like the same one. */
 const APART = (6 * Math.PI) / 180
 const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+
+/** Records where a shot goes. After a prism splits it, all three are followed, and only the one that counts is kept. */
+export class Trail {
+  private points: (Vec & { id: number })[] = []
+  private together = Infinity
+  add(b: Ball) {
+    if (b.split && this.together === Infinity) this.together = this.points.length
+    this.points.push({ x: b.x, y: b.y, id: b.id })
+    for (const t of b.twins) this.points.push({ x: t.x, y: t.y, id: t.id })
+  }
+  path(id: number): Vec[] {
+    return this.points.filter((p, i) => i < this.together || p.id === id).map(({ x, y }) => ({ x, y }))
+  }
+}
 
 /** Obstacles that send the ball somewhere new. Rolling past a hill or a plain wall doesn't make a different shot. */
 const U = USED, TRICKS = U.pad | U.bumper | U.pipe | U.jump | U.door | U.bridge | U.chute | U.mill | U.cannon | U.grind | U.turner | U.trap | U.trampoline | U.curb | U.mirror | U.portal | U.pane | U.skip | U.disc | U.brick | U.gap | U.seesaw
@@ -60,10 +74,11 @@ export function easiest(hole: Hole, tuning: Tuning, routes: Route[], mine: Vec[]
   const mineVia = via(hole, mine)
   const areas: { route: Route; path: Vec[]; size: number; via: number }[] = []
   for (const route of [...list].sort((a, b) => b.cells - a.cells)) {
-    const path: Vec[] = [hole.tee]
+    const trail = new Trail()
     let n = 0
-    const { sunk } = shoot(world, hole.tee, route.best.angle, route.best.power, route.start, (b) => { if (++n % 4 === 0) path.push({ x: b.x, y: b.y }) })
+    const { sunk, ball } = shoot(world, hole.tee, route.best.angle, route.best.power, route.start, (b) => { if (++n % 4 === 0) trail.add(b) })
     if (!sunk) continue
+    const path = [hole.tee, ...trail.path(ball.id)]
     const into = via(hole, path)
     const same = areas.find((o) => (into >= 0 && into === o.via) || ((turn(route.best.angle, o.route.best.angle) < APART || alike(path, o.path)) && !split(path, route.used, o.path, o.route.used)))
     if (same) same.size += route.cells

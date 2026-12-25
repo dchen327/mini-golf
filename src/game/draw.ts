@@ -1,5 +1,5 @@
 // Canvas drawing. Everything here is in course units; Game sets the transform.
-import { type Wrecker, POST_R, wreckerAt, type Pane, type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, CATCH, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
+import { type Wrecker, POST_R, wreckerAt, type Pane, type Hill, type Hole, type Vec, type Zone, BALL_R, BASKET, basketAngle, CUP_R, CATCH, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
 import { type AceMap, angleAt, powerAt } from '../sim/analyze.ts'
 
 export const COURSE_W = 100
@@ -127,6 +127,13 @@ function drawGround(c: Ctx, hole: Hole) {
     line(c, w.a, w.b, w.r * 2 + 0.6, CREAM)
   }
   for (const h of hole.hills ?? []) drawHill(c, h)
+  for (const o of hole.mushrooms ?? []) {
+    const disc = (x: number, y: number, r: number, fill: string) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill() }
+    disc(o.c.x + 0.6, o.c.y + 1.8, o.r, 'rgba(15,70,20,0.35)')
+    disc(o.c.x, o.c.y, o.r, '#fff3dc')
+    disc(o.c.x, o.c.y, o.r - 0.9, '#e8433f')
+    for (const [x, y, r] of [[0, 0, 0.27], [-0.52, -0.3, 0.17], [0.5, -0.38, 0.19], [0.42, 0.5, 0.16], [-0.42, 0.48, 0.19]]) disc(o.c.x + x * o.r, o.c.y + y * o.r, r * o.r, '#fff3dc')
+  }
   // A ring at the start of each rail, as big as the area it catches the ball in.
   for (const { points: [p, q], mouth = CATCH } of hole.grinds ?? []) {
     c.beginPath()
@@ -554,7 +561,8 @@ export function heightScale(hole: Hole, p: Vec) {
 }
 
 /** lift: 0 on the ground, 1 at the top of a jump. */
-export function drawBall(c: Ctx, p: Vec, size: number, lift = 0) {
+/** `id`: which of the three balls from a prism. */
+export function drawBall(c: Ctx, p: Vec, size: number, lift = 0, id = 0) {
   const r = BALL_R * size * (1 + lift * 0.7)
   c.beginPath()
   c.arc(p.x + 0.7 + lift * 4, p.y + 1.1 + lift * 8, r * (1 - lift * 0.3), 0, 7)
@@ -562,7 +570,7 @@ export function drawBall(c: Ctx, p: Vec, size: number, lift = 0) {
   c.fill()
   c.beginPath()
   c.arc(p.x, p.y, r, 0, 7)
-  c.fillStyle = '#fff'
+  c.fillStyle = RAINBOW[id]
   c.fill()
   c.beginPath()
   c.arc(p.x + r * 0.2, p.y + r * 0.25, r * 0.7, 0, 7)
@@ -1137,6 +1145,114 @@ export function drawDecks(c: Ctx, hole: Hole, time: number, squash: number[]) {
     c.strokeStyle = 'rgba(255,255,255,0.55)'
     c.stroke()
   })
+}
+
+const BEACH = ['#ff5f6d', '#fff', '#ffd23f', '#fff', '#3da9fc', '#fff']
+/** The 8 ball and beach balls. They turn as they roll. */
+export function drawLoose(c: Ctx, hole: Hole, b: Ball) {
+  hole.balls?.forEach((o, i) => {
+    const at = b.loose[i], x = at?.x ?? o.c.x, y = at?.y ?? o.c.y, light = o.weight < 0.5
+    if (at?.gone) return
+    const disc = (px: number, py: number, r: number, fill: string) => { c.beginPath(); c.arc(px, py, r, 0, 7); c.fillStyle = fill; c.fill() }
+    disc(x + 0.8, y + 1.5, o.r, 'rgba(15,70,20,0.35)')
+    const turn = (x - o.c.x + (y - o.c.y)) / o.r
+    if (light) {
+      BEACH.forEach((color, k) => { c.beginPath(); c.moveTo(x, y); c.arc(x, y, o.r, turn + (k * Math.PI) / 3, turn + ((k + 1) * Math.PI) / 3); c.closePath(); c.fillStyle = color; c.fill() })
+      disc(x, y, o.r * 0.17, '#fff')
+      c.beginPath()
+      c.arc(x, y, o.r, 0, 7)
+      c.lineWidth = 0.5
+      c.strokeStyle = 'rgba(20,50,90,0.35)'
+      c.stroke()
+      disc(x - o.r * 0.35, y - o.r * 0.4, o.r * 0.18, 'rgba(255,255,255,0.65)')
+    } else {
+      disc(x, y, o.r, '#1b1d28')
+      disc(x, y, o.r * 0.55, '#fff')
+      c.save()
+      c.translate(x, y)
+      c.rotate(turn)
+      c.fillStyle = '#1b1d28'
+      c.font = `800 ${o.r * 0.95}px sans-serif`
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillText('8', 0, 0.1)
+      c.restore()
+      disc(x - o.r * 0.42, y - o.r * 0.5, o.r * 0.17, 'rgba(255,255,255,0.6)')
+    }
+  })
+}
+
+const BASKETS = ['#ff7a6b', '#ffc94d', '#6fc3ff', '#b58cff', '#7fdc9a']
+/** Drawn under the ball, so it sits in its basket. */
+export function drawWheels(c: Ctx, hole: Hole, time: number) {
+  for (const o of hole.wheels ?? []) {
+    const at = (a: number, r = o.r) => ({ x: o.c.x + Math.cos(a) * r, y: o.c.y + Math.sin(a) * r })
+    const ring = (r: number, width: number, color: string, dy = 0) => { c.beginPath(); c.arc(o.c.x, o.c.y + dy, r, 0, 7); c.lineWidth = width; c.strokeStyle = color; c.stroke() }
+    ring(o.r, 1.6, 'rgba(10,30,60,0.25)', 2)
+    ring(o.r, 1.4, '#e9eef8')
+    ring(o.r * 0.5, 0.9, '#c6d0e4')
+    for (let k = 0; k < o.baskets * 2; k++) line(c, o.c, at(basketAngle(o, k / 2, time)), 0.9, k % 2 ? '#c6d0e4' : '#e9eef8')
+    // An arrow where it lets the ball off.
+    const off = at(o.out, o.r + BASKET + 4)
+    c.save()
+    c.translate(off.x, off.y)
+    c.rotate(o.out)
+    chevron(c, 0, 0, 3, 1.5, '#fff')
+    c.restore()
+    for (let k = 0; k < o.baskets; k++) {
+      const p = at(basketAngle(o, k, time)), disc = (r: number, fill: string, dy = 0) => { c.beginPath(); c.arc(p.x, p.y + dy, r, 0, 7); c.fillStyle = fill; c.fill() }
+      disc(BASKET, 'rgba(10,30,60,0.25)', 1.8)
+      disc(BASKET, BASKETS[k % BASKETS.length])
+      disc(BASKET - 1.3, 'rgba(60,30,60,0.35)')
+    }
+    c.beginPath()
+    c.arc(o.c.x, o.c.y, 3, 0, 7)
+    c.fillStyle = '#ff7a6b'
+    c.fill()
+  }
+}
+
+/** Hanging balls between two bars. `ring`: which row was just hit, and how hard it's still ringing. */
+export function drawCradles(c: Ctx, hole: Hole, ring: number[]) {
+  hole.cradles?.forEach((o, i) => {
+    const l = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y), x = (o.b.x - o.a.x) / l, y = (o.b.y - o.a.y) / l, count = Math.round(l / (o.r * 2)), d = o.r + 1.9
+    const spot = (along: number, side = 0) => ({ x: o.a.x + x * along - y * side, y: o.a.y + y * along + x * side })
+    for (const side of [-d, d]) { line(c, spot(-3, side), spot(l + 3, side), 1.7, '#54607c', 2); line(c, spot(-3, side), spot(l + 3, side), 1.7, '#a9b6d2') }
+    for (let k = 0; k <= count; k++) {
+      const p = spot((l * k) / count), glow = ring[i] ?? 0
+      line(c, spot((l * k) / count, -d), spot((l * k) / count, d), 0.5, 'rgba(255,255,255,0.75)')
+      for (const [px, py, r, fill] of [[0.5, 1.4, o.r, 'rgba(10,30,60,0.3)'], [0, 0, o.r, '#8895b3'], [-0.3, -0.4, o.r * 0.8, '#c3cde2'], [-0.9, -1.1, o.r * 0.32, '#fff']] as const) { c.beginPath(); c.arc(p.x + px, p.y + py, r, 0, 7); c.fillStyle = fill; c.fill() }
+      if (glow > 0.03) { c.beginPath(); c.arc(p.x, p.y, o.r, 0, 7); c.fillStyle = `rgba(255,255,255,${0.5 * glow})`; c.fill() }
+    }
+  })
+}
+
+/** One color for each of the three balls: straight on, then each side. */
+const RAINBOW = ['#fff', '#ff9ec4', '#8fd8ff']
+/** A glass triangle, with the three ways out marked. They depend on the way in, so they're only shown short and faint. */
+export function drawPrisms(c: Ctx, hole: Hole) {
+  for (const o of hole.prisms ?? []) {
+    const corner = (k: number, r: number, dy = 0) => ({ x: o.c.x + Math.sin((k * Math.PI * 2) / 3) * r, y: o.c.y + 1 + dy - Math.cos((k * Math.PI * 2) / 3) * r })
+    const shape = (r: number, dy = 0) => { c.beginPath(); for (let k = 0; k < 3; k++) { const p = corner(k, r, dy); c.lineTo(p.x, p.y) } c.closePath() }
+    c.beginPath()
+    c.arc(o.c.x, o.c.y, o.r, 0, 7)
+    c.fillStyle = 'rgba(255,255,255,0.28)'
+    c.fill()
+    shape(o.r * 1.15, 1.6)
+    c.fillStyle = 'rgba(15,70,60,0.3)'
+    c.fill()
+    const g = c.createLinearGradient(o.c.x - o.r, 0, o.c.x + o.r, 0)
+    for (const [i, color] of ['#ff9ec4', '#ffd98a', '#b8f5b0', '#8fd8ff', '#c9a6ff'].entries()) g.addColorStop(i / 4, color)
+    shape(o.r * 1.15)
+    c.fillStyle = g
+    c.fill()
+    c.lineWidth = 1.1
+    c.strokeStyle = '#fff'
+    c.stroke()
+    shape(o.r * 0.5)
+    c.fillStyle = 'rgba(255,255,255,0.45)'
+    c.fill()
+  }
 }
 
 /** Grind rails stand above everything, with the ball on top. */

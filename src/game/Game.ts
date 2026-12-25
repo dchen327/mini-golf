@@ -1,6 +1,6 @@
-import { type Ball, type Hole, type Tuning, type Vec, type World, CUP_R, cannonAngle, DT, launchSpeed, moving, newBall, newWorld, shoot, step } from '../sim/physics.ts'
+import { type Ball, BALL_R, type Hole, type Tuning, type Vec, type World, CUP_R, cannonAngle, DT, launchSpeed, moving, newBall, newWorld, shoot, step } from '../sim/physics.ts'
 import { type RatedMap, loadShots, savedShots } from '../sim/shots.ts'
-import { easiest } from '../sim/review.ts'
+import { Trail, easiest } from '../sim/review.ts'
 import { COURSE } from '../sim/course.ts'
 import { PRACTICE } from '../sim/practice.ts'
 import * as draw from './draw.ts'
@@ -59,7 +59,7 @@ export class Game {
   private drag: { id: number; from: Vec; to: Vec; travel: number } | null = null
   /** The path of the last shot. Where it was pulled from is left for the player to remember. */
   private ghost: Vec[] | null = null
-  private recording: Vec[] | null = null
+  private recording: Trail | null = null
   private last: Aim = { angle: 0, power: 0 }
   private streak: Vec[] = []
   private bits: Bit[] = []
@@ -70,6 +70,8 @@ export class Game {
   private recoil: number[] = []
   /** The same for trampolines. */
   private squash: number[] = []
+  /** How much each cradle is still ringing, 0-1. */
+  private ringing: number[] = []
   private onPad = false
 
   private scale = 1
@@ -132,7 +134,7 @@ export class Game {
     this.hole = hole
     this.world = newWorld(this.hole, this.tuning)
     this.ghost = this.drag = null
-    this.bits = this.swing = this.recoil = this.squash = []
+    this.bits = this.swing = this.recoil = this.squash = this.ringing = []
     this.set({ revealed: false })
     this.paintCourse()
     this.restart()
@@ -283,8 +285,8 @@ export class Game {
     this.ball.boosted = this.ball.age = this.ball.used = 0
     this.ball.vx = Math.cos(aim.angle) * v
     this.ball.vy = Math.sin(aim.angle) * v
-    this.recording = [{ x: this.ball.x, y: this.ball.y }]
-    this.ghost = this.recording
+    this.recording = new Trail()
+    this.recording.add(this.ball)
     sound.putt(aim.power)
   }
 
@@ -308,12 +310,12 @@ export class Game {
     const time = this.ticks * DT
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
-    const { air, tube, kicks, pressed, gun, ride, warped, broken, tilts } = b
+    const { air, tube, kicks, pressed, gun, ride, warped, broken, tilts, basket, left, r, split, id } = b, others = b.twins.filter(moving), speeds = b.loose.map((o) => Math.hypot(o.vx, o.vy)), sunken = b.loose.map((o) => o.gone)
     const speed = Math.hypot(b.vx, b.vy)
     step(this.world, b, time, this.hit)
     this.slip.x *= SLIP
     this.slip.y *= SLIP
-    if (tube <= 0 && b.tube <= 0 && b.warped === warped) {
+    if (tube <= 0 && b.tube <= 0 && b.warped === warped && b.id === id) {
       const dx = b.x - this.prev.x - b.vx * DT, dy = b.y - this.prev.y - b.vy * DT
       if (Math.hypot(b.x - this.prev.x, b.y - this.prev.y) > Math.max(speed, Math.hypot(b.vx, b.vy)) * DT + 1) {
         this.slip.x -= dx
@@ -352,7 +354,21 @@ export class Game {
     if (b.ride && this.ticks % 5 === 0) { sound.grind(); this.burst(b.x, b.y, 34, this.ticks % 10 ? '#ffd23f' : '#fff', 1.1) }
     if (b.pressed !== pressed) { sound.button(); navigator.vibrate?.(20) }
     if (b.kicks > kicks) { sound.kick(); navigator.vibrate?.(20) }
-    if (b.tube > tube) { if (b.gun) sound.fuse(); else sound.pipe(); this.streak = [] }
+    b.loose.forEach((o, i) => {
+      const before = speeds[i] ?? 0, now = Math.hypot(o.vx, o.vy)
+      if (now > before + 4) { sound.knock(this.hole.balls![i].weight < 0.5); navigator.vibrate?.(12) }
+      if (o.gone && !sunken[i]) { sound.splash(); for (let k = 0; k < 14; k++) this.burst(o.x, o.y, 34, k % 2 ? '#fff' : '#8fd0ff', 1.2) }
+    })
+    if (b.basket > basket) { sound.board(); navigator.vibrate?.(12) }
+    if (b.left && !left) sound.putt(0.3)
+    if (b.r < r) { sound.shrink(); navigator.vibrate?.(12); for (let k = 0; k < 12; k++) this.burst(b.x, b.y, 24, k % 2 ? '#fff3dc' : '#e8433f', 1.1) }
+    if (b.split && !split) { sound.split(); navigator.vibrate?.(15) }
+    // One of the three has stopped, and the shot carries on as another.
+    if (b.id !== id) { this.prev = { x: b.x, y: b.y }; this.slip = { x: 0, y: 0 }; this.streak = [] }
+    for (const t of others) if (t.lost && !b.lost) { sound.splash(); for (let k = 0; k < 12; k++) this.burst(t.x, t.y, 34, k % 2 ? '#fff' : '#8fd0ff', 1.2) }
+    const row = b.tube > tube && !b.gun ? (this.hole.cradles?.findIndex((o) => [o.a, o.b].some((p) => Math.hypot(b.x - p.x, b.y - p.y) < o.r + b.r + 1)) ?? -1) : -1
+    if (row >= 0) { sound.click(); navigator.vibrate?.(15); this.streak = []; this.prev = { x: b.x, y: b.y }; this.ringing = [...this.ringing]; this.ringing[row] = 1 }
+    else if (b.tube > tube) { if (b.gun) sound.fuse(); else sound.pipe(); this.streak = [] }
     this.hole.doors?.forEach((d, i) => {
       const ux = Math.cos(d.angle), uy = Math.sin(d.angle)
       const past = (b.x - d.a.x) * ux + (b.y - d.a.y) * uy
@@ -373,12 +389,13 @@ export class Game {
       if (this.ticks % 4 === 0 && b.tube <= 0) {
         this.streak.push({ x: b.x + this.slip.x, y: b.y + this.slip.y })
         if (this.streak.length > 14) this.streak.shift()
-        this.recording?.push({ x: b.x, y: b.y })
+        this.recording?.add(b)
       }
       const onPad = this.hole.pads.some((p) => Math.hypot(b.x - p.c.x, b.y - p.c.y) < p.h / 2)
       if (onPad && !this.onPad) { sound.boost(); navigator.vibrate?.(20) }
       this.onPad = onPad
     } else if (was) {
+      this.ghost = this.recording?.path(b.id) ?? null
       this.recording = null
       if (b.sunk) this.sunk()
       else {
@@ -438,6 +455,7 @@ export class Game {
     if (!moving(this.ball)) this.streak.shift()
     this.swing = this.swing.map((s) => s * Math.exp(-7 * dt))
     this.squash = this.squash.map((s) => (s ?? 0) * Math.exp(-6 * dt))
+    this.ringing = this.ringing.map((s) => (s ?? 0) * Math.exp(-4 * dt))
     this.recoil = this.recoil.map((s) => (s ?? 0) * Math.exp(-6 * dt))
     for (const p of this.bits) {
       p.x += p.vx * dt
@@ -513,6 +531,10 @@ export class Game {
     draw.drawDecks(c, hole, time, this.squash)
     draw.drawSeesaws(c, hole, b)
     draw.drawSwings(c, hole)
+    draw.drawWheels(c, hole, time)
+    draw.drawPrisms(c, hole)
+    draw.drawLoose(c, hole, b)
+    draw.drawCradles(c, hole, this.ringing)
     draw.drawMagnets(c, hole, time)
     draw.drawPads(c, hole, time)
     draw.drawTargets(c, hole, time, b, this.tuning.pace)
@@ -546,7 +568,9 @@ export class Game {
     if (b.sunk) {
       const k = Math.min(1, this.sinkAge / 0.22)
       if (k < 1) draw.drawBall(c, { x: b.x + (hole.cup.x - b.x) * k, y: b.y + (hole.cup.y - b.y) * k }, 1 - 0.5 * k)
-    } else if (b.tube <= 0 && b.air <= 0 && !b.ride) draw.drawBall(c, at, draw.heightScale(hole, at))
+    } else if (b.tube <= 0 && b.air <= 0 && !b.ride) draw.drawBall(c, at, draw.heightScale(hole, at) * (b.r / BALL_R), 0, b.id)
+    // The other balls from a prism.
+    for (const t of b.twins) if (!t.lost && t.tube <= 0) draw.drawBall(c, t, draw.heightScale(hole, t) * (t.r / BALL_R), t.air > 0 ? 0.5 : 0, t.id)
 
     draw.drawPanes(c, hole, b)
     draw.drawSpinners(c, hole, time)

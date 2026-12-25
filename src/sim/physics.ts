@@ -76,6 +76,16 @@ export interface Disc { c: Vec; r: number; spin: number }
 export interface Seesaw { c: Vec; w: number; h: number; angle: number; push: number }
 /** A heavy ball on a chain from a post at `c`, swinging `swing` either side of `angle`. Only the ball at the end hits anything. */
 export interface Wrecker { c: Vec; len: number; r: number; angle: number; swing: number; period: number; phase: number }
+/** Turns slowly over a lake with baskets round its edge. A ball that meets a basket rides round to `out` and rolls off there, straight outwards, as fast as it came. `period` is one full turn, negative for the other way. */
+export interface Wheel { c: Vec; r: number; baskets: number; period: number; out: number }
+/** A row of hanging balls from `a` to `b`. Hit one end and the ball at the other end carries on along the row. */
+export interface Cradle { a: Vec; b: Vec; r: number }
+/** Shrinks the ball for the rest of the shot, so it fits through tiny gaps. */
+export interface Mushroom { c: Vec; r: number }
+/** Splits the ball in three: straight on, and `spread` to each side. Any of them can go in. */
+export interface Prism { c: Vec; r: number; spread: number }
+/** Another ball, that rolls away when it's hit. `weight` is next to the player's ball: 1 for an 8 ball, much less for a beach ball. An 8 ball sinks in water and a beach ball floats. Both are put back for every shot. */
+export interface Loose { c: Vec; r: number; weight: number }
 export interface Hole {
   name: string
   tee: Vec
@@ -109,6 +119,11 @@ export interface Hole {
   discs?: Disc[]
   seesaws?: Seesaw[]
   wreckers?: Wrecker[]
+  wheels?: Wheel[]
+  cradles?: Cradle[]
+  mushrooms?: Mushroom[]
+  prisms?: Prism[]
+  balls?: Loose[]
 }
 
 export interface Tuning {
@@ -138,7 +153,13 @@ const TIRED = 7
 const PARKED = 10
 export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072, cannon: 262144, grind: 524288, turner: 1048576, trap: 2097152, trampoline: 4194304, curb: 8388608, mirror: 16777216, portal: 33554432, pane: 67108864, skip: 134217728, disc: 268435456, brick: 536870912, gap: 1073741824,
   // The last bit is the sign, so this one is negative. A wrecking ball counts as a slider: both are blocks to time your way past.
-  seesaw: -2147483648 }
+  seesaw: -2147483648,
+  // Out of bits, so these share one with something they're never on the same hole as.
+  wheel: 1, prism: 16, mushroom: 1024, cradle: 4096, knock: 32768 }
+/** How near the middle of a basket catches the ball. */
+export const BASKET = 6.5
+/** A shrunken ball. */
+export const SMALL_R = 1.3
 const KICK = 230
 const MAX_KICKS = 10
 /** Square-on speed that breaks glass, and the share of its speed the ball keeps. */
@@ -158,6 +179,8 @@ export const MOUTH = 5
 /** Rolling this near the middle of a cannon loads it: anywhere up against its base. */
 export const LOAD = 8.5
 const TUBE_TIME = 0.3
+/** Seconds for a hit to run along a cradle. */
+export const CLACK = 0.09
 /** Seconds in the air after a ramp, so faster means further. */
 export const AIR_TIME = 0.32
 /** A cannon's fuse, and how long its shot is in the air. */
@@ -228,11 +251,25 @@ export interface Ball {
   broken: boolean[]
   /** How each seesaw leans: -1 with the near end down, 1 with the far end down. */
   tilts: number[]
+  /** Its radius: a mushroom shrinks it. */
+  r: number
+  /** Which basket it's riding in, counting from 1 across every wheel, and whether it's still beside the wheel it just left. */
+  basket: number
+  left: boolean
+  /** After a prism: which of the three this is (0 is straight on), whether it has been split, and the other two. */
+  id: number
+  split: boolean
+  twins: Ball[]
+  /** Where the hole's other balls have got to. Empty until the shot starts. */
+  loose: Mover[]
 }
+export interface Mover { x: number; y: number; vx: number; vy: number; r: number; gone: boolean }
 const NONE: number[] = []
 const WHOLE: boolean[] = []
+const ALONE: Ball[] = []
+const STILL: Mover[] = []
 export function newBall(p: Vec): Ball {
-  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, fly: 0, gun: 0, kicks: 0, pressed: NONE, lost: false, clear: 0, free: 0, wait: 0, grip: 1, ride: 0, along: 0, warped: false, broken: WHOLE, tilts: NONE }
+  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, fly: 0, gun: 0, kicks: 0, pressed: NONE, lost: false, clear: 0, free: 0, wait: 0, grip: 1, ride: 0, along: 0, warped: false, broken: WHOLE, tilts: NONE, r: BALL_R, basket: 0, left: false, id: 0, split: false, twins: ALONE, loose: STILL }
 }
 export function moving(b: Ball) { return !b.sunk && !b.lost && (b.vx !== 0 || b.vy !== 0) }
 
@@ -338,6 +375,16 @@ export function millWalls({ c, half, deep }: Mill): Wall[] {
 const SAIL_LOW = 0.62
 export function sailAngle(m: Mill, time: number, arm: number) { return m.phase + m.speed * time + (arm * Math.PI * 2) / m.arms }
 
+/** Where a wheel's baskets are: the first starts at the bottom. */
+export function basketAngle(o: Wheel, k: number, time: number) {
+  return Math.PI / 2 + (k / o.baskets + time / o.period) * Math.PI * 2
+}
+const around = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+const basketAt = (o: Wheel, k: number, time: number): Vec => {
+  const a = basketAngle(o, k, time)
+  return { x: o.c.x + Math.cos(a) * o.r, y: o.c.y + Math.sin(a) * o.r }
+}
+
 export const MAGNET_R = 4
 const SLIDE_TIME = 0.3
 /** How far a button's parts have moved, 0-1. */
@@ -355,7 +402,7 @@ function onBridge(b: Ball, o: Ready<Bridge>, time: number) {
 }
 function onChute(b: Ball, { points, w }: Chute) {
   for (let i = 1; i < points.length; i++)
-    if (gap(b, points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, 0) + BALL_R < w / 2) return true
+    if (gap(b, points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, 0) + b.r < w / 2) return true
   return false
 }
 function press(b: Ball, i: number) {
@@ -412,7 +459,7 @@ function within(b: Ball, z: Ready<{ c: Vec; w: number; h: number }>, x = z.c.x, 
 /** Signed gap between ball and wall; leaves the contact normal in `n`. */
 const n = { x: 0, y: 0 }
 let along = 0
-function gap(b: Ball, ax: number, ay: number, bx: number, by: number, r: number) {
+function gap(b: { x: number; y: number; r: number }, ax: number, ay: number, bx: number, by: number, r: number) {
   const ex = bx - ax, ey = by - ay
   const l2 = ex * ex + ey * ey
   let t = l2 === 0 ? 0 : ((b.x - ax) * ex + (b.y - ay) * ey) / l2
@@ -421,7 +468,7 @@ function gap(b: Ball, ax: number, ay: number, bx: number, by: number, r: number)
   const dx = b.x - ax - ex * t, dy = b.y - ay - ey * t
   const d = Math.sqrt(dx * dx + dy * dy)
   if (d > 1e-9) { n.x = dx / d; n.y = dy / d } else { n.x = 0; n.y = -1 }
-  return d - r - BALL_R
+  return d - r - b.r
 }
 
 /**
@@ -531,6 +578,10 @@ function room(w: World, b: Ball) {
   h.pipes?.forEach((o) => disc(o.from, MOUTH))
   h.portals?.forEach((o) => { disc(o.a, o.r); disc(o.b, o.r) })
   h.panes?.forEach((o) => bar(o))
+  h.wheels?.forEach((o) => disc(o.c, o.r + BASKET))
+  h.cradles?.forEach((o) => bar(o))
+  h.mushrooms?.forEach((o) => disc(o.c, o.r))
+  h.prisms?.forEach((o) => disc(o.c, o.r))
   h.buttons?.forEach((o) => bar({ a: o.c, b: o.to ?? o.c, r: o.r }))
   h.gates?.forEach((o) => bar(o, Math.hypot(o.move.x, o.move.y)))
   h.mills?.forEach((m) => seen(Math.max(Math.abs(b.x - m.c.x) - m.half - 8, b.y - m.c.y - 10, m.c.y - m.deep - b.y)))
@@ -564,8 +615,69 @@ function roll(w: World, b: Ball, onHit?: OnHit) {
   if (b.clear <= 0) walls(w, b, false, false, onHit)
 }
 
-/** Advance one tick. `time` is seconds since the hole started. */
+/** Advance one tick. `time` is seconds since the hole started. After a prism the other two balls move as well, and the shot lasts as long as any of them. */
 export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
+  move(w, b, time, onHit)
+  if (w.hole.balls && !b.sunk && !b.lost) knock(w, b, w.hole.balls, onHit)
+  if (!b.twins.length) return
+  for (const t of b.twins) move(w, t, time, onHit)
+  const next = b.sunk ? null : b.twins.find((t) => t.sunk) ?? (moving(b) ? null : b.twins.find(moving))
+  // Carry on as the one that went in, or that's still rolling.
+  if (next) Object.assign(b, next, { twins: b.twins.filter((t) => t !== next) })
+}
+
+/** How much of their closing speed two balls keep when they hit. */
+const CLICK = 0.93
+/** Move the hole's other balls, and let everything that touches knock together like on a pool table. */
+function knock(w: World, b: Ball, list: Loose[], onHit?: OnHit) {
+  if (!b.loose.length) b.loose = list.map((o) => ({ x: o.c.x, y: o.c.y, vx: 0, vy: 0, r: o.r, gone: false }))
+  b.loose.forEach((o, i) => {
+    if (o.gone) return
+    const speed = Math.sqrt(o.vx * o.vx + o.vy * o.vy), light = list[i].weight < 0.5
+    if (speed > 0) {
+      const f = Math.max(0, speed - (w.decel + w.drag * speed) * (light ? 1.8 : 1) * DT) / speed
+      o.vx *= f
+      o.vy *= f
+      o.x += o.vx * DT
+      o.y += o.vy * DT
+      for (const k of w.fixed) {
+        const g = gap(o, k.a.x, k.a.y, k.b.x, k.b.y, k.r)
+        if (g >= 0) continue
+        o.x -= n.x * g
+        o.y -= n.y * g
+        const into = -(o.vx * n.x + o.vy * n.y)
+        if (into > 0) { o.vx += 1.75 * into * n.x; o.vy += 1.75 * into * n.y }
+      }
+      if (!light && w.zones.some((z) => z.kind === 'water' && Math.abs((o.x - z.c.x) * z.cos + (o.y - z.c.y) * z.sin) < z.h / 2 && Math.abs((o.y - z.c.y) * z.cos - (o.x - z.c.x) * z.sin) < z.w / 2) && !w.bridges.some((q) => !q.move && Math.abs((o.x - q.c.x) * q.cos + (o.y - q.c.y) * q.sin) < q.h / 2 && Math.abs((o.y - q.c.y) * q.cos - (o.x - q.c.x) * q.sin) < q.w / 2)) o.gone = true
+    }
+    if (b.air <= 0 && b.tube <= 0 && !b.ride && !b.basket && collide(b, o, 1, list[i].weight, onHit)) {
+      b.used |= USED.knock
+      b.bounces++
+      b.clear = b.free = b.wait = 0
+    }
+    for (let j = 0; j < i; j++) if (!b.loose[j].gone) collide(b.loose[j], o, list[j].weight, list[i].weight, onHit)
+  })
+}
+type Rolling = { x: number; y: number; vx: number; vy: number; r: number }
+function collide(p: Rolling, q: Rolling, mp: number, mq: number, onHit?: OnHit) {
+  const dx = q.x - p.x, dy = q.y - p.y, d = Math.sqrt(dx * dx + dy * dy), over = p.r + q.r - d
+  if (over <= 0 || d < 1e-6) return false
+  const x = dx / d, y = dy / d, into = (p.vx - q.vx) * x + (p.vy - q.vy) * y, all = mp + mq
+  p.x -= (x * over * mq) / all
+  p.y -= (y * over * mq) / all
+  q.x += (x * over * mp) / all
+  q.y += (y * over * mp) / all
+  if (into <= 0) return false
+  const hit = ((1 + CLICK) * into) / all
+  p.vx -= hit * mq * x
+  p.vy -= hit * mq * y
+  q.vx += hit * mp * x
+  q.vy += hit * mp * y
+  onHit?.(into * 0.3, p.x + x * p.r, p.y + y * p.r)
+  return true
+}
+
+function move(w: World, b: Ball, time: number, onHit?: OnHit) {
   if (b.sunk || b.lost) return
   if (b.tube > 0) {
     b.tube -= DT
@@ -587,6 +699,22 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
     b.vx = at.ux * v
     b.vy = at.uy * v
     if (at.end) b.ride = b.clear = b.free = 0
+    return
+  }
+  if (b.basket) {
+    let k = b.basket - 1
+    const o = w.hole.wheels!.find((q) => k < q.baskets || ((k -= q.baskets), false))!
+    const way = Math.sign(o.period), now = around(basketAngle(o, k, time) - o.out) * way, was = around(basketAngle(o, k, time - DT) - o.out) * way
+    const at = basketAt(o, k, time)
+    b.x = at.x
+    b.y = at.y
+    if (was < 0 && now >= 0 && now < 1) {
+      const out = Math.max(Math.hypot(b.vx, b.vy), 60 * w.tuning.pace)
+      b.vx = Math.cos(o.out) * out
+      b.vy = Math.sin(o.out) * out
+      b.basket = b.clear = b.free = b.wait = 0
+      b.left = true
+    }
     return
   }
   if (b.free > 0) { roll(w, b, onHit); return }
@@ -622,6 +750,32 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
     }
     let grip = 1, px = 0, py = 0
     if (!flying) {
+      if (hole.wheels) {
+        let first = 1, near = false
+        for (const o of hole.wheels) {
+          for (let k = 0; k < o.baskets; k++) {
+            const at = basketAt(o, k, time)
+            if (Math.hypot(b.x - at.x, b.y - at.y) >= BASKET) continue
+            near = true
+            if (b.left) continue
+            b.basket = first + k
+            b.used |= USED.wheel
+            return
+          }
+          first += o.baskets
+        }
+        b.left = near
+      }
+      if (b.r > SMALL_R && hole.mushrooms?.some((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.r)) { b.r = SMALL_R; b.clear = 0; b.used |= USED.mushroom }
+      const prism = !b.split && hole.prisms?.find((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.r)
+      if (prism) {
+        b.split = true
+        b.used |= USED.prism
+        b.twins = [-1, 1].map((k, i) => {
+          const c = Math.cos(k * prism.spread), s = Math.sin(k * prism.spread)
+          return { ...b, vx: b.vx * c - b.vy * s, vy: b.vx * s + b.vy * c, id: i + 1, twins: ALONE }
+        })
+      }
       const sliding = hole.chutes?.some((o) => onChute(b, o))
       if (sliding) { grip = GRIP.ice; b.used |= USED.chute }
       const hop = hole.trampolines?.some((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.r)
@@ -787,7 +941,7 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
   }
   hole.buttons?.forEach((o, i) => {
     const to = o.to ?? o.c, g = gap(b, o.c.x, o.c.y, to.x, to.y, o.r)
-    if (!o.to) { if (g + BALL_R < 0) press(b, i) }
+    if (!o.to) { if (g + b.r < 0) press(b, i) }
     else if (g < 0 && strike(g, 0, 0, 0)) { press(b, i); kick() }
   })
   for (const o of hole.gates ?? []) {
@@ -824,6 +978,23 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
     b.vx *= THROUGH
     b.vy *= THROUGH
   })
+  for (const o of hole.cradles ?? []) {
+    const g = gap(b, o.a.x, o.a.y, o.b.x, o.b.y, o.r)
+    if (g >= 0) continue
+    const l = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y), way = along === 0 ? 1 : along === 1 ? -1 : 0
+    const x = (way * (o.b.x - o.a.x)) / l, y = (way * (o.b.y - o.a.y)) / l, into = b.vx * x + b.vy * y
+    if (into < 0.5 * Math.hypot(b.vx, b.vy) || !way) { strike(g, 0, 0); continue }
+    // Only the speed along the row gets through, so a slanted hit comes out slower.
+    const far = way > 0 ? o.b : o.a
+    b.x = far.x + x * (o.r + b.r + 0.3)
+    b.y = far.y + y * (o.r + b.r + 0.3)
+    b.vx = x * into
+    b.vy = y * into
+    b.tube = CLACK / tuning.pace
+    b.clear = 0
+    b.used |= USED.cradle
+    return
+  }
   for (const p of hole.bumpers ?? []) {
     const g = gap(b, p.a.x, p.a.y, p.b.x, p.b.y, p.r)
     if (g >= 0 || !strike(g, 0, 0, 0)) continue

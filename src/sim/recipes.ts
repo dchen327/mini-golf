@@ -1,6 +1,6 @@
 // Each recipe turns random numbers into a hole of one style. Most results are
 // poor; scripts/generate.ts scores them and keeps the best.
-import { POST_R, wreckerAt, CANNON_RANGE, CURB_R, curbWalls, type Cannon, type Rail, type Turner, CATCH, type Bumper, type Chute, type Gate, MAGNET_R, MILL_SIDE, chuteWalls, millWalls, type Hole, type Pipe, type Slider, type Spinner, type Vec, type Wall, type Zone, BALL_R, CUP_R, MOUTH, USED, DEFAULT_TUNING, newWorld, shoot } from './physics.ts'
+import { POST_R, wreckerAt, CANNON_RANGE, CURB_R, curbWalls, type Cannon, type Rail, type Turner, BASKET, CATCH, type Bumper, type Chute, type Gate, MAGNET_R, MILL_SIDE, chuteWalls, millWalls, type Hole, type Pipe, type Slider, type Spinner, type Vec, type Wall, type Zone, BALL_R, CUP_R, MOUTH, USED, DEFAULT_TUNING, newWorld, shoot } from './physics.ts'
 import { ellipse } from './holes.ts'
 
 export type Rng = () => number
@@ -1671,6 +1671,7 @@ export function tidy(h: Draft) {
     ...(h.buttons ?? []).filter((o) => !o.to).map((o) => ({ c: o.c, r: o.r })),
     ...(h.magnets ?? []).map((o) => ({ c: o.c, r: MAGNET_R + 3 })),
     ...(h.cannons ?? []).map((o) => ({ c: o.c, r: 7 })),
+    ...(h.mushrooms ?? []), ...(h.prisms ?? []),
   ]
   const wet = (p: Vec) => (h.zones ?? []).some((z) => z.kind === 'water' && Math.abs(p.y - z.c.y) < z.h / 2 + CUP_R + 2 && Math.abs(p.x - z.c.x) < z.w / 2 + CUP_R + 2)
   if (!spots.every((o, i) => inside(o.c) && toWall(o.c, all) > o.r + 2 && apart(o.c, h.tee) > o.r + 12 && apart(o.c, h.cup) > o.r + 9
@@ -1696,6 +1697,13 @@ export function tidy(h: Draft) {
   // A ball has to fit past a curved wall, or it can get wedged against the edge.
   if ((h.curbs ?? []).some((o) => o.points.some((p) => toWall(p, loops) < CURB_R + 2 * BALL_R + 1))) return false
   for (const o of h.turners ?? []) if (!inside(o.c) || toWall(o.c, all) < o.len + 3 || [h.tee, h.cup].some((p) => apart(p, o.c) < o.len + 11)) return false
+  for (const o of h.wheels ?? []) { const big = o.r + BASKET; if (!inside(o.c) || toWall(o.c, all) < big + 2 || [h.tee, h.cup, ...spots.map((q) => q.c)].some((p) => apart(p, o.c) < big + 9)) return false }
+  for (const o of h.balls ?? []) if (!inside(o.c) || toWall(o.c, all) < o.r + 1 || wet(o.c) || apart(o.c, h.tee) < o.r + 14 || apart(o.c, h.cup) < o.r + CUP_R + 2 || spots.some((q) => apart(q.c, o.c) < q.r + o.r + 6)) return false
+  // Both ends of a cradle need room for the ball, and nothing else sits against it.
+  for (const o of h.cradles ?? []) {
+    const row = [{ a: o.a, b: o.b, r: o.r + 3 }]
+    if ([o.a, o.b].some((p) => !inside(p) || toWall(p, all) < o.r + 7) || apart(o.a, h.tee) < 16 || toWall(h.cup, row) < CUP_R + 7 || spots.some((q) => toWall(q.c, row) < q.r + 6)) return false
+  }
   if (!(h.trampolines ?? []).every((o) => inside(o.c) && toWall(o.c, all) > o.r + 1)) return false
   // Cannons land the ball on the course, whichever way they point.
   for (const o of h.cannons ?? []) for (const f of [-1, 0, 1]) {
