@@ -4,13 +4,15 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 25 December 2026: 82 holes are in New, waiting for ratings. The first 18 use three new obstacles, six holes each: spinning records, skipping ponds and breakout bricks. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
-- The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21 and 31 are used. Add `-f pairs=skip+hill,carousel+wind` to search only some.
+- 25 December 2026: 97 holes are in New. The first 18 use spinning records, skipping ponds and breakout bricks. The next 15 (numbers 19 to 33) use seesaws and wrecking balls. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
+- First 10 of those 18 rated: 5 stars for Sneaky Knock Knock, Dizzy Disc Jockey, Crooked Brick Trick, Quiet Shallows, Tipsy Turntable, Swift Wrecking Crew, Brave Pebble and Bouncy Vinyl; 4 for Grand Jukebox and Golden Skipping Stone.
+- The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21, 31, 61, 71 and 81 are used. Add `-f pairs=skip+hill,carousel+wind` to search only some.
 - Dizzy Icebound got 5 stars. Add it to `ratings.json` with the next favorites update, and drop the `OPENER` pin then too. The public site was left alone because a friend is testing it.
 - Never found a good layout for `stargate`, `cannonball`, `asteroid`, `crater`, `pinballpipe`, `echoes`, `snake`, `icebreaker` or `skatepark`, nor most grid pairs with a propeller or bumper finish.
 - Grid pairs left out because an easy shot skips the finish: jump with bumper, goalie, mirror or curl; trapdoor with bumper, ice or mirror; turning bridge with hollow, mirror or ice; portal with magnet, hollow or ice; windmill with mirror or ice. One-way doors act like plain gaps, so none were used.
 - The computer now gives Linux 12 processors (8 GB of memory). `npm run hunt` and `npm run shots` use them all; a full `shots` check takes about 40 seconds.
 - `sift.sh` in the test tools runs every check on found holes at once (every piece matters, no easy shot skips the finish, nothing overlaps) in about 15 seconds.
+- 34 more seesaw and wrecking ball holes passed every check but weren't added. Seeds 71 and 81 find them again.
 - Obstacle ideas, built and next, are in [ideas.md](ideas.md).
 - Still without a good layout: `pipeline` (pipe into a sticky wall), `millpond` (windmill into a sticky wall), `ricochet` (cannon into a bumper), `toboggans` (sticky slide into a bumper). The interesting route fails before any bridge is tried, so change those recipes rather than searching longer.
 - 57 more holes with the new obstacles passed every check but weren't added, because New is already long. They can be found again with seeds 11, 31, 41 and 51.
@@ -33,6 +35,9 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- `npm run build` also runs `npm run shots`. After a change to `analyze.ts` that takes about 3 minutes, so don't start a second copy.
+- A wrecking ball has to block a shot for at least a quarter of its swing, or it's only decoration. The search checks 12 moments.
+- Keep movement calm. The user found the portal swirl overstimulating, so it was slowed by 40%.
 - A skipping pond has to be a strip in a deep lake. A whole pond can be crossed anywhere, so an easy bank shot always avoided the rest of the hole.
 - A brick fence has to be nearly straight ahead of the tee, or the ball doesn't come back to the gap it made.
 

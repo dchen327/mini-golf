@@ -786,7 +786,7 @@ export function drawPortals(c: Ctx, hole: Hole, time: number) {
       c.lineWidth = 1.5
       c.strokeStyle = color
       for (let k = 0; k < 3; k++) {
-        const turn = time * 2.2 + (k * Math.PI * 2) / 3
+        const turn = time * 1.3 + (k * Math.PI * 2) / 3
         c.beginPath()
         for (let j = 0; j <= 14; j++) { const r = (o.r - 0.8) * (1 - j / 16), a = turn + j * 0.22; c.lineTo(at.x + Math.cos(a) * r, at.y + Math.sin(a) * r) }
         c.stroke()

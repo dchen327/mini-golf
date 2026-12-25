@@ -14,6 +14,21 @@ Nobody edits levels by hand. Code makes many layouts, throws out the bad ones, a
 - Moving parts reward timing. A ball that gets through cleanly should have a good chance, and hitting a blade should never be the plan. Slower is usually better.
 - No near copies. A new hole needs its own idea, not just a new shape for an old one.
 
+## What the best batch had in common
+
+The first 10 holes with records, ponds and bricks (25 December 2026) got eight 5s and two 4s, and "really impressive quality". Copy this:
+
+- One new trick per hole, paired with one familiar piece. Two things to think about, not four.
+- The trick answers a question you can ask before the shot: which way will it bend, is it fast enough, where does it come back to?
+- It has an "it worked!" moment: skipping over water, or coming back through the hole you just made.
+- The clever shot is forgiving (86 to 100% chance) once you've seen it. The plain way is there but harder (62 to 80%).
+- No easy shot gets in without the far piece, and few shots go in by luck (0.7 to 2.3% of all of them).
+- The obstacle shows what it does without words: arrows for spin, ripples for skipping, bricks that look breakable.
+- It comes from real life or a well-known game, so people already know how it should behave.
+- Lots of empty grass. Nothing overlaps, and the cup is easy to spot.
+
+Both 4s ended on a sticky curved wall. That's too few to be sure, but it steers for you, so there's less to picture. Use it sparingly.
+
 ## Targets
 
 "Chance" is how often a decent player sinks a shot they picked (`rateRoutes` in `src/sim/analyze.ts`).
