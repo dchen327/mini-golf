@@ -132,11 +132,35 @@ function drawGround(c: Ctx, hole: Hole) {
   for (const h of hole.hills ?? []) drawHill(c, h)
 }
 
-/** A mock-up of stronger hills, seen by adding ?hills=bold to the address. */
-const BOLD = typeof location !== 'undefined' && new URLSearchParams(location.search).get('hills') === 'bold'
+/** Other looks for hills to compare: add ?hills=bold or ?hills=smooth to the address. */
+const LOOK = new URLSearchParams(location.search).get('hills')
+const BOLD = LOOK === 'bold'
 /** Colours from the outer layer to the middle. */
 const HILL = ['rgba(150,232,105,0.75)', 'rgba(200,246,130,0.85)', 'rgba(243,255,190,0.92)']
 const HOLLOW = ['rgba(48,150,72,0.75)', 'rgba(22,102,58,0.85)', 'rgba(6,52,40,0.92)']
+
+/** One continuous curve from rim to middle, like a ball under the turf or a bowl cut out of it. */
+function shadeRound(c: Ctx, at: Vec, r: number, up: boolean) {
+  const fill = (x: number, y: number, from: number, to: number, stops: [number, string][]) => {
+    const g = c.createRadialGradient(x, y, from, x, y, to)
+    for (const [f, color] of stops) g.addColorStop(f, color)
+    c.fillStyle = g
+    c.fillRect(at.x - r, at.y - r, r * 2, r * 2)
+  }
+  if (up) {
+    fill(at.x - r * 0.32, at.y - r * 0.36, 0, r * 1.42, [[0, 'rgba(250,255,190,0.85)'], [0.3, 'rgba(215,250,140,0.55)'], [0.58, 'rgba(120,215,90,0.1)'], [0.8, 'rgba(10,95,45,0.45)'], [1, 'rgba(0,60,35,0.75)']])
+    fill(at.x, at.y, r * 0.86, r, [[0, 'rgba(102,208,87,0)'], [1, 'rgba(102,208,87,0.45)']])
+  } else {
+    // The near wall is hidden from the light, the far wall catches it.
+    fill(at.x + r * 0.3, at.y + r * 0.34, 0, r * 1.44, [[0, 'rgba(4,50,38,0.72)'], [0.35, 'rgba(5,62,42,0.72)'], [0.7, 'rgba(4,70,42,0.62)'], [1, 'rgba(0,55,35,0.8)']])
+    const g = c.createLinearGradient(at.x - r * 0.1, at.y - r * 0.1, at.x + r * 0.75, at.y + r * 0.75)
+    g.addColorStop(0, 'rgba(190,245,130,0)')
+    g.addColorStop(1, 'rgba(205,250,145,0.85)')
+    c.fillStyle = g
+    c.fillRect(at.x - r, at.y - r, r * 2, r * 2)
+    fill(at.x, at.y, 0, r, [[0, 'rgba(3,40,32,0.75)'], [0.45, 'rgba(3,45,34,0.4)'], [0.85, 'rgba(3,45,34,0)']])
+  }
+}
 
 /** A mound or a hollow, lit from the top left, with the grass checks curving over it. */
 function drawHill(c: Ctx, { c: at, r, push }: Hill) {
@@ -145,7 +169,7 @@ function drawHill(c: Ctx, { c: at, r, push }: Hill) {
   if (up) {
     // Shadow the mound throws on the grass, away from the light.
     const g = c.createRadialGradient(at.x + 4, at.y + 5, r * 0.8, at.x + 4, at.y + 5, r * 1.12)
-    g.addColorStop(0, BOLD ? 'rgba(5,50,20,0.8)' : 'rgba(10,70,20,0.5)')
+    g.addColorStop(0, LOOK ? 'rgba(5,50,20,0.75)' : 'rgba(10,70,20,0.5)')
     g.addColorStop(1, 'rgba(10,70,20,0)')
     disc(at.x + 4, at.y + 5, r * 1.12)
     c.fillStyle = g
@@ -175,6 +199,11 @@ function drawHill(c: Ctx, { c: at, r, push }: Hill) {
       }
       c.fill()
     }
+  if (LOOK === 'smooth') {
+    shadeRound(c, at, r, up)
+    c.restore()
+    return
+  }
   // The side facing the light is bright: top left on a mound, bottom right in a hollow.
   const k = (up ? 1 : -1) * r * 0.75
   const light = c.createLinearGradient(at.x - k, at.y - k, at.x + k, at.y + k)

@@ -269,7 +269,7 @@ function shutters(r: Rng): Draft {
   for (const y of pick(r, [[84], [66, 108], [64, 106]])) {
     const x = between(r, 32, 68), half = between(r, 15, 19), l = between(r, 7, 9)
     walls.push(...fence(y, [{ x, half: half + 2.5 }]))
-    sliders.push({ a: v(x - l, y), b: v(x + l, y), r: 2.5, move: v(half - l - 1, 0), period, phase: between(r, 0, 6) })
+    sliders.push({ a: v(x - l, y), b: v(x + l, y), r: 2.5, move: v(half - l - 2.9, 0), period, phase: between(r, 0, 6) })
   }
   return { ...blank, tee: teeAt(r), cup: cupAt(r), outline: room(r), walls, sliders }
 }
@@ -468,7 +468,7 @@ function drawgate(r: Rng): Draft {
   const y = between(r, 82, 94), flip = r() < 0.5, x = flip ? between(r, 28, 36) : between(r, 64, 72), half = between(r, 15, 18), l = between(r, 7, 9)
   return {
     ...blank, tee: v(between(r, 40, 60), 152), cup: cupAt(r), outline: room(r), walls: fence(y, [{ x, half: half + 2.5 }]),
-    sliders: [{ a: v(x - l, y), b: v(x + l, y), r: 2.5, move: v(half - l - 1, 0), period: between(r, 2, 2.8), phase: between(r, 0, 6) }],
+    sliders: [{ a: v(x - l, y), b: v(x + l, y), r: 2.5, move: v(half - l - 2.9, 0), period: between(r, 2, 2.8), phase: between(r, 0, 6) }],
     ramps: [{ c: v(100 - x + between(r, -5, 5), y + 14), w: 18, h: 12, angle: UP + rad(between(r, -20, 20)) }],
   }
 }
@@ -551,7 +551,7 @@ function climb(r: Rng): Draft {
   const y = between(r, 62, 72), x = between(r, 32, 68), half = between(r, 15, 18), l = between(r, 7, 9)
   return {
     ...blank, tee: teeAt(r), cup: cupAt(r), outline: room(r), walls: fence(y, [{ x, half: half + 2.5 }]),
-    sliders: [{ a: v(x - l, y), b: v(x + l, y), r: 2.5, move: v(half - l - 1, 0), period: between(r, 2.2, 3), phase: between(r, 0, 6) }],
+    sliders: [{ a: v(x - l, y), b: v(x + l, y), r: 2.5, move: v(half - l - 2.9, 0), period: between(r, 2.2, 3), phase: between(r, 0, 6) }],
     zones: [arrows(50, y + 34, 90, 48, -UP + pick(r, [0, 0.4, -0.4]), between(r, 110, 180))],
   }
 }

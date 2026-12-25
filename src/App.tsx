@@ -7,9 +7,22 @@ import kept from '../ratings.json'
 
 type Rating = 'like' | 'dislike'
 const RATINGS = 'mini-golf-ratings'
+/** Holes reworked since they were rated, so they need a fresh opinion. Change the date with the list. */
+const REWORKED = { on: '2026-12-24', holes: ['Dizzy Comet', 'Golden River', 'Bouncy Backflip', 'Dizzy Mudslide', 'Quiet Lookout'] }
+
 /** Ratings made in this browser, or the project's own if there are none. */
 function savedRatings(): Record<string, Rating> {
-  try { return JSON.parse(localStorage.getItem(RATINGS) ?? 'null') ?? kept } catch { return kept as Record<string, Rating> }
+  try {
+    const mine = JSON.parse(localStorage.getItem(RATINGS) ?? 'null') as Record<string, Rating> | null
+    if (localStorage.getItem(`${RATINGS}-reworked`) !== REWORKED.on) {
+      if (mine) {
+        for (const name of REWORKED.holes) delete mine[name]
+        localStorage.setItem(RATINGS, JSON.stringify(mine))
+      }
+      localStorage.setItem(`${RATINGS}-reworked`, REWORKED.on)
+    }
+    return mine ?? (kept as Record<string, Rating>)
+  } catch { return kept as Record<string, Rating> }
 }
 
 type Shelf = 'New' | 'Favorites' | 'All'

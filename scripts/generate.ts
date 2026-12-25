@@ -74,8 +74,8 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
   const shortcut = USED.jump | (hole.pipes?.length === 1 ? USED.pipe : 0), choice = CHOICE.includes(style) || !!hole.ramps || hole.pipes?.length === 1
   if (choice) {
     if (new Set(fair.map((r) => !(r.used & shortcut))).size < 2) return null
-    // An easy straight roll would make the ramp pointless.
-    if (fair.some((r) => !(r.used & shortcut) && !r.bounces && r.chance > 0.9)) return null
+    // An easy straight shot either way would make the other pointless.
+    if (fair.some((r) => !r.bounces && r.chance > 0.9)) return null
   } else if (fair.some((r) => !r.used)) return null
   // Every pipe has to be a real option, even with the others closed.
   const pipes = hole.pipes ?? []
