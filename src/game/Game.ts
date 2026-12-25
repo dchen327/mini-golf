@@ -225,9 +225,10 @@ export class Game {
     const time = this.ticks * DT
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
-    const { air, tube, kicks } = b
+    const { air, tube, kicks, pressed } = b
     step(this.world, b, time, this.hit)
     if (b.air > air) sound.jump()
+    if (b.pressed !== pressed) { sound.button(); navigator.vibrate?.(20) }
     if (b.kicks > kicks) { sound.kick(); navigator.vibrate?.(20) }
     if (b.tube > tube) { sound.pipe(); this.streak = [] }
     this.hole.doors?.forEach((d, i) => {
@@ -349,6 +350,8 @@ export class Game {
     c.lineCap = c.lineJoin = 'round'
 
     draw.drawSlopes(c, hole, time)
+    draw.drawMovers(c, hole, b, time)
+    draw.drawMagnets(c, hole, time)
     draw.drawPads(c, hole, time)
     draw.drawCup(c, hole.cup)
 
@@ -383,6 +386,8 @@ export class Game {
     draw.drawSpinners(c, hole, time)
     draw.drawSliders(c, hole, time)
     draw.drawDoors(c, hole, time, this.swing)
+    draw.drawGates(c, hole, b)
+    draw.drawMills(c, hole, time)
     // In the air the ball looks bigger and passes over everything.
     if (b.air > 0) draw.drawBall(c, at, 1, Math.sin((Math.PI * b.air * this.tuning.pace) / AIR_TIME))
     const near = Math.hypot(b.x - hole.cup.x, b.y - hole.cup.y)

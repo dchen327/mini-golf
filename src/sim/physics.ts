@@ -10,7 +10,10 @@ export interface Wall {
 }
 export interface Spinner { c: Vec; arms: number; len: number; r: number; speed: number; phase: number }
 /** Runs along its angle: h long, w wide. Rails keep the ball on; without them it can roll off the side. */
-export interface Bridge { c: Vec; w: number; h: number; angle: number; rails?: boolean }
+export interface Bridge { c: Vec; w: number; h: number; angle: number; rails?: boolean
+  /** Where it goes: once a button is pressed, or to and fro if it has a period. */
+  move?: Vec; button?: number; period?: number; phase?: number
+}
 export interface Pad { c: Vec; w: number; h: number; angle: number }
 /** Kicks the ball away fast. A round post when a and b match, else a flat bar. */
 export interface Bumper { a: Vec; b: Vec; r: number }
@@ -26,6 +29,16 @@ export interface Hill { c: Vec; r: number; push: number }
 export interface Slider { a: Vec; b: Vec; r: number; move: Vec; period: number; phase: number }
 /** A door that only opens to balls heading along `angle`. */
 export interface Door { a: Vec; b: Vec; angle: number }
+/** An ice slide with walls down both sides. Crosses water. */
+export interface Chute { points: Vec[]; w: number }
+/** Set off by rolling over it, or by bouncing off it if it's a target running from `c` to `to`. Every shot starts with it off. */
+export interface Button { c: Vec; r: number; to?: Vec }
+/** A wall that slides by `move` once its button is pressed. */
+export interface Gate { a: Vec; b: Vec; r: number; move: Vec; button: number }
+/** A windmill with a tunnel through it. `c` is the middle of the doorway, which the sails sweep past. */
+export interface Mill { c: Vec; half: number; deep: number; len: number; arms: number; speed: number; phase: number }
+/** Bends passing shots toward its solid middle, more the closer they get. */
+export interface Magnet { c: Vec; r: number; push: number }
 export interface Hole {
   name: string
   tee: Vec
@@ -43,6 +56,11 @@ export interface Hole {
   hills?: Hill[]
   sliders?: Slider[]
   doors?: Door[]
+  chutes?: Chute[]
+  buttons?: Button[]
+  gates?: Gate[]
+  mills?: Mill[]
+  magnets?: Magnet[]
 }
 
 export interface Tuning {
@@ -70,7 +88,7 @@ const PAD_LIMIT = 0.6
 /** No shot can roll forever: grass drags harder after TIRED seconds, and the ball is parked at PARKED. */
 const TIRED = 7
 const PARKED = 10
-export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048 }
+export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072 }
 const KICK = 230
 const MAX_KICKS = 10
 export const MOUTH = 5
@@ -114,19 +132,23 @@ export interface Ball {
   air: number
   tube: number
   kicks: number
+  /** Age at which each button was pressed. */
+  pressed: number[]
   /** In the water: this shot is over. */
   lost: boolean
   /** Distance the ball can travel before any fixed wall could touch it. */
   clear: number
 }
+const NONE: number[] = []
 export function newBall(p: Vec): Ball {
-  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, kicks: 0, lost: false, clear: 0 }
+  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, kicks: 0, pressed: NONE, lost: false, clear: 0 }
 }
 export function moving(b: Ball) { return !b.sunk && !b.lost && (b.vx !== 0 || b.vy !== 0) }
 
 export interface World { hole: Hole; fixed: Wall[]; tuning: Tuning; decel: number; drag: number }
 export function newWorld(hole: Hole, tuning: Tuning): World {
-  return { hole, fixed: [...loopWalls(hole.outline), ...hole.walls, ...(hole.bridges ?? []).flatMap(rails)], tuning, ...friction(tuning) }
+  return { hole, fixed: [...loopWalls(hole.outline), ...hole.walls, ...(hole.bridges ?? []).flatMap(rails),
+    ...(hole.chutes ?? []).flatMap(chuteWalls), ...(hole.mills ?? []).flatMap(millWalls), ...(hole.magnets ?? []).map((m) => ({ a: m.c, b: m.c, r: MAGNET_R }))], tuning, ...friction(tuning) }
 }
 
 export const RAIL = 1.3
@@ -138,6 +160,59 @@ export function rails(o: Bridge): Wall[] {
     const d = side * (o.w / 2 + RAIL), cx = o.c.x - y * d, cy = o.c.y + x * d
     return { a: { x: cx - x * l, y: cy - y * l }, b: { x: cx + x * l, y: cy + y * l }, r: RAIL }
   })
+}
+
+/** Both sides of a chute. Normals are shared between pieces, so it bounces like a true curve. */
+export function chuteWalls({ points, w }: Chute): Wall[] {
+  const last = points.length - 1
+  const normal = points.map((_, i) => {
+    const p = points[Math.max(0, i - 1)], q = points[Math.min(last, i + 1)], l = Math.hypot(q.x - p.x, q.y - p.y)
+    return { x: (p.y - q.y) / l, y: (q.x - p.x) / l }
+  })
+  return [-1, 1].flatMap((side) => {
+    const d = side * (w / 2 + RAIL), at = points.map((p, i) => ({ x: p.x + normal[i].x * d, y: p.y + normal[i].y * d }))
+    return at.slice(1).map((b, i) => ({ a: at[i], b, r: RAIL, na: normal[i], nb: normal[i + 1] }))
+  })
+}
+
+/** The body of a windmill each side of its tunnel. */
+export const MILL_SIDE = 12
+export function millWalls({ c, half, deep }: Mill): Wall[] {
+  return [-1, 1].flatMap((k) => {
+    const near = c.x + k * (half + 1.5), far = c.x + k * (half + MILL_SIDE), low = c.y - 1.5, top = c.y - deep + 1.5
+    const box = [{ x: near, y: low }, { x: far, y: low }, { x: far, y: top }, { x: near, y: top }]
+    return box.map((a, i) => ({ a, b: box[(i + 1) % 4], r: 1.5 }))
+  })
+}
+/** Sails count as in the doorway while they are this close to straight down. */
+const SAIL_LOW = 0.62
+export function sailAngle(m: Mill, time: number, arm: number) { return m.phase + m.speed * time + (arm * Math.PI * 2) / m.arms }
+
+export const MAGNET_R = 4
+const SLIDE_TIME = 0.3
+/** How far a button's parts have moved, 0-1. */
+export function pressedShift(b: Ball, button: number) {
+  const at = b.pressed[button]
+  return at === undefined ? 0 : Math.min(1, (b.age - at) / SLIDE_TIME)
+}
+export function bridgeShift(o: Bridge, b: Ball, time: number) {
+  return o.button !== undefined ? pressedShift(b, o.button) : o.period ? Math.sin((time / o.period) * Math.PI * 2 + (o.phase ?? 0)) : 0
+}
+function onBridge(b: Ball, o: Bridge, time: number) {
+  if (!o.move) return within(b, o)
+  const k = bridgeShift(o, b, time)
+  return within(b, { ...o, c: { x: o.c.x + o.move.x * k, y: o.c.y + o.move.y * k } })
+}
+function onChute(b: Ball, { points, w }: Chute) {
+  for (let i = 1; i < points.length; i++)
+    if (gap(b, points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, 0) + BALL_R < w / 2) return true
+  return false
+}
+function press(b: Ball, i: number) {
+  if (b.pressed[i] !== undefined) return
+  b.pressed = [...b.pressed]
+  b.pressed[i] = b.age
+  b.used |= USED.button
 }
 
 function loopWalls(loop: Vec[]): Wall[] {
@@ -163,7 +238,7 @@ function loopWalls(loop: Vec[]): Wall[] {
 
 /** On curves, swap the flat side's normal for the curve's. */
 function smoothNormal(w: Wall) {
-  if (!w.na || !w.nb) return
+  if (!w.na || !w.nb || (w.r && (along === 0 || along === 1))) return
   const x = w.na.x + (w.nb.x - w.na.x) * along, y = w.na.y + (w.nb.y - w.na.y) * along
   const l = Math.hypot(x, y) * (x * n.x + y * n.y < 0 ? -1 : 1)
   n.x = x / l
@@ -257,12 +332,15 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
     }
     let grip = 1, px = 0, py = 0
     if (!flying) {
+      const sliding = hole.chutes?.some((o) => onChute(b, o))
+      if (sliding) { grip = GRIP.ice; b.used |= USED.chute }
       for (const z of hole.zones ?? []) {
-        if (!within(b, z)) continue
-        if (z.kind === 'water' && hole.bridges?.some((o) => within(b, o))) { b.used |= USED.bridge; continue }
+        if (sliding || !within(b, z)) continue
+        const over = z.kind === 'water' && hole.bridges?.find((o) => onBridge(b, o, time))
+        if (over) { b.used |= over.period ? USED.bridge | USED.ferry : USED.bridge; continue }
         if (z.kind === 'water') { b.lost = true; b.vx = b.vy = 0; return }
         grip *= GRIP[z.kind]
-        b.used |= z.kind === 'slope' ? USED.slope : USED.ground
+        b.used |= z.kind === 'slope' ? USED.slope : z.kind === 'sand' ? USED.ground | USED.sand : USED.ground
         px += Math.cos(z.angle) * z.push
         py += Math.sin(z.angle) * z.push
       }
@@ -274,6 +352,14 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
         px += dx * f
         py += dy * f
         b.used |= USED.slope
+      }
+      for (const m of hole.magnets ?? []) {
+        const dx = b.x - m.c.x, dy = b.y - m.c.y, d = Math.sqrt(dx * dx + dy * dy)
+        if (d >= m.r) continue
+        const f = (m.push * (1 - d / m.r)) / d
+        px -= dx * f
+        py -= dy * f
+        b.used |= USED.magnet
       }
       for (const r of hole.ramps ?? [])
         if (within(b, r) && b.vx * Math.cos(r.angle) + b.vy * Math.sin(r.angle) > Math.max(0.6 * speed, 60 * tuning.pace)) {
@@ -345,14 +431,37 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
       if (crosses(x, y, b.x, b.y, k) || gap(b, k.a.x, k.a.y, k.b.x, k.b.y, k.r) < -0.7 * BALL_R) { b.x = x; b.y = y; break }
     return hit
   }
+  const kick = () => {
+    if (b.kicks++ >= MAX_KICKS) return
+    const f = Math.max(1, (KICK * tuning.pace) / Math.hypot(b.vx, b.vy))
+    b.vx *= f
+    b.vy *= f
+  }
+  hole.buttons?.forEach((o, i) => {
+    const to = o.to ?? o.c, g = gap(b, o.c.x, o.c.y, to.x, to.y, o.r)
+    if (!o.to) { if (g + BALL_R < 0) press(b, i) }
+    else if (g < 0 && strike(g, 0, 0, 0)) { press(b, i); kick() }
+  })
+  for (const o of hole.gates ?? []) {
+    const k = pressedShift(b, o.button), v = k > 0 && k < 1 ? 1 / SLIDE_TIME : 0
+    const g = gap(b, o.a.x + o.move.x * k, o.a.y + o.move.y * k, o.b.x + o.move.x * k, o.b.y + o.move.y * k, o.r)
+    if (g < 0) strike(g, o.move.x * v, o.move.y * v)
+  }
+  if (b.age <= PARKED) for (const m of hole.mills ?? []) {
+    if (Math.abs(b.x - m.c.x) > m.half + 8 || b.y > m.c.y + 10 || b.y < m.c.y - m.deep) continue
+    b.used |= USED.mill
+    for (let i = 0; i < m.arms; i++) {
+      const a = sailAngle(m, time, i)
+      if (Math.cos(a) < SAIL_LOW) continue
+      const x = m.c.x + m.len * Math.sin(a), y = m.c.y + 2, g = gap(b, x - 2, y, x + 2, y, 1.5)
+      if (g < 0) strike(g, m.len * m.speed * Math.cos(a), 0)
+    }
+  }
   for (const p of hole.bumpers ?? []) {
     const g = gap(b, p.a.x, p.a.y, p.b.x, p.b.y, p.r)
     if (g >= 0 || !strike(g, 0, 0, 0)) continue
     b.used |= USED.bumper
-    if (b.kicks++ >= MAX_KICKS) continue
-    const f = Math.max(1, (KICK * tuning.pace) / Math.hypot(b.vx, b.vy))
-    b.vx *= f
-    b.vy *= f
+    kick()
   }
   for (const d of hole.doors ?? []) {
     const g = gap(b, d.a.x, d.a.y, d.b.x, d.b.y, 0.8)

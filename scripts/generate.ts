@@ -28,12 +28,18 @@ const PLANS: Record<string, { sets: number; combo: boolean; styles: [Style, numb
     styles: [['moat', 20], ['chimney', 12], ['guard', 20], ['kickback', 12], ['roundabout', 10], ['climb', 16], ['lakepipe', 12], ['detour', 10], ['carousel', 18], ['dunes', 12]],
   },
   rails: { sets: 1, combo: false, styles: [['switchyard', 45], ['railway', 40], ['viaduct', 40]] },
+  gadgets: {
+    sets: 1, combo: false,
+    styles: [['toboggan', 50], ['luge', 50], ['lightswitch', 50], ['trigger', 50], ['drawbridge', 50], ['sandbar', 50], ['windmill', 55], ['compass', 50], ['ferry', 55], ['snowslide', 50]],
+  },
   ramps: { sets: 1, combo: false, styles: [['moat', 20], ['stunt', 40], ['leapfrog', 16], ['rocket', 14], ['hopscotch', 8]] },
 }
 /** What fair routes have to use in some styles. Holes with a jump or a lone pipe also need a way that skips it. */
 const NEEDED: Partial<Record<Style, number>> = { switchyard: USED.bridge, railway: USED.bridge, viaduct: USED.bridge, chimney: USED.pipe | USED.slope, roundabout: USED.slope, climb: USED.slope, carousel: USED.ground, lakepipe: USED.jump | USED.pipe, detour: USED.bridge, kickback: USED.bumper, bumpers: USED.bumper, landslide: USED.jump | USED.slope, comet: USED.jump | USED.slope, summit: USED.jump | USED.slope, stunt: USED.jump | USED.bumper, rocket: USED.jump | USED.slope, waterslide: USED.pipe | USED.slope, crossing: USED.bridge, pass: USED.bridge, icejump: USED.jump, rapids: USED.slope, moguls: USED.slope, island: USED.jump }
 /** Styles where jumping and staying on the ground both have to be fair choices. */
 const CHOICE: Style[] = ['leapfrog', 'hopscotch', 'drawgate', 'moat', 'guard', 'dunes']
+/** Styles where the new thing and a way that skips it both have to be fair choices. */
+const EITHER: Partial<Record<Style, number>> = { toboggan: USED.chute, lightswitch: USED.button, trigger: USED.button, drawbridge: USED.button, sandbar: USED.sand, windmill: USED.mill, ferry: USED.ferry, snowslide: USED.jump }
 const [planName = 'combo', only] = process.argv.slice(2) as [string?, Style?]
 const plan = PLANS[planName]
 const KEEP = Math.max(3, plan.sets)
@@ -84,10 +90,33 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
     const only = { ...hole, pipes: [p] }
     return rateRoutes(only, DEFAULT_TUNING, analyze(only, DEFAULT_TUNING, 1, GRID).ways, 4).some((r) => r.chance >= FAIR)
   })) return null
+  const either = EITHER[style]
+  if (either) {
+    const best = (list: typeof fair) => Math.max(0, ...list.map((r) => r.chance))
+    const using = fair.filter((r) => r.used & either)
+    if (best(using) < 0.65 || best(fair.filter((r) => !(r.used & either))) < 0.6) return null
+  }
+  if (style in EITHER || style === 'luge' || style === 'compass') if (fair.some((r) => !r.bounces && r.chance > 0.85 && !(r.used & (either ?? 0)))) return null
+  // What the button moves has to be what lets the ball in.
+  if (hole.buttons) {
+    const still = <T extends { move?: { x: number; y: number }; button?: number }>(o: T) => (o.button === undefined ? o : { ...o, move: { x: 0, y: 0 } })
+    const dead = newWorld({ ...hole, gates: hole.gates?.map(still), bridges: hole.bridges?.map(still) }, DEFAULT_TUNING)
+    if (!fair.some((r) => r.used & USED.button && r.chance > 0.65 && !shoot(dead, hole.tee, r.best.angle, r.best.power).sunk)) return null
+  }
+  // Both slides, or the magnet's pull, have to be worth using.
+  if (style === 'luge') {
+    const side = (r: (typeof fair)[0]) => { let x = 0; shoot(newWorld(hole, DEFAULT_TUNING), hole.tee, r.best.angle, r.best.power, 0, (b) => { if (!x && b.used & USED.chute) x = b.x }); return x && Math.sign(x - 50) }
+    const sides = new Set(fair.filter((r) => r.chance > 0.58).map(side))
+    if (!sides.has(-1) || !sides.has(1)) return null
+  }
+  if (style === 'compass') {
+    const dead = newWorld({ ...hole, magnets: hole.magnets?.map((m) => ({ ...m, push: 0 })) }, DEFAULT_TUNING)
+    if (shoot(dead, hole.tee, fair[0].best.angle, fair[0].best.power).sunk || fair[0].chance < 0.65 || fair.length < 2) return null
+  }
   const needed = NEEDED[style] ?? 0, always = needed
   if (choice ? !fair.some((r) => (r.used & needed) === needed) : (fair[0].used & needed) !== needed || fair.some((r) => (r.used & always) !== always)) return null
   const seen = fair.reduce((bits, r) => bits | r.used, 0)
-  const has: [keyof typeof USED, unknown[] | undefined][] = [['pad', hole.pads], ['spinner', hole.spinners], ['bumper', hole.bumpers], ['pipe', hole.pipes], ['bridge', hole.bridges], ['jump', hole.ramps], ['slider', hole.sliders], ['door', hole.doors],
+  const has: [keyof typeof USED, unknown[] | undefined][] = [['pad', hole.pads], ['spinner', hole.spinners], ['bumper', hole.bumpers], ['pipe', hole.pipes], ['bridge', hole.bridges], ['jump', hole.ramps], ['chute', hole.chutes], ['button', hole.buttons], ['mill', hole.mills], ['magnet', hole.magnets], ['slider', hole.sliders], ['door', hole.doors],
     ['slope', [...(hole.hills ?? []), ...(hole.zones ?? []).filter((z) => z.kind === 'slope')]], ['ground', hole.zones?.filter((z) => z.kind === 'sand' || z.kind === 'ice')]]
   if (has.some(([kind, list]) => list?.length && !(seen & USED[kind]))) return null
   // In mixed holes, at least one route has to chain two gimmicks in a single shot.

@@ -10,6 +10,7 @@ A hole-in-one game: picture the shot, take it, watch it come true.
 - `npm run generate -- fields` makes holes from arrow fields, bridges, hills and gates, with no snap boosters
 - `npm run generate -- tour` makes one each of ten more styles (moats, roundabouts, guarded bridges, ice rinks and so on)
 - `npm run generate -- rails` makes holes with walled bridges
+- `npm run generate -- gadgets` makes holes with ice slides, buttons, windmills, magnets, sand and moving bridges
 - `npm run ratings` shows the star ratings people gave on the live site (needs `.env.local`, from `npx vercel env pull`)
 - `npm run shots` saves every hole's winning shots so the game shows them at once (`npm run build` does this too)
 

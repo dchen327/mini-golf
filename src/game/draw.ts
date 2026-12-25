@@ -1,5 +1,5 @@
 // Canvas drawing. Everything here is in course units; Game sets the transform.
-import { type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails } from '../sim/physics.ts'
+import { type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle } from '../sim/physics.ts'
 import { type AceMap, angleAt, powerAt } from '../sim/analyze.ts'
 
 export const COURSE_W = 100
@@ -119,7 +119,40 @@ function drawGround(c: Ctx, hole: Hole) {
     }
     c.restore()
   })
-  for (const o of hole.bridges ?? []) turned(c, o, () => {
+  for (const o of hole.bridges ?? []) if (!o.move) drawPlanks(c, o)
+  // Walls look like the course's own walls, because the ball bounces off them the same way.
+  for (const w of (hole.bridges ?? []).flatMap(rails)) {
+    line(c, w.a, w.b, w.r * 2 + 0.6, '#8f5f33', 1.6)
+    line(c, w.a, w.b, w.r * 2 + 0.6, CREAM)
+  }
+  for (const h of hole.hills ?? []) drawHill(c, h)
+  for (const o of hole.chutes ?? []) {
+    const lane = new Path2D()
+    o.points.forEach((p) => lane.lineTo(p.x, p.y))
+    c.save()
+    c.lineCap = 'butt'
+    for (const [width, color] of [[o.w + 1, '#9fdcf5'], [o.w - 2, '#cdf3ff'], [o.w * 0.35, '#e9fbff']] as const) {
+      c.lineWidth = width
+      c.strokeStyle = color
+      c.stroke(lane)
+    }
+    c.restore()
+    const sides = chuteWalls(o)
+    for (const w of sides) line(c, w.a, w.b, w.r * 2 + 0.6, '#8f5f33', 1.6)
+    for (const w of sides) line(c, w.a, w.b, w.r * 2 + 0.6, CREAM)
+  }
+  for (const m of hole.magnets ?? []) {
+    for (const f of [1, 0.75, 0.5]) {
+      c.beginPath()
+      c.arc(m.c.x, m.c.y, m.r * f, 0, 7)
+      c.fillStyle = 'rgba(150,60,200,0.13)'
+      c.fill()
+    }
+  }
+}
+
+function drawPlanks(c: Ctx, o: Bridge) {
+  turned(c, o, () => {
     c.fillStyle = 'rgba(8,40,90,0.35)'
     c.fillRect(-o.h / 2 + 1, -o.w / 2 + 1.5, o.h, o.w)
     const planks = Math.round(o.h / 3.4), step = o.h / planks
@@ -129,12 +162,6 @@ function drawGround(c: Ctx, hole: Hole) {
     }
     if (!o.rails) for (const side of [-1, 1]) line(c, { x: -o.h / 2, y: (side * o.w) / 2 }, { x: o.h / 2, y: (side * o.w) / 2 }, 1.1, '#8a5a2b')
   })
-  // Walls look like the course's own walls, because the ball bounces off them the same way.
-  for (const w of (hole.bridges ?? []).flatMap(rails)) {
-    line(c, w.a, w.b, w.r * 2 + 0.6, '#8f5f33', 1.6)
-    line(c, w.a, w.b, w.r * 2 + 0.6, CREAM)
-  }
-  for (const h of hole.hills ?? []) drawHill(c, h)
 }
 
 /** How strongly a hill is lit or shaded from its middle (0) to its edge (1), the same all the way round. */
@@ -497,4 +524,137 @@ export function drawMapDot(c: Ctx, tee: Vec, angle: number, power: number, wins:
   c.stroke()
   c.fillStyle = wins ? WIN : '#fff'
   c.fill()
+}
+
+/** Each button and whatever it moves share a colour. */
+const BUTTONS = [['#ef3d4f', '#9c1b2e'], ['#2f7bff', '#173f94']]
+const moved = (p: Vec, by: Vec, k: number) => ({ x: p.x + by.x * k, y: p.y + by.y * k })
+
+/** A dashed outline of where something will slide to, or came from. */
+function outlineOf(c: Ctx, a: Vec, b: Vec, half: number, color: string) {
+  const l = Math.hypot(b.x - a.x, b.y - a.y)
+  turned(c, { c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, angle: Math.atan2(b.y - a.y, b.x - a.x) }, () => {
+    c.beginPath()
+    c.roundRect(-l / 2 - half, -half, l + half * 2, half * 2, half)
+    c.setLineDash([2, 2])
+    c.lineWidth = 0.8
+    c.strokeStyle = color
+    c.stroke()
+    c.setLineDash([])
+  })
+}
+
+/** Moving bridges and flat buttons, under the ball. */
+export function drawMovers(c: Ctx, hole: Hole, b: Ball, time: number) {
+  for (const o of hole.bridges ?? []) if (o.move) {
+    const k = bridgeShift(o, b, time)
+    if (o.button !== undefined) turned(c, { ...o, c: moved(o.c, o.move, k < 0.5 ? 1 : 0) }, () => {
+      c.setLineDash([2.5, 2.5])
+      c.lineWidth = 0.9
+      c.strokeStyle = BUTTONS[o.button!][0]
+      c.strokeRect(-o.h / 2, -o.w / 2, o.h, o.w)
+      c.setLineDash([])
+    })
+    const at = { ...o, c: moved(o.c, o.move, k) }
+    drawPlanks(c, at)
+    turned(c, at, () => {
+      for (const side of [-1, 1]) line(c, { x: -o.h / 2, y: (side * o.w) / 2 }, { x: o.h / 2, y: (side * o.w) / 2 }, 1.8, o.button === undefined ? '#ef4a5f' : BUTTONS[o.button][0])
+    })
+  }
+  hole.buttons?.forEach((o, i) => {
+    const on = b.pressed[i] !== undefined, [color, side] = BUTTONS[i]
+    const disc = (r: number, dy: number, fill: string) => { c.beginPath(); c.arc(o.c.x, o.c.y + dy, r, 0, 7); c.fillStyle = fill; c.fill() }
+    if (o.to) {
+      line(c, o.c, o.to, o.r * 2, side, 1.6)
+      line(c, o.c, o.to, o.r * 2, color)
+      line(c, o.c, o.to, o.r * 0.8, on ? '#fff6a8' : '#ffd9de')
+      return
+    }
+    disc(o.r + 1.4, 0, CREAM)
+    disc(o.r, 0, side)
+    disc(o.r - 0.6, on ? 0 : -1.2, on ? side : color)
+    if (!on) disc(o.r * 0.45, -1.6, 'rgba(255,255,255,0.45)')
+  })
+}
+
+export function drawGates(c: Ctx, hole: Hole, b: Ball) {
+  for (const o of hole.gates ?? []) {
+    const k = pressedShift(b, o.button), [color, side] = BUTTONS[o.button], end = k < 0.5 ? 1 : 0
+    outlineOf(c, moved(o.a, o.move, end), moved(o.b, o.move, end), o.r, color)
+    const p = moved(o.a, o.move, k), q = moved(o.b, o.move, k)
+    line(c, p, q, o.r * 2, 'rgba(20,80,20,0.3)', 3)
+    line(c, p, q, o.r * 2, side, 1.4)
+    line(c, p, q, o.r * 2, color)
+  }
+}
+
+/** Rings close in on a magnet to show it pulls. */
+export function drawMagnets(c: Ctx, hole: Hole, time: number) {
+  for (const m of hole.magnets ?? []) {
+    for (const step of [0, 1 / 3, 2 / 3]) {
+      const f = 1 - ((time * 0.35 + step) % 1)
+      c.beginPath()
+      c.arc(m.c.x, m.c.y, MAGNET_R + f * (m.r - MAGNET_R), 0, 7)
+      c.lineWidth = 0.8
+      c.strokeStyle = `rgba(140,50,190,${0.6 * (1 - f)})`
+      c.stroke()
+    }
+    // A horseshoe magnet: red arch with white tips.
+    const { x, y } = m.c
+    c.beginPath()
+    c.arc(x, y + 1.4, MAGNET_R, 0, 7)
+    c.fillStyle = '#3b1a55'
+    c.fill()
+    c.beginPath()
+    c.arc(x, y, MAGNET_R, 0, 7)
+    c.fillStyle = '#f3e6ff'
+    c.fill()
+    c.save()
+    c.lineCap = 'butt'
+    c.lineWidth = 1.7
+    c.strokeStyle = '#e8364f'
+    c.beginPath()
+    c.moveTo(x - 1.7, y + 1.2)
+    c.arc(x, y - 0.3, 1.7, Math.PI, 0)
+    c.lineTo(x + 1.7, y + 1.2)
+    c.stroke()
+    c.fillStyle = '#5a5a6e'
+    c.fillRect(x - 2.55, y + 1.2, 1.7, 1.2)
+    c.fillRect(x + 0.85, y + 1.2, 1.7, 1.2)
+    c.restore()
+  }
+}
+
+/** Over the ball: it rolls through the tunnel under the roof. */
+export function drawMills(c: Ctx, hole: Hole, time: number) {
+  for (const m of hole.mills ?? []) {
+    const w = m.half + MILL_SIDE + 1.5, top = m.c.y - m.deep, x = m.c.x
+    c.fillStyle = 'rgba(20,80,20,0.3)'
+    c.fillRect(x - w, top + 3, w * 2, m.deep)
+    c.fillStyle = '#b5523b'
+    c.fillRect(x - w, top, w * 2, m.deep)
+    c.fillStyle = '#d06a4c'
+    c.fillRect(x - w, top, w * 2, m.deep * 0.45)
+    for (let y = top + 4; y < m.c.y - 7; y += 4) line(c, { x: x - w + 1, y }, { x: x + w - 1, y }, 0.5, 'rgba(90,30,20,0.35)')
+    // The front wall, with the doorway in it.
+    c.fillStyle = CREAM
+    c.fillRect(x - w, m.c.y - 7, w * 2, 7)
+    c.fillStyle = '#4a2a1c'
+    c.beginPath()
+    c.roundRect(x - m.half, m.c.y - 7, m.half * 2, 7, [4, 4, 0, 0])
+    c.fill()
+    const hub = { x, y: m.c.y + 2 - m.len }
+    for (let i = 0; i < m.arms; i++) {
+      const a = sailAngle(m, time, i), tip = { x: hub.x + Math.sin(a) * m.len, y: hub.y + Math.cos(a) * m.len }
+      const root = { x: hub.x + Math.sin(a) * 5, y: hub.y + Math.cos(a) * 5 }
+      line(c, root, tip, 5.4, 'rgba(40,20,20,0.28)', 1.8)
+      line(c, hub, tip, 1.4, '#7a4a2a')
+      line(c, root, tip, 5.4, '#fff8e6')
+      line(c, root, tip, 1, '#ef4a5f')
+    }
+    c.beginPath()
+    c.arc(hub.x, hub.y, 2.8, 0, 7)
+    c.fillStyle = '#ef4a5f'
+    c.fill()
+  }
 }
