@@ -40,7 +40,8 @@ export class Game {
   private frame = 0
 
   private drag: { id: number; from: Vec; to: Vec; travel: number } | null = null
-  private ghost: { path: Vec[]; aim: Aim } | null = null
+  /** The path of the last shot. Where it was pulled from is left for the player to remember. */
+  private ghost: Vec[] | null = null
   private recording: Vec[] | null = null
   private streak: Vec[] = []
   private bits: Bit[] = []
@@ -200,7 +201,7 @@ export class Game {
     this.ball.vx = Math.cos(aim.angle) * v
     this.ball.vy = Math.sin(aim.angle) * v
     this.recording = [{ x: this.ball.x, y: this.ball.y }]
-    this.ghost = { path: this.recording, aim }
+    this.ghost = this.recording
     sound.putt(aim.power)
   }
 
@@ -363,10 +364,7 @@ export class Game {
       c.restore()
       if (aim) draw.drawMapCursor(c, hole.tee, aim.angle, aim.power, wins)
     }
-    if (onTee && this.ghost) {
-      draw.drawGhost(c, this.ghost.path)
-      if (aim) draw.drawLastPull(c, hole.tee, this.ghost.aim.angle, this.ghost.aim.power, pull)
-    }
+    if (onTee && this.ghost) draw.drawGhost(c, this.ghost)
 
     if (!b.sunk && !moving(b) && !aim) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 4)

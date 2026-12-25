@@ -462,16 +462,6 @@ export function drawAim(c: Ctx, ball: Vec, angle: number, power: number, pull: n
   }
 }
 
-/** Ring marking where the last tee shot was pulled to. */
-export function drawLastPull(c: Ctx, ball: Vec, angle: number, power: number, pull: number) {
-  const len = 4 + pull * power
-  c.beginPath()
-  c.arc(ball.x - Math.cos(angle) * len, ball.y - Math.sin(angle) * len, 4.2, 0, 7)
-  c.lineWidth = 0.8
-  c.strokeStyle = 'rgba(255,255,255,0.85)'
-  c.stroke()
-}
-
 const WIN = '#3dff7c'
 /** Small enough to stay above the bottom of the screen. */
 const MAP_IN = 5, MAP_OUT = 50
