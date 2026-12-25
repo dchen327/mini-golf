@@ -362,7 +362,6 @@ export class Game {
       c.setTransform(1, 0, 0, 1, 0, 0)
       c.drawImage(this.mapLayer, 0, 0)
       c.restore()
-      if (aim) draw.drawMapCursor(c, hole.tee, aim.angle, aim.power, wins)
     }
     if (onTee && this.ghost) draw.drawGhost(c, this.ghost)
 

@@ -2,41 +2,24 @@ import { useEffect, useRef, useState } from 'react'
 import { Game, type GameState } from './game/Game.ts'
 import { COURSE, FRESH, SET } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
-import kept from '../ratings.json'
-
-type Rating = 'like' | 'dislike'
-const RATINGS = 'mini-golf-ratings'
-/** Holes reworked since they were rated, so they need a fresh opinion. Raise the number after another rework. */
-const REWORKED: Record<string, number> = { 'Dizzy Comet': 1, 'Golden River': 1, 'Bouncy Backflip': 1, 'Dizzy Mudslide': 1, 'Quiet Lookout': 1, 'Dizzy Gorge': 2, 'Swift Bumpers': 3 }
-const FIRST_FIVE = ['Dizzy Comet', 'Golden River', 'Bouncy Backflip', 'Dizzy Mudslide', 'Quiet Lookout']
-
-/** Ratings made in this browser, or the project's own if there are none. */
-function savedRatings(): Record<string, Rating> {
-  try {
-    const mine = JSON.parse(localStorage.getItem(RATINGS) ?? 'null') as Record<string, Rating> | null
-    const note = localStorage.getItem(`${RATINGS}-reworked`)
-    // The first version of this note was just a date, covering five holes.
-    const seen: Record<string, number> = note === '2026-12-24' ? Object.fromEntries(FIRST_FIVE.map((n) => [n, 1])) : JSON.parse(note ?? '{}')
-    if (mine) {
-      for (const [name, version] of Object.entries(REWORKED)) if ((seen[name] ?? 0) < version) delete mine[name]
-      localStorage.setItem(RATINGS, JSON.stringify(mine))
-    }
-    localStorage.setItem(`${RATINGS}-reworked`, JSON.stringify(REWORKED))
-    return mine ?? (kept as Record<string, Rating>)
-  } catch { return kept as Record<string, Rating> }
-}
+import { type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
 /** The holes in a collection, as positions in COURSE. */
-function holesIn(shelf: Shelf, ratings: Record<string, Rating>) {
+function holesIn(shelf: Shelf, ratings: Ratings) {
   const all = COURSE.map((_, i) => i)
-  return shelf === 'New' ? FRESH : shelf === 'All' ? all : all.filter((i) => ratings[COURSE[i].name] === 'like')
+  return shelf === 'New' ? FRESH : shelf === 'All' ? all : all.filter((i) => isFavorite(COURSE[i].name, ratings))
 }
 
-/** Development only: also save ratings to ratings.json in the project. */
-function sendRatings(changes: Record<string, Rating | null>) {
-  if (import.meta.env.DEV && Object.keys(changes).length)
-    void fetch('/__ratings', { method: 'POST', body: JSON.stringify(changes) }).catch(() => {})
+function Stars({ value, onRate }: { value?: Rating; onRate: (stars: Rating) => void }) {
+  const stars = typeof value === 'number' ? value : 0
+  return (
+    <div className="stars" role="group" aria-label="Rate this hole">
+      {([1, 2, 3, 4, 5] as const).map((n) => (
+        <button key={n} className={n <= stars ? 'lit' : ''} aria-label={`${n} ${n === 1 ? 'star' : 'stars'}`} aria-pressed={n === stars} onClick={() => onRate(n)}>★</button>
+      ))}
+    </div>
+  )
 }
 
 export default function App() {
@@ -58,6 +41,7 @@ export default function App() {
       if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) g.restart()
     }
     window.addEventListener('keydown', onKey)
+    void sendRatings()
     return () => {
       window.removeEventListener('keydown', onKey)
       g.destroy()
@@ -68,8 +52,7 @@ export default function App() {
     const next = { ...ratings, [name]: r }
     if (ratings[name] === r) delete next[name]
     setRatings(next)
-    sendRatings({ [name]: next[name] ?? null })
-    localStorage.setItem(RATINGS, JSON.stringify(next))
+    saveRatings(next)
   }
 
   const index = state?.index ?? 0
@@ -117,6 +100,7 @@ export default function App() {
               <h1>Hole in one!</h1>
               <p>{clock(state.tenths)}, {state.tries === 1 ? 'first try' : `${state.tries} tries`}</p>
               {last && <p>{times.length === set.length ? `Best set time: ${clock(times.reduce((a, b) => a + b, 0))}` : `${times.length} of ${set.length} holes done in this set`}</p>}
+              <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />
               <button className="plain" onClick={() => game.current?.restart()}>Again</button>
               <button onClick={() => go((spot + 1) % list.length)}>{!last ? 'Next hole' : spot + 1 < list.length ? 'Next set' : 'Back to the start'}</button>
             </div>
@@ -124,10 +108,7 @@ export default function App() {
 
           <footer>
             <button className="plain" onClick={() => game.current?.restart()}>Restart</button>
-            <div>
-              <button className="plain" aria-label="Like this hole" aria-pressed={ratings[name] === 'like'} onClick={() => rate(name, 'like')}>👍</button>
-              <button className="plain" aria-label="Dislike this hole" aria-pressed={ratings[name] === 'dislike'} onClick={() => rate(name, 'dislike')}>👎</button>
-            </div>
+            <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />
             <button className="plain" aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button>
           </footer>
 

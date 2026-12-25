@@ -1,0 +1,53 @@
+import kept from '../ratings.json'
+
+/** Stars, or a thumb from before there were stars. */
+export type Rating = 1 | 2 | 3 | 4 | 5 | 'like' | 'dislike'
+export type Ratings = Record<string, Rating>
+const KEY = 'mini-golf-ratings', SENT = `${KEY}-sent`, PLAYER = `${KEY}-player`
+
+/** Holes reworked since they were rated, so they need a fresh opinion. Raise the number after another rework. */
+const REWORKED: Record<string, number> = { 'Dizzy Comet': 1, 'Golden River': 1, 'Bouncy Backflip': 1, 'Dizzy Mudslide': 1, 'Quiet Lookout': 1, 'Dizzy Gorge': 2, 'Swift Bumpers': 3 }
+const FIRST_FIVE = ['Dizzy Comet', 'Golden River', 'Bouncy Backflip', 'Dizzy Mudslide', 'Quiet Lookout']
+
+/** Ratings made in this browser. */
+export function savedRatings(): Ratings {
+  try {
+    const mine = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Ratings
+    const note = localStorage.getItem(`${KEY}-reworked`)
+    // The first version of this note was just a date, covering five holes.
+    const seen: Record<string, number> = note === '2026-12-24' ? Object.fromEntries(FIRST_FIVE.map((n) => [n, 1])) : JSON.parse(note ?? '{}')
+    for (const [name, version] of Object.entries(REWORKED)) if ((seen[name] ?? 0) < version) delete mine[name]
+    localStorage.setItem(KEY, JSON.stringify(mine))
+    localStorage.setItem(`${KEY}-reworked`, JSON.stringify(REWORKED))
+    return mine
+  } catch { return {} }
+}
+
+/** Four stars or more. The project's own list fills in for holes not rated in this browser. */
+export function isFavorite(name: string, mine: Ratings) {
+  const r = mine[name] ?? (kept as Ratings)[name]
+  return r === 'like' || (typeof r === 'number' && r >= 4)
+}
+
+export function saveRatings(mine: Ratings) {
+  try { localStorage.setItem(KEY, JSON.stringify(mine)) } catch { /* Private browsing: they last until the page closes. */ }
+  void sendRatings()
+}
+
+let sending = false
+/** Send this browser's ratings if they changed since last time. Failed sends are tried again next time. */
+export async function sendRatings() {
+  if (sending) return
+  sending = true
+  try {
+    for (;;) {
+      const mine = localStorage.getItem(KEY) ?? '{}'
+      if (mine === (localStorage.getItem(SENT) ?? '{}')) break
+      let player = localStorage.getItem(PLAYER)
+      if (!player) localStorage.setItem(PLAYER, (player = crypto.randomUUID()))
+      const reply = await fetch('/api/ratings', { method: 'POST', body: `{"player":"${player}","ratings":${mine}}`, keepalive: true })
+      if (!reply.ok) break
+      localStorage.setItem(SENT, mine)
+    }
+  } catch { /* Offline. */ } finally { sending = false }
+}

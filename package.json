@@ -10,9 +10,11 @@
     "preview": "vite preview",
     "analyze": "node --experimental-strip-types --no-warnings scripts/analyze.ts",
     "generate": "node --experimental-strip-types --no-warnings scripts/generate.ts",
-    "shots": "node --experimental-strip-types --no-warnings scripts/shots.ts"
+    "shots": "node --experimental-strip-types --no-warnings scripts/shots.ts",
+    "ratings": "node --env-file=.env.local --experimental-strip-types --no-warnings scripts/ratings.ts"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

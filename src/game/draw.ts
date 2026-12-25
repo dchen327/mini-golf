@@ -486,12 +486,3 @@ export function drawAceMap(c: Ctx, tee: Vec, map: Omit<AceMap, 'ways'>) {
       c.fill()
     }
 }
-
-export function drawMapCursor(c: Ctx, tee: Vec, angle: number, power: number, wins: boolean) {
-  const r = mapRadius(power)
-  c.beginPath()
-  c.arc(tee.x + Math.cos(angle) * r, tee.y + Math.sin(angle) * r, 1.6, 0, 7)
-  c.lineWidth = 0.8
-  c.strokeStyle = wins ? WIN : '#fff'
-  c.stroke()
-}

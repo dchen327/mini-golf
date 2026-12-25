@@ -53,8 +53,13 @@ footer {
   display: flex; justify-content: space-between; padding: 0 14px; pointer-events: none;
 }
 footer button { pointer-events: auto; }
-footer div { display: flex; gap: 6px; }
-footer div button { width: 46px; padding: 0; font-size: 18px; }
+footer .plain { padding: 0 12px; }
+.stars { display: flex; justify-content: center; }
+.stars button { width: 34px; padding: 0; background: none; color: #1d2f6366; font-size: 26px; line-height: 1; }
+.stars .lit { color: #ffd23f; -webkit-text-stroke: 1px #1d2f63; }
+.result .stars { margin-bottom: 14px; }
+.result .stars button { width: 44px; margin: 0; color: #ffffff40; font-size: 34px; }
+.result .stars .lit { color: #ffd23f; }
 
 .result {
   position: fixed; left: 50%; top: 50%; translate: -50% -50%;
