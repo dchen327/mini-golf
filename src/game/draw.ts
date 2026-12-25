@@ -442,15 +442,29 @@ export function drawStreak(c: Ctx, points: Vec[]) {
 }
 
 /** Where the last tee shot went. */
-export function drawGhost(c: Ctx, points: Vec[]) {
+/** `bold` for looking back at a winning shot. */
+export function drawGhost(c: Ctx, points: Vec[], bold = false) {
   if (points.length < 2) return
   c.beginPath()
   points.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)))
   c.setLineDash([0.1, 3])
-  c.lineWidth = 1
-  c.strokeStyle = 'rgba(255,255,255,0.6)'
+  c.lineWidth = bold ? 1.8 : 1
+  c.strokeStyle = bold ? '#fff' : 'rgba(255,255,255,0.6)'
   c.stroke()
   c.setLineDash([])
+}
+
+/** Winning shots drawn from the tee to the cup, each in its own colour. */
+export function drawPaths(c: Ctx, paths: Vec[][]) {
+  paths.forEach((points, i) => {
+    c.beginPath()
+    points.forEach((p, k) => (k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)))
+    for (const [width, color] of [[2.4, 'rgba(13,36,80,0.55)'], [1.4, ['#ff7ac0', '#ffa03a', '#b98cff'][i % 3]]] as const) {
+      c.lineWidth = width
+      c.strokeStyle = color
+      c.stroke()
+    }
+  })
 }
 
 /** `wins` turns the dots green: letting go now would sink it. */
@@ -494,22 +508,68 @@ const WIN = '#3dff7c'
 const MAP_IN = 5, MAP_OUT = 50
 const mapRadius = (power: number) => MAP_IN + (MAP_OUT - MAP_IN) * power
 
-/** Every winning shot: direction from the ball is aim, distance out is power. */
+/**
+ * The winning patches worth showing. Hairline gaps are closed so each patch
+ * reads as one shape, and specks that nobody could hit on purpose are left out.
+ */
+export function clearPatches({ angles, powers, phases, wins }: Omit<AceMap, 'ways'>) {
+  const at = (i: number, j: number) => ((i + angles) % angles) * powers + j
+  // Join cells a few steps apart, about 1.5 degrees or 4% power.
+  const di = Math.max(1, Math.round(angles / 360)), dj = Math.max(1, Math.round(powers * 0.04))
+  const group = new Int32Array(wins.length).fill(-1), sizes: number[] = []
+  for (let start = 0; start < wins.length; start++) {
+    if (!wins[start] || group[start] >= 0) continue
+    const id = sizes.length, queue = [start]
+    let size = 0
+    group[start] = id
+    while (queue.length) {
+      const k = queue.pop()!, i = Math.floor(k / powers), j = k % powers
+      // Size as drawn: cells further out are bigger.
+      size += (mapRadius((j + 0.5) / powers) * wins[k]) / phases / angles / powers
+      for (let a = -di; a <= di; a++) for (let p = Math.max(0, j - dj); p <= Math.min(powers - 1, j + dj); p++) {
+        const n = at(i + a, p)
+        if (wins[n] && group[n] < 0) { group[n] = id; queue.push(n) }
+      }
+    }
+    sizes.push(size)
+  }
+  const least = Math.max(...sizes, 0) * SPECK
+  const kept = wins.map((n, k) => (n && sizes[group[k]] >= least ? n : 0)), shown = kept.slice()
+  // Fill a gap when the same patch is on both sides of it.
+  for (let i = 0; i < angles; i++) for (let j = 0; j < powers; j++) {
+    if (kept[at(i, j)]) continue
+    const across = (a: number, p: number, far: number) => {
+      for (let n = 1; n <= far; n++) {
+        const q = j + p * n
+        if (q < 0 || q >= powers) return 0
+        if (kept[at(i + a * n, q)]) return kept[at(i + a * n, q)]
+      }
+      return 0
+    }
+    const side = Math.min(across(-1, 0, di), across(1, 0, di)), along = Math.min(across(0, -1, dj), across(0, 1, dj))
+    shown[at(i, j)] = Math.max(side, along)
+  }
+  return shown
+}
+/** Patches smaller than this share of the biggest one are left out. */
+const SPECK = 0.12
+
+/** The winning shots: direction from the ball is aim, distance out is power. */
 export function drawAceMap(c: Ctx, tee: Vec, map: Omit<AceMap, 'ways'>) {
   c.beginPath()
   c.arc(tee.x, tee.y, MAP_OUT, 0, 7)
   c.fillStyle = 'rgba(10,25,60,0.45)'
   c.fill()
-  const half = Math.PI / map.angles, thick = 0.5 / map.powers
+  const half = Math.PI / map.angles, thick = 0.5 / map.powers, shown = clearPatches(map)
   for (let i = 0; i < map.angles; i++)
     for (let j = 0; j < map.powers; j++) {
-      const wins = map.wins[i * map.powers + j]
+      const wins = shown[i * map.powers + j]
       if (!wins) continue
       const a = angleAt(map, i), p = powerAt(map, j)
       c.beginPath()
       c.arc(tee.x, tee.y, mapRadius(p + thick), a - half, a + half)
       c.arc(tee.x, tee.y, mapRadius(p - thick), a + half, a - half, true)
-      c.fillStyle = `rgba(255,214,64,${0.25 + (0.75 * wins) / map.phases})`
+      c.fillStyle = `rgba(110,215,255,${0.4 + (0.6 * wins) / map.phases})`
       c.fill()
     }
 }

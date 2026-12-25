@@ -17,6 +17,8 @@ export interface GameState {
   busy: boolean
   aiming: boolean
   map: RatedMap | null
+  /** After an ace: looking at the winning paths, with the result kept. */
+  review: boolean
 }
 
 interface Aim { angle: number; power: number }
@@ -28,7 +30,7 @@ const MOUSE_TRAVEL = 1.4
 const CONFETTI = ['#ffd23f', '#ef3d64', '#3da9fc', '#fff', '#b15cff']
 
 export class Game {
-  state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, busy: false, aiming: false, map: null }
+  state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, busy: false, aiming: false, map: null, review: false }
 
   private hole: Hole = COURSE[0]
   private world: World
@@ -56,6 +58,8 @@ export class Game {
   private course = document.createElement('canvas')
   private mapLayer: HTMLCanvasElement | null = null
   private showMap = false
+  /** Winning paths to show in a review. */
+  private paths: Vec[][] = []
   private worker: Worker | null = null
 
   private canvas: HTMLCanvasElement
@@ -108,7 +112,8 @@ export class Game {
     this.ticks = 0
     this.toTee()
     this.recording = null
-    this.set({ tries: 0, tenths: 0, done: false })
+    this.paths = []
+    this.set({ tries: 0, tenths: 0, done: false, review: false })
   }
 
   /** Every shot is from the tee. The clock keeps running. */
@@ -123,6 +128,30 @@ export class Game {
   setShowMap(on: boolean) {
     this.showMap = on
     void this.refreshMap()
+  }
+
+  /** Show how else the hole just aced could be won. The result stays until the next hole or another go. */
+  async setReview(on: boolean) {
+    if (!this.state.done) return
+    this.set({ review: on })
+    if (!on || this.paths.length) return
+    const { hole, tuning } = this
+    const saved = await savedShots(hole, tuning)
+    if (!saved || hole !== this.hole || !this.state.review) return
+    // Different kinds of shot first, then the next safest.
+    const kinds = new Set<number>(), first = saved.routes.filter((r) => !kinds.has(r.used) && kinds.add(r.used))
+    const mine = this.ghost ?? []
+    // The same way in as the player's: never far from their path at matching points.
+    const same = (path: Vec[]) => mine.length > 1 && [0.2, 0.35, 0.5, 0.65, 0.8].every((f) => {
+      const p = path[Math.floor(f * (path.length - 1))]
+      return mine.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 7)
+    })
+    this.paths = [...first, ...saved.routes.filter((r) => !first.includes(r))].map((r) => {
+      const path: Vec[] = [hole.tee]
+      let n = 0
+      shoot(this.world, hole.tee, r.best.angle, r.best.power, r.start, (b) => { if (++n % 4 === 0) path.push({ x: b.x, y: b.y }) })
+      return path
+    }).filter((path) => !same(path)).slice(0, 3)
   }
 
   private set(change: Partial<GameState>) {
@@ -374,6 +403,11 @@ export class Game {
       c.arc(at.x, at.y, 5 + pulse, 0, 7)
       c.fillStyle = `rgba(255,255,255,${0.22 + 0.12 * pulse})`
       c.fill()
+    }
+    if (this.state.review) {
+      draw.drawPaths(c, this.paths)
+      if (this.ghost) draw.drawGhost(c, this.ghost, true)
+      draw.drawBall(c, hole.tee, 1)
     }
     draw.drawStreak(c, this.streak)
     if (aim) draw.drawAim(c, at, aim.angle, aim.power, pull, wins)

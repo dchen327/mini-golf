@@ -73,5 +73,19 @@ footer .plain:only-child { margin: 0 auto; }
 .result p { margin: -8px 0 14px; }
 .result button { margin: 0 4px; }
 .result .plain { background: #4a63b8; }
+.result .reveal { display: block; margin: 12px auto 0; background: none; color: #ffd23f; text-decoration: underline; text-underline-offset: 3px; }
+/* Low enough to leave the winning paths in view. */
+.review {
+  position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); translate: -50% 0;
+  width: max-content; max-width: 96vw; padding: 8px 12px; border-radius: 18px; background: #1d2f63; text-align: center;
+}
+.review p { margin-bottom: 6px; font-size: 12px; line-height: 1.4; }
+.review p strong { font-size: 15px; }
+.review button { margin: 0 3px; }
+.review .plain { background: #4a63b8; }
+.hint {
+  position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px); translate: -50% 0;
+  width: max-content; max-width: 94vw; padding: 5px 12px; border-radius: 14px; background: #1d2f63; color: #fff; font-size: 13px; pointer-events: none;
+}
 @keyframes pop { from { opacity: 0; scale: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .result { animation: none; } }

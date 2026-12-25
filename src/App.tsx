@@ -76,6 +76,9 @@ export default function App() {
   const go = (to: number) => game.current?.load(list[(to + list.length) % list.length])
   const name = COURSE[index].name
   const clock = (tenths: number) => `${(tenths / 10).toFixed(1)}s`
+  const best = state?.best[index] ?? 0
+  const result = state && `${clock(state.tenths)}, ${state.tries === 1 ? 'first try' : `${state.tries} tries`}${best && best < state.tenths ? ` (best ${clock(best)})` : ''}`
+  const next = <button onClick={() => go(spot + 1)}>{spot + 1 < list.length ? 'Next hole' : 'Back to the start'}</button>
 
   return (
     <>
@@ -98,22 +101,34 @@ export default function App() {
             </p>
           </header>
 
-          {state.done && (
+          {state.done && !state.review && (
             <div className="result" role="status">
               <h1>Hole in one!</h1>
-              <p>{clock(state.tenths)}, {state.tries === 1 ? 'first try' : `${state.tries} tries`}</p>
+              <p>{result}</p>
               {!PUBLIC && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
               <button className="plain" onClick={() => game.current?.restart()}>Again</button>
-              <button onClick={() => go(spot + 1)}>{spot + 1 < list.length ? 'Next hole' : 'Back to the start'}</button>
+              {next}
+              <button className="reveal" onClick={() => void game.current?.setReview(true)}>Reveal winning shots</button>
+            </div>
+          )}
+          {state.done && state.review && (
+            <div className="review">
+              <p><strong>{result}</strong><br />White dots: your shot. Lines: other ways in</p>
+              <button className="plain" onClick={() => void game.current?.setReview(false)}>Back</button>
+              <button className="plain" onClick={() => game.current?.restart()}>Again</button>
+              {next}
             </div>
           )}
 
-          <footer>
-            {!PUBLIC && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
-            <button className="plain" onClick={() => { setShowMap(!showMap); game.current?.setShowMap(!showMap) }}>
-              {showMap ? 'Hide winning shots' : 'Reveal winning shots'}
-            </button>
-          </footer>
+          {showMap && !state.done && !state.aiming && !state.tries && <p className="hint">Pull back until the dot turns green</p>}
+          {!state.done && (
+            <footer>
+              {!PUBLIC && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
+              <button className="plain" onClick={() => { setShowMap(!showMap); game.current?.setShowMap(!showMap) }}>
+                {showMap ? 'Hide winning shots' : 'Reveal winning shots'}
+              </button>
+            </footer>
+          )}
         </>
       )}
     </>
