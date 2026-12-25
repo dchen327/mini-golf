@@ -35,7 +35,6 @@ export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
   const [state, setState] = useState<GameState | null>(null)
-  const [showMap, setShowMap] = useState(false)
   const [ratings, setRatings] = useState(savedRatings)
   // The list is fixed when a collection is opened, so rating a hole doesn't move it.
   const [{ shelf, list }, setShelf] = useState<{ shelf: Shelf; list: number[] }>(() => {
@@ -120,12 +119,12 @@ export default function App() {
             </div>
           )}
 
-          {showMap && !state.done && !state.aiming && !state.tries && <p className="hint">Pull back until the dot turns green</p>}
+          {state.revealed && !state.done && !state.aiming && !state.tries && <p className="hint">Pull back until the dot turns green</p>}
           {!state.done && (
             <footer>
               {!PUBLIC && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
-              <button className="plain" onClick={() => { setShowMap(!showMap); game.current?.setShowMap(!showMap) }}>
-                {showMap ? 'Hide winning shots' : 'Reveal winning shots'}
+              <button className="plain" onClick={() => game.current?.setShowMap(!state.revealed)}>
+                {state.revealed ? 'Hide winning shots' : 'Reveal winning shots'}
               </button>
             </footer>
           )}

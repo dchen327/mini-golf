@@ -1,5 +1,6 @@
 import { type Ball, type Hole, type Tuning, type Vec, type World, AIR_TIME, CUP_R, DT, launchSpeed, moving, newBall, newWorld, shoot, step } from '../sim/physics.ts'
 import { type RatedMap, loadShots, savedShots } from '../sim/shots.ts'
+import { easiest } from '../sim/review.ts'
 import { COURSE } from '../sim/course.ts'
 import * as draw from './draw.ts'
 import { sound, unlockSound } from './sound.ts'
@@ -17,6 +18,8 @@ export interface GameState {
   busy: boolean
   aiming: boolean
   map: RatedMap | null
+  /** Winning shots are switched on, for this hole only. */
+  revealed: boolean
   /** After an ace: looking at the winning paths, with the result kept. */
   review: boolean
 }
@@ -30,7 +33,7 @@ const MOUSE_TRAVEL = 1.4
 const CONFETTI = ['#ffd23f', '#ef3d64', '#3da9fc', '#fff', '#b15cff']
 
 export class Game {
-  state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, busy: false, aiming: false, map: null, review: false }
+  state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, busy: false, aiming: false, map: null, revealed: false, review: false }
 
   private hole: Hole = COURSE[0]
   private world: World
@@ -57,7 +60,6 @@ export class Game {
   private origin = { x: 0, y: 0 }
   private course = document.createElement('canvas')
   private mapLayer: HTMLCanvasElement | null = null
-  private showMap = false
   /** Winning paths to show in a review. */
   private paths: Vec[][] = []
   private worker: Worker | null = null
@@ -84,7 +86,7 @@ export class Game {
   }
 
   destroy() {
-    this.showMap = false
+    this.state.revealed = false
     cancelAnimationFrame(this.frame)
     this.worker?.terminate()
     this.canvas.removeEventListener('pointerdown', this.down)
@@ -101,7 +103,7 @@ export class Game {
     this.world = newWorld(this.hole, this.tuning)
     this.ghost = this.drag = null
     this.bits = this.swing = []
-    this.set({ index })
+    this.set({ index, revealed: false })
     this.paintCourse()
     this.restart()
     void this.refreshMap()
@@ -126,7 +128,7 @@ export class Game {
   }
 
   setShowMap(on: boolean) {
-    this.showMap = on
+    this.set({ revealed: on })
     void this.refreshMap()
   }
 
@@ -138,20 +140,7 @@ export class Game {
     const { hole, tuning } = this
     const saved = await savedShots(hole, tuning)
     if (!saved || hole !== this.hole || !this.state.review) return
-    // Different kinds of shot first, then the next safest.
-    const kinds = new Set<number>(), first = saved.routes.filter((r) => !kinds.has(r.used) && kinds.add(r.used))
-    const mine = this.ghost ?? []
-    // The same way in as the player's: never far from their path at matching points.
-    const same = (path: Vec[]) => mine.length > 1 && [0.2, 0.35, 0.5, 0.65, 0.8].every((f) => {
-      const p = path[Math.floor(f * (path.length - 1))]
-      return mine.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 7)
-    })
-    this.paths = [...first, ...saved.routes.filter((r) => !first.includes(r))].map((r) => {
-      const path: Vec[] = [hole.tee]
-      let n = 0
-      shoot(this.world, hole.tee, r.best.angle, r.best.power, r.start, (b) => { if (++n % 4 === 0) path.push({ x: b.x, y: b.y }) })
-      return path
-    }).filter((path) => !same(path)).slice(0, 3)
+    this.paths = easiest(hole, tuning, saved.routes, this.ghost ?? []).map((p) => p.path)
   }
 
   private set(change: Partial<GameState>) {
@@ -165,11 +154,11 @@ export class Game {
     this.worker = null
     this.mapLayer = null
     this.set({ map: null })
-    if (!this.showMap) return
+    if (!this.state.revealed) return
     const { hole, tuning } = this
     const saved = await savedShots(hole, tuning)
     // The player may have moved on while the file loaded.
-    if (!this.showMap || hole !== this.hole || tuning !== this.tuning || this.worker || this.state.map) return
+    if (!this.state.revealed || hole !== this.hole || tuning !== this.tuning || this.worker || this.state.map) return
     if (saved) {
       this.set({ map: saved })
       this.paintMap()

@@ -114,7 +114,7 @@ const MISSES = Array.from({ length: 80 }, (_, i) => {
 })
 
 /** Miss each way's best shot in aim, power and timing at once, and see how often it still goes in. */
-export function rateRoutes(hole: Hole, tuning: Tuning, ways: Way[], most = 6): Route[] {
+export function rateRoutes(hole: Hole, tuning: Tuning, ways: Way[], most = 16): Route[] {
   const w = newWorld(hole, tuning), loop = loopTime(hole)
   const chanceAt = (way: Way, start: number, misses: number[][]) =>
     misses.filter(([a, p, t]) => shoot(w, hole.tee, way.best.angle + a * SLIP.angle, Math.min(1, Math.max(0.02, way.best.power + p * SLIP.power)), start + loop + (loop && t * SLIP.time)).sunk).length / misses.length

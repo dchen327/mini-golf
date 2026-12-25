@@ -448,7 +448,7 @@ export function drawGhost(c: Ctx, points: Vec[], bold = false) {
   c.beginPath()
   points.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)))
   c.setLineDash([0.1, 3])
-  c.lineWidth = bold ? 1.8 : 1
+  c.lineWidth = bold ? 1.4 : 1
   c.strokeStyle = bold ? '#fff' : 'rgba(255,255,255,0.6)'
   c.stroke()
   c.setLineDash([])
@@ -459,7 +459,7 @@ export function drawPaths(c: Ctx, paths: Vec[][]) {
   paths.forEach((points, i) => {
     c.beginPath()
     points.forEach((p, k) => (k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)))
-    for (const [width, color] of [[2.4, 'rgba(13,36,80,0.55)'], [1.4, ['#ff7ac0', '#ffa03a', '#b98cff'][i % 3]]] as const) {
+    for (const [width, color] of [[1.4, 'rgba(13,36,80,0.4)'], [0.8, ['#ff7ac0', '#ffa03a', '#b98cff'][i % 3]]] as const) {
       c.lineWidth = width
       c.strokeStyle = color
       c.stroke()
