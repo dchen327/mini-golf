@@ -1,0 +1,29 @@
+# Searches the grid of level ideas on many machines at once. Started by hand:
+# gh workflow run hunt.yml -f seconds=200 -f seed=1
+name: Hunt for holes
+on:
+  workflow_dispatch:
+    inputs:
+      seconds: { description: Seconds per idea, default: '200' }
+      seed: { description: Where to start, default: '1' }
+permissions:
+  contents: read
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run -s hunt -- ${{ matrix.part }} 20 "$SECONDS_EACH" "$SEED"
+        env:
+          SECONDS_EACH: ${{ inputs.seconds }}
+          SEED: ${{ inputs.seed }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'found-${{ matrix.part }}', path: found/, if-no-files-found: ignore, retention-days: 5 }
