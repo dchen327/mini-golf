@@ -278,6 +278,22 @@ const share = (hole: Hole) => {
 }
 const onCourse = (h: Draft) => (h.bridges ?? []).every((b) => { const e = (Math.abs(Math.cos(b.angle)) * b.h + Math.abs(Math.sin(b.angle)) * b.w) / 2 + Math.abs(b.move?.x ?? 0); return b.c.x - e > 7 && b.c.x + e < 93 })
 
+/** Room between the plain bridge, wherever it sails, and whatever else crosses the same lake. */
+export function crowded(h: Draft) {
+  type Span = [number, number]
+  const box = (o: { c: Vec; w: number; h: number; angle: number; move?: Vec }): Span => { const e = (Math.abs(Math.cos(o.angle)) * o.h + Math.abs(Math.sin(o.angle)) * o.w) / 2 + Math.abs(o.move?.x ?? 0); return [o.c.x - e, o.c.x + e] }
+  const wide = (points: Vec[], pad: number): Span => [Math.min(...points.map((p) => p.x)) - pad, Math.max(...points.map((p) => p.x)) + pad]
+  const others = [...(h.traps ?? []).map(box), ...(h.turners ?? []).map((o): Span => { const e = Math.sin(o.swing ?? 1.5) * o.len + o.w / 2 + 2; return [o.c.x - e, o.c.x + e] }), ...(h.chutes ?? []).map((o) => wide(o.points, o.w / 2))]
+  const spots = [...(h.portals ?? []).flatMap((o) => [{ c: o.a, r: o.r }, { c: o.b, r: o.r }]), ...(h.pipes ?? []).flatMap((o) => [{ c: o.from, r: 6 }, { c: o.to, r: 7 }]), ...(h.ramps ?? []).map((o) => ({ c: o.c, r: 10 })), ...(h.cannons ?? []).map((o) => ({ c: o.c, r: 8 }))]
+  return (h.bridges ?? []).some((b) => {
+    const [l, r] = box(b), reach = b.h / 2 + 1
+    return others.some(([x, y]) => x < r + 2 && y > l - 2) || spots.some(({ c, r: big }) => [-1, 0, 1].some((k) => {
+      const dx = c.x - b.c.x - (b.move?.x ?? 0) * k, dy = c.y - b.c.y, t = Math.max(-reach, Math.min(reach, dx * Math.cos(b.angle) + dy * Math.sin(b.angle)))
+      return Math.hypot(dx - Math.cos(b.angle) * t, dy - Math.sin(b.angle) * t) < big + b.w / 2 + 1
+    }))
+  })
+}
+
 export interface Found { hole: Hole; special: number; plain: number; share: number; note: string }
 /** Things that change where the ball is heading. */
 const BENDS = U.pad | U.bumper | U.pipe | U.jump | U.slope | U.chute | U.magnet | U.cannon | U.grind | U.turner | U.trampoline | U.curb | U.mirror | U.slider | U.mill | U.trap
@@ -360,7 +376,7 @@ for (let seed = +start * 1_000_000; Date.now() < until && found.length < 8; seed
   if (idea.gate && !hits.length) { miss('no plain line'); continue }
   for (let k = 0; k < (hits.length ? Math.min(40, hits.length * 8) : 6) && Date.now() < until; k++) {
     const hole: Hole = { ...spot.hole, ...idea.plain(r, hits[k % hits.length]) }
-    if (!onCourse(hole) || !tidy(hole)) { miss('no room'); continue }
+    if (!onCourse(hole) || !tidy(hole) || crowded(hole)) { miss('no room'); continue }
     // With a known line across, one shot says whether the bridge or gap lets it through.
     const hit = hits[k % hits.length]
     const odds = hit ? chance(hole, hit.angle, hit.power).chance : 0
