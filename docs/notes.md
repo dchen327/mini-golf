@@ -9,7 +9,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Decisions
 
-- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). Tipsy Big Bang always comes first (`OPENER` in `src/App.tsx`), because the user wanted a cannon as the first level. Swift Bombardier, the other cannon, is shuffled in.
+- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). Tipsy Big Bang is pinned first for now (`OPENER` in `src/App.tsx`), so a friend can test it. Remove the pin the next time favorites are updated, so it's shuffled like the rest. Swift Bombardier, the other cannon, is shuffled in.
 - Both cannons load when the ball gets near the base (`LOAD`), with no black circle.
 - With winning shots showing, a nearly right pull snaps to the closest winner, and letting go plays the shot that was on screen. Normal play never snaps.
 - Trapdoors wobble gently before they open.
