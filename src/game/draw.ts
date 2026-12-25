@@ -1,5 +1,5 @@
 // Canvas drawing. Everything here is in course units; Game sets the transform.
-import { type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle } from '../sim/physics.ts'
+import { type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, cannonAngle } from '../sim/physics.ts'
 import { type AceMap, angleAt, powerAt } from '../sim/analyze.ts'
 
 export const COURSE_W = 100
@@ -717,4 +717,78 @@ export function drawMills(c: Ctx, hole: Hole, time: number) {
     c.fillStyle = '#ef4a5f'
     c.fill()
   }
+}
+
+/** Where each cannon would land the ball right now. Under the ball. */
+export function drawTargets(c: Ctx, hole: Hole, time: number) {
+  for (const o of hole.cannons ?? []) {
+    const a = cannonAngle(o, time), x = o.c.x + Math.cos(a) * o.reach, y = o.c.y + Math.sin(a) * o.reach
+    c.lineWidth = 0.8
+    if (o.period) {
+      // The arc it sweeps along.
+      c.beginPath()
+      c.arc(o.c.x, o.c.y, o.reach, o.angle - (o.swing ?? 0), o.angle + (o.swing ?? 0))
+      c.setLineDash([0.1, 3])
+      c.lineWidth = 1.2
+      c.strokeStyle = 'rgba(255,255,255,0.7)'
+      c.stroke()
+      c.setLineDash([])
+    }
+    for (const [r, color] of [[5.2, '#ef3d4f'], [3.6, '#fff'], [2, '#ef3d4f']] as const) {
+      c.beginPath()
+      c.arc(x, y, r, 0, 7)
+      c.globalAlpha = 0.85
+      c.fillStyle = color
+      c.fill()
+      c.globalAlpha = 1
+    }
+  }
+}
+
+/** Over the ball, which sits in the barrel until the fuse burns down. `fuse`: seconds left if loaded, `kick`: recoil, 0-1. */
+export function drawCannons(c: Ctx, hole: Hole, time: number, gun: number, fuse: number, kick: number[]) {
+  hole.cannons?.forEach((o, i) => {
+    const loaded = gun === i + 1, swell = loaded ? 1 + 0.12 * Math.sin((1 - fuse / FUSE) * Math.PI) : 1
+    turned(c, { c: o.c, angle: cannonAngle(o, time) }, () => {
+      c.translate(-(kick[i] ?? 0) * 4, 0)
+      c.scale(swell, swell)
+      c.fillStyle = 'rgba(20,60,20,0.35)'
+      c.beginPath()
+      c.roundRect(-6, -4.5, 19, 11.5, 5)
+      c.fill()
+      for (const side of [-1, 1]) {
+        c.beginPath()
+        c.roundRect(-4.5, side * 6.6 - 1.4, 9, 2.8, 1.2)
+        c.fillStyle = '#8a5a26'
+        c.fill()
+      }
+      c.beginPath()
+      c.roundRect(-6.5, -5.4, 18, 10.8, [5.4, 2, 2, 5.4])
+      c.fillStyle = '#26345f'
+      c.fill()
+      c.beginPath()
+      c.roundRect(-5.5, -4.4, 16, 3, 1.5)
+      c.fillStyle = 'rgba(255,255,255,0.18)'
+      c.fill()
+      c.fillStyle = '#ffd23f'
+      c.fillRect(1.5, -5.4, 2, 10.8)
+      c.beginPath()
+      c.roundRect(9.5, -6.2, 3.4, 12.4, 1.4)
+      c.fillStyle = '#3a4c86'
+      c.fill()
+      c.beginPath()
+      c.ellipse(12.4, 0, 1.2, 4, 0, 0, 7)
+      c.fillStyle = '#0c1230'
+      c.fill()
+      // The way in: an open hatch on top.
+      c.beginPath()
+      c.arc(-1.6, 0, 3.4, 0, 7)
+      c.fillStyle = loaded ? '#fff' : '#0c1230'
+      c.fill()
+      if (loaded) for (let k = 0; k < 5; k++) {
+        const a = k * 1.26 + time * 25
+        line(c, { x: -8, y: 0 }, { x: -8 + Math.cos(a) * 3, y: Math.sin(a) * 3 }, 0.9, k % 2 ? '#ffd23f' : '#ff7a2f')
+      }
+    })
+  })
 }

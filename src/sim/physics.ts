@@ -39,6 +39,8 @@ export interface Gate { a: Vec; b: Vec; r: number; move: Vec; button: number }
 export interface Mill { c: Vec; half: number; deep: number; len: number; arms: number; speed: number; phase: number }
 /** Bends passing shots toward its solid middle, more the closer they get. */
 export interface Magnet { c: Vec; r: number; push: number }
+/** Fires a ball that rolls in, over everything, to land `reach` away. Swings `swing` either side of `angle` if it has a period. */
+export interface Cannon { c: Vec; angle: number; reach: number; swing?: number; period?: number; phase?: number }
 export interface Hole {
   name: string
   tee: Vec
@@ -61,6 +63,7 @@ export interface Hole {
   gates?: Gate[]
   mills?: Mill[]
   magnets?: Magnet[]
+  cannons?: Cannon[]
 }
 
 export interface Tuning {
@@ -88,13 +91,16 @@ const PAD_LIMIT = 0.6
 /** No shot can roll forever: grass drags harder after TIRED seconds, and the ball is parked at PARKED. */
 const TIRED = 7
 const PARKED = 10
-export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072 }
+export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072, cannon: 262144 }
 const KICK = 230
 const MAX_KICKS = 10
 export const MOUTH = 5
 const TUBE_TIME = 0.3
 /** Seconds in the air after a ramp, so faster means further. */
 export const AIR_TIME = 0.32
+/** A cannon's fuse, and how long its shot is in the air. */
+export const FUSE = 0.35
+const FLIGHT = 0.7
 const GRIP = { sand: 5, ice: 0.12, water: 1, slope: 1 }
 
 function friction(t: Tuning) {
@@ -106,7 +112,10 @@ function rollDistance(v: number, a: number, k: number) {
 }
 
 /** Power is distance: half the pull rolls half as far. */
+const speeds = new Map<string, number>()
 export function launchSpeed(power: number, t: Tuning): number {
+  const key = `${power},${t.range},${t.glide},${t.pace}`, known = speeds.get(key)
+  if (known !== undefined) return known
   const { decel, drag } = friction(t)
   const want = power * t.range
   let lo = 0, hi = MAX_SPEED * t.pace
@@ -115,6 +124,8 @@ export function launchSpeed(power: number, t: Tuning): number {
     if (rollDistance(mid, decel, drag) < want) lo = mid
     else hi = mid
   }
+  if (speeds.size > 5000) speeds.clear()
+  speeds.set(key, lo)
   return lo
 }
 
@@ -131,6 +142,9 @@ export interface Ball {
   /** Seconds left in the air, and in a pipe. */
   air: number
   tube: number
+  /** Length of the current flight, and which cannon the ball is loaded in, counting from 1. */
+  fly: number
+  gun: number
   kicks: number
   /** Age at which each button was pressed. */
   pressed: number[]
@@ -138,17 +152,30 @@ export interface Ball {
   lost: boolean
   /** Distance the ball can travel before any fixed wall could touch it. */
   clear: number
+  /** Distance it can travel before anything but a fixed wall could matter, and steps until that's worth asking again. */
+  free: number
+  wait: number
+  /** Drag from the sand or ice it's on while `free`. */
+  grip: number
 }
 const NONE: number[] = []
 export function newBall(p: Vec): Ball {
-  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, kicks: 0, pressed: NONE, lost: false, clear: 0 }
+  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, fly: 0, gun: 0, kicks: 0, pressed: NONE, lost: false, clear: 0, free: 0, wait: 0, grip: 1 }
 }
 export function moving(b: Ball) { return !b.sunk && !b.lost && (b.vx !== 0 || b.vy !== 0) }
 
-export interface World { hole: Hole; fixed: Wall[]; tuning: Tuning; decel: number; drag: number }
+/** A turned rectangle with its trig worked out once. */
+type Ready<T> = T & { cos: number; sin: number }
+const ready = <T extends { angle: number }>(list: T[] = []): Ready<T>[] => list.map((o) => ({ ...o, cos: Math.cos(o.angle), sin: Math.sin(o.angle) }))
+
+export interface World { hole: Hole; pads: Ready<Pad>[]; zones: Ready<Zone>[]; ramps: Ready<Ramp>[]; bridges: Ready<Bridge>[]; fixed: Wall[]; tuning: Tuning; decel: number; drag: number }
 export function newWorld(hole: Hole, tuning: Tuning): World {
-  return { hole, fixed: [...loopWalls(hole.outline), ...hole.walls, ...(hole.bridges ?? []).flatMap(rails),
+  return { hole, pads: ready(hole.pads), zones: ready(hole.zones), ramps: ready(hole.ramps), bridges: ready(hole.bridges), fixed: [...loopWalls(hole.outline), ...hole.walls, ...(hole.bridges ?? []).flatMap(rails),
     ...(hole.chutes ?? []).flatMap(chuteWalls), ...(hole.mills ?? []).flatMap(millWalls), ...(hole.magnets ?? []).map((m) => ({ a: m.c, b: m.c, r: MAGNET_R }))], tuning, ...friction(tuning) }
+}
+
+export function cannonAngle(o: Cannon, time: number) {
+  return o.angle + (o.period ? (o.swing ?? 0) * Math.sin((time / o.period) * Math.PI * 2 + (o.phase ?? 0)) : 0)
 }
 
 export const RAIL = 1.3
@@ -198,10 +225,10 @@ export function pressedShift(b: Ball, button: number) {
 export function bridgeShift(o: Bridge, b: Ball, time: number) {
   return o.button !== undefined ? pressedShift(b, o.button) : o.period ? Math.sin((time / o.period) * Math.PI * 2 + (o.phase ?? 0)) : 0
 }
-function onBridge(b: Ball, o: Bridge, time: number) {
+function onBridge(b: Ball, o: Ready<Bridge>, time: number) {
   if (!o.move) return within(b, o)
   const k = bridgeShift(o, b, time)
-  return within(b, { ...o, c: { x: o.c.x + o.move.x * k, y: o.c.y + o.move.y * k } })
+  return within(b, o, o.c.x + o.move.x * k, o.c.y + o.move.y * k)
 }
 function onChute(b: Ball, { points, w }: Chute) {
   for (let i = 1; i < points.length; i++)
@@ -254,8 +281,8 @@ export function sliderShift(s: Slider, time: number) {
 }
 
 /** Is the ball's centre in this turned rectangle? w is across `angle`, h along it. */
-function within(b: Ball, z: { c: Vec; w: number; h: number; angle: number }) {
-  const c = Math.cos(z.angle), s = Math.sin(z.angle), dx = b.x - z.c.x, dy = b.y - z.c.y
+function within(b: Ball, z: Ready<{ c: Vec; w: number; h: number }>, x = z.c.x, y = z.c.y) {
+  const c = z.cos, s = z.sin, dx = b.x - x, dy = b.y - y
   return Math.abs(dx * c + dy * s) < z.h / 2 && Math.abs(dy * c - dx * s) < z.w / 2
 }
 
@@ -296,10 +323,103 @@ function bounce(b: Ball, g: number, loss: number, wx: number, wy: number) {
 
 export type OnHit = (impact: number, x: number, y: number) => void
 
+/** Bounce off fixed walls, and work out how far the nearest one is. A flying ball only meets the outer wall, which comes first in the list. */
+function walls(w: World, b: Ball, flying: boolean, steep: boolean, onHit?: OnHit) {
+  let nearest = Infinity
+  const count = flying ? w.hole.outline.length : w.fixed.length
+  for (let i = 0; i < count; i++) {
+    const wall = w.fixed[i]
+    const g = gap(b, wall.a.x, wall.a.y, wall.b.x, wall.b.y, wall.r)
+    if (g < 0) {
+      smoothNormal(wall)
+      const hit = bounce(b, g, w.tuning.bounceLoss, 0, 0)
+      if (hit) b.used |= wall.na ? USED.curve : wall.r ? USED.block : 0
+      if (hit) onHit?.(hit, b.x - n.x * BALL_R, b.y - n.y * BALL_R)
+      nearest = 0
+    } else if (g < nearest) nearest = g
+  }
+  b.clear = nearest
+  if (!nearest) b.free = 0
+  // Come to rest against a wall at the bottom of a slope.
+  if (steep && nearest === 0 && b.vx * b.vx + b.vy * b.vy < 100) b.vx = b.vy = 0
+}
+
+/** Further than the ball can move in one step. */
+const STRIDE = 3
+
+/** At least how far the ball is from everything on the course but fixed walls, wherever the moving parts are. Zero or less means look properly. */
+function room(w: World, b: Ball) {
+  const h = w.hole
+  let far = Math.hypot(b.x - h.cup.x, b.y - h.cup.y) - CUP_R
+  const seen = (d: number) => { if (d < far) far = d }
+  const rect = (z: Ready<{ c: Vec; w: number; h: number }>) => {
+    const dx = b.x - z.c.x, dy = b.y - z.c.y
+    seen(Math.max(Math.abs(dx * z.cos + dy * z.sin) - z.h / 2, Math.abs(dy * z.cos - dx * z.sin) - z.w / 2))
+  }
+  const disc = (c: Vec, r: number) => seen(Math.hypot(b.x - c.x, b.y - c.y) - r)
+  const bar = (o: { a: Vec; b: Vec; r: number }, extra = 0) => seen(gap(b, o.a.x, o.a.y, o.b.x, o.b.y, o.r) - extra)
+  w.pads.forEach(rect)
+  // Sand and ice are the same all over, so only their edges matter.
+  b.grip = 1
+  for (const z of w.zones) {
+    const dx = b.x - z.c.x, dy = b.y - z.c.y, d = Math.max(Math.abs(dx * z.cos + dy * z.sin) - z.h / 2, Math.abs(dy * z.cos - dx * z.sin) - z.w / 2)
+    if (d < 0 && (z.kind === 'sand' || z.kind === 'ice')) { b.grip *= GRIP[z.kind]; seen(-d) } else seen(d)
+  }
+  w.ramps.forEach(rect)
+  h.chutes?.forEach(({ points, w: wide }) => { for (let i = 1; i < points.length; i++) bar({ a: points[i - 1], b: points[i], r: wide / 2 }) })
+  h.hills?.forEach((o) => disc(o.c, o.r))
+  h.magnets?.forEach((o) => disc(o.c, o.r))
+  h.cannons?.forEach((o) => disc(o.c, MOUTH))
+  h.pipes?.forEach((o) => disc(o.from, MOUTH))
+  h.buttons?.forEach((o) => bar({ a: o.c, b: o.to ?? o.c, r: o.r }))
+  h.gates?.forEach((o) => bar(o, Math.hypot(o.move.x, o.move.y)))
+  h.mills?.forEach((m) => seen(Math.max(Math.abs(b.x - m.c.x) - m.half - 8, b.y - m.c.y - 10, m.c.y - m.deep - b.y)))
+  h.bumpers?.forEach((o) => bar(o))
+  h.doors?.forEach((o) => bar({ a: o.a, b: o.b, r: 0.8 }))
+  h.sliders?.forEach((o) => bar(o, Math.hypot(o.move.x, o.move.y) + BALL_R * 2))
+  h.spinners.forEach((o) => disc(o.c, o.len + o.r + BALL_R))
+  return far - STRIDE
+}
+
+/** One tick over open ground, where only friction and fixed walls matter. Has to match what step() would do there exactly. */
+function roll(w: World, b: Ball, onHit?: OnHit) {
+  b.overCup = 0
+  const now = Math.sqrt(b.vx * b.vx + b.vy * b.vy)
+  if (!(now > 0)) return
+  b.age += DT
+  if (b.age > PARKED) { b.vx = 0; b.vy = 0; return }
+  const tired = b.age > TIRED ? 1 + (b.age - TIRED) * 4 : 1
+  const next = now - (w.decel + w.drag * now) * b.grip * tired * DT
+  if (next <= 0) { b.vx = 0; b.vy = 0 }
+  else {
+    const f = Math.min(Math.max(next, 0.01), MAX_SPEED) / now
+    b.vx *= f
+    b.vy *= f
+  }
+  b.x += b.vx * DT
+  b.y += b.vy * DT
+  const gone = Math.sqrt(b.vx * b.vx + b.vy * b.vy) * DT
+  b.clear -= gone
+  b.free -= gone
+  if (b.clear <= 0) walls(w, b, false, false, onHit)
+}
+
 /** Advance one tick. `time` is seconds since the hole started. */
 export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
   if (b.sunk || b.lost) return
-  if (b.tube > 0) { b.tube -= DT; b.age += DT; return }
+  if (b.tube > 0) {
+    b.tube -= DT
+    b.age += DT
+    if (b.tube <= 0 && b.gun) {
+      const o = w.hole.cannons![b.gun - 1], a = cannonAngle(o, time)
+      b.vx = (Math.cos(a) * o.reach * w.tuning.pace) / FLIGHT
+      b.vy = (Math.sin(a) * o.reach * w.tuning.pace) / FLIGHT
+      b.air = b.fly = FLIGHT / w.tuning.pace
+      b.gun = b.clear = 0
+    }
+    return
+  }
+  if (b.free > 0) { roll(w, b, onHit); return }
   const flying = b.air > 0
   if (flying && (b.air -= DT) <= 0) b.clear = 0
   const { hole, tuning, decel, drag } = w
@@ -319,9 +439,9 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
   if (speed > 0) {
     b.age += DT
     if (b.age > PARKED) { b.vx = 0; b.vy = 0; return }
-    if (!flying && b.boosted < PAD_LIMIT) for (const p of hole.pads) {
+    if (!flying && b.boosted < PAD_LIMIT) for (const p of w.pads) {
       if (within(b, p)) {
-        const c = Math.cos(p.angle), s = Math.sin(p.angle)
+        const c = p.cos, s = p.sin
         // Any touch, even a corner, sends the ball along the arrows at the same speed.
         b.used |= USED.pad
         b.boosted += DT * tuning.pace
@@ -334,15 +454,15 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
     if (!flying) {
       const sliding = hole.chutes?.some((o) => onChute(b, o))
       if (sliding) { grip = GRIP.ice; b.used |= USED.chute }
-      for (const z of hole.zones ?? []) {
+      for (const z of w.zones) {
         if (sliding || !within(b, z)) continue
-        const over = z.kind === 'water' && hole.bridges?.find((o) => onBridge(b, o, time))
+        const over = z.kind === 'water' && w.bridges.find((o) => onBridge(b, o, time))
         if (over) { b.used |= over.period ? USED.bridge | USED.ferry : USED.bridge; continue }
         if (z.kind === 'water') { b.lost = true; b.vx = b.vy = 0; return }
         grip *= GRIP[z.kind]
         b.used |= z.kind === 'slope' ? USED.slope : z.kind === 'sand' ? USED.ground | USED.sand : USED.ground
-        px += Math.cos(z.angle) * z.push
-        py += Math.sin(z.angle) * z.push
+        px += z.cos * z.push
+        py += z.sin * z.push
       }
       for (const h of hole.hills ?? []) {
         const dx = b.x - h.c.x, dy = b.y - h.c.y, d = Math.sqrt(dx * dx + dy * dy)
@@ -361,10 +481,19 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
         py -= dy * f
         b.used |= USED.magnet
       }
-      for (const r of hole.ramps ?? [])
-        if (within(b, r) && b.vx * Math.cos(r.angle) + b.vy * Math.sin(r.angle) > Math.max(0.6 * speed, 60 * tuning.pace)) {
-          b.air = AIR_TIME / tuning.pace
+      for (const r of w.ramps)
+        if (within(b, r) && b.vx * r.cos + b.vy * r.sin > Math.max(0.6 * speed, 60 * tuning.pace)) {
+          b.air = b.fly = AIR_TIME / tuning.pace
           b.used |= USED.jump
+        }
+      for (const [i, o] of hole.cannons?.entries() ?? [])
+        if (Math.hypot(b.x - o.c.x, b.y - o.c.y) < MOUTH) {
+          b.x = o.c.x
+          b.y = o.c.y
+          b.gun = i + 1
+          b.tube = FUSE / tuning.pace
+          b.used |= USED.cannon
+          return
         }
       for (const p of hole.pipes ?? [])
         if (Math.hypot(b.x - p.from.x, b.y - p.from.y) < MOUTH) {
@@ -399,28 +528,15 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
     b.y += b.vy * DT
     b.clear -= Math.sqrt(b.vx * b.vx + b.vy * b.vy) * DT
 
-    if (b.clear <= 0) {
-      let nearest = Infinity
-      // A flying ball only meets the outer wall, which comes first in the list.
-      const walls = flying ? hole.outline.length : w.fixed.length
-      for (let i = 0; i < walls; i++) {
-        const wall = w.fixed[i]
-        const g = gap(b, wall.a.x, wall.a.y, wall.b.x, wall.b.y, wall.r)
-        if (g < 0) {
-          smoothNormal(wall)
-          const hit = bounce(b, g, tuning.bounceLoss, 0, 0)
-          if (hit) b.used |= wall.na ? USED.curve : wall.r ? USED.block : 0
-          if (hit) onHit?.(hit, b.x - n.x * BALL_R, b.y - n.y * BALL_R)
-          nearest = 0
-        } else if (g < nearest) nearest = g
-      }
-      b.clear = nearest
-      // Come to rest against a wall at the bottom of a slope.
-      if (steep && nearest === 0 && b.vx * b.vx + b.vy * b.vy < 100) b.vx = b.vy = 0
-    }
+    if (b.clear <= 0) walls(w, b, flying, steep, onHit)
   }
 
   if (flying) return
+  if (b.wait-- <= 0) {
+    b.free = room(w, b)
+    if (b.free <= 0) b.wait = 5
+  }
+  if (b.free > 0) return
   const strike = (g: number, wx: number, wy: number, loss = tuning.bounceLoss) => {
     const x = b.x, y = b.y
     const hit = bounce(b, g, loss, wx, wy)

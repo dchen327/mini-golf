@@ -5,7 +5,7 @@
 import { execFile } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { analyze, angleAt, loopTime, powerAt, rateRoutes } from '../src/sim/analyze.ts'
+import { angleAt, loopTime, powerAt, rateRoutes, sketch } from '../src/sim/analyze.ts'
 import { COURSE, SET } from '../src/sim/course.ts'
 import { HOLES } from '../src/sim/holes.ts'
 import { type Hole, DEFAULT_TUNING, USED, newWorld, shoot } from '../src/sim/physics.ts'
@@ -40,6 +40,10 @@ const PLANS: Record<string, { sets: number; combo: boolean; styles: [Style, numb
     sets: 1, combo: false,
     styles: [['curling', 50], ['delta', 50], ['punchbowl', 50], ['crosswinds', 50], ['iceisland', 50], ['beachhead', 50], ['skijump', 50], ['skater', 55], ['foothill', 50], ['expressway', 50]],
   },
+  islands: {
+    sets: 1, combo: false,
+    styles: [['cannonade', 25], ['broadside', 40], ['howitzer', 40], ['glissade', 40], ['doublejump', 50], ['duet', 30], ['patchwork', 25], ['sandbank', 25], ['harbor', 40], ['icebound', 40], ['craters', 25], ['trident', 25], ['sidehill', 25], ['serpentine', 40]],
+  },
   ramps: { sets: 1, combo: false, styles: [['moat', 20], ['stunt', 40], ['leapfrog', 16], ['rocket', 14], ['hopscotch', 8]] },
 }
 /** What fair routes have to use in some styles. Holes with a jump or a lone pipe also need a way that skips it. */
@@ -49,9 +53,10 @@ const CHOICE: Style[] = ['leapfrog', 'hopscotch', 'drawgate', 'moat', 'guard', '
 /** Styles where the new thing and a way that skips it both have to be fair choices. */
 const EITHER: Partial<Record<Style, number>> = { toboggan: USED.chute, lightswitch: USED.button, trigger: USED.button, drawbridge: USED.button, sandbar: USED.sand, windmill: USED.mill, ferry: USED.ferry, snowslide: USED.jump,
   slalom: USED.chute, icebreaker: USED.button, gondola: USED.chute, bobrun: USED.chute, bunker: USED.jump, islandhop: USED.chute, flipper: USED.button,
-  curling: USED.chute, delta: USED.jump, punchbowl: USED.jump, crosswinds: USED.chute, iceisland: USED.jump, skijump: USED.jump, foothill: USED.chute, expressway: USED.chute }
+  curling: USED.chute, delta: USED.jump, punchbowl: USED.jump, crosswinds: USED.chute, iceisland: USED.jump, skijump: USED.jump, foothill: USED.chute, expressway: USED.chute,
+  cannonade: USED.cannon, broadside: USED.cannon, howitzer: USED.cannon, glissade: USED.chute, doublejump: USED.jump, patchwork: USED.jump, sandbank: USED.jump, harbor: USED.ferry, icebound: USED.jump, craters: USED.chute, trident: USED.jump, serpentine: USED.chute }
 /** Styles with one on the left and one on the right, which both have to be fair choices. */
-const BOTH: Partial<Record<Style, number>> = { luge: USED.chute, signals: USED.button, glacier: USED.bridge, beachhead: USED.bridge, skater: USED.bridge }
+const BOTH: Partial<Record<Style, number>> = { luge: USED.chute, signals: USED.button, glacier: USED.bridge, beachhead: USED.bridge, skater: USED.bridge, duet: USED.bridge, sidehill: USED.bridge }
 const [planName = 'combo', only] = process.argv.slice(2) as [string?, Style?]
 const plan = PLANS[planName]
 const KEEP = Math.max(3, plan.sets)
@@ -83,9 +88,15 @@ const names = (bits: number) => Object.entries(USED).filter(([, b]) => bits & b)
 
 /** Is it fair, and does it need its gimmicks? Null means reject. */
 function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
+  // Timed cannons are slow to test, so make sure of the way round them first.
+  if (hole.cannons?.some((o) => o.period)) {
+    const still = { ...hole, cannons: [] }
+    const round = rateRoutes(still, DEFAULT_TUNING, sketch(still, DEFAULT_TUNING, 1, GRID).ways, 6)
+    if (!round.length || round[0].chance < 0.6 || round.some((x) => !x.bounces && x.chance > 0.85)) return null
+  }
   const quick = quickShare(hole)
   if (quick < 0.002 || quick > 0.07) return null
-  const m = analyze(hole, DEFAULT_TUNING, loopTime(hole) ? 5 : 1, GRID)
+  const m = sketch(hole, DEFAULT_TUNING, loopTime(hole) ? 5 : 1, GRID)
   const fair = rateRoutes(hole, DEFAULT_TUNING, m.ways, hole.ramps || hole.pipes ? 14 : 8).filter((r) => r.chance >= FAIR)
   if (!fair.length || (hole.spinners.some((s) => s.arms > 2) && fair[0].chance < 0.7)) return null
   // No reliable route may skip everything, and every kind of gimmick must matter.
@@ -100,7 +111,7 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
   const pipes = hole.pipes ?? []
   if (pipes.length > 1 && !pipes.every((p) => {
     const only = { ...hole, pipes: [p] }
-    return rateRoutes(only, DEFAULT_TUNING, analyze(only, DEFAULT_TUNING, 1, GRID).ways, 4).some((r) => r.chance >= FAIR)
+    return rateRoutes(only, DEFAULT_TUNING, sketch(only, DEFAULT_TUNING, 1, GRID).ways, 4).some((r) => r.chance >= FAIR)
   })) return null
   const either = EITHER[style]
   if (either) {
@@ -129,7 +140,7 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
   const needed = NEEDED[style] ?? 0, always = needed
   if (choice ? !fair.some((r) => (r.used & needed) === needed) : (fair[0].used & needed) !== needed || fair.some((r) => (r.used & always) !== always)) return null
   const seen = fair.reduce((bits, r) => bits | r.used, 0)
-  const has: [keyof typeof USED, unknown[] | undefined][] = [['pad', hole.pads], ['spinner', hole.spinners], ['bumper', hole.bumpers], ['pipe', hole.pipes], ['bridge', hole.bridges], ['jump', hole.ramps], ['chute', hole.chutes], ['button', hole.buttons], ['mill', hole.mills], ['magnet', hole.magnets], ['slider', hole.sliders], ['door', hole.doors],
+  const has: [keyof typeof USED, unknown[] | undefined][] = [['pad', hole.pads], ['spinner', hole.spinners], ['bumper', hole.bumpers], ['pipe', hole.pipes], ['bridge', hole.bridges], ['jump', hole.ramps], ['chute', hole.chutes], ['button', hole.buttons], ['mill', hole.mills], ['magnet', hole.magnets], ['cannon', hole.cannons], ['slider', hole.sliders], ['door', hole.doors],
     ['slope', [...(hole.hills ?? []), ...(hole.zones ?? []).filter((z) => z.kind === 'slope')]], ['ground', hole.zones?.filter((z) => z.kind === 'sand' || z.kind === 'ice')]]
   if (has.some(([kind, list]) => list?.length && !(seen & USED[kind]))) return null
   // In mixed holes, at least one route has to chain two gimmicks in a single shot.

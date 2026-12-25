@@ -1,4 +1,4 @@
-import { type Ball, type Hole, type Tuning, type Vec, type World, AIR_TIME, CUP_R, DT, launchSpeed, moving, newBall, newWorld, shoot, step } from '../sim/physics.ts'
+import { type Ball, type Hole, type Tuning, type Vec, type World, CUP_R, cannonAngle, DT, launchSpeed, moving, newBall, newWorld, shoot, step } from '../sim/physics.ts'
 import { type RatedMap, loadShots, savedShots } from '../sim/shots.ts'
 import { easiest } from '../sim/review.ts'
 import { COURSE } from '../sim/course.ts'
@@ -54,6 +54,8 @@ export class Game {
   private shake = 0
   /** How far open each one-way door is, 0-1. */
   private swing: number[] = []
+  /** How far each cannon has sprung back from its last shot, 0-1. */
+  private recoil: number[] = []
   private onPad = false
 
   private scale = 1
@@ -102,7 +104,7 @@ export class Game {
     this.hole = COURSE[index]
     this.world = newWorld(this.hole, this.tuning)
     this.ghost = this.drag = null
-    this.bits = this.swing = []
+    this.bits = this.swing = this.recoil = []
     this.set({ index, revealed: false })
     this.paintCourse()
     this.restart()
@@ -243,12 +245,13 @@ export class Game {
     const time = this.ticks * DT
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
-    const { air, tube, kicks, pressed } = b
+    const { air, tube, kicks, pressed, gun } = b
     step(this.world, b, time, this.hit)
-    if (b.air > air) sound.jump()
+    if (gun && !b.gun) this.fire(gun - 1, time)
+    else if (b.air > air) sound.jump()
     if (b.pressed !== pressed) { sound.button(); navigator.vibrate?.(20) }
     if (b.kicks > kicks) { sound.kick(); navigator.vibrate?.(20) }
-    if (b.tube > tube) { sound.pipe(); this.streak = [] }
+    if (b.tube > tube) { if (b.gun) sound.fuse(); else sound.pipe(); this.streak = [] }
     this.hole.doors?.forEach((d, i) => {
       const ux = Math.cos(d.angle), uy = Math.sin(d.angle)
       const past = (b.x - d.a.x) * ux + (b.y - d.a.y) * uy
@@ -278,6 +281,21 @@ export class Game {
       this.recording = null
       if (b.sunk) this.sunk()
       else this.toTee()
+    }
+  }
+
+  private fire(i: number, time: number) {
+    sound.boom()
+    navigator.vibrate?.(45)
+    this.recoil = [...this.recoil]
+    this.recoil[i] = 1
+    this.shake = 1.6
+    const o = this.hole.cannons![i], a = cannonAngle(o, time), x = o.c.x + Math.cos(a) * 13, y = o.c.y + Math.sin(a) * 13
+    for (let k = 0; k < 26; k++) {
+      this.burst(x, y, 26, k % 5 ? ['#fff', '#e8e8ee', '#cfd3de'][k % 3] : '#ffb03a', 2.6)
+      const p = this.bits[this.bits.length - 1], push = 50 * Math.random()
+      p.vx += Math.cos(a) * push
+      p.vy += Math.sin(a) * push
     }
   }
 
@@ -311,6 +329,7 @@ export class Game {
     if (!moving(this.ball)) this.streak.shift()
     this.shake *= Math.exp(-14 * dt)
     this.swing = this.swing.map((s) => s * Math.exp(-7 * dt))
+    this.recoil = this.recoil.map((s) => (s ?? 0) * Math.exp(-6 * dt))
     for (const p of this.bits) {
       p.x += p.vx * dt
       p.y += p.vy * dt
@@ -371,6 +390,7 @@ export class Game {
     draw.drawMovers(c, hole, b, time)
     draw.drawMagnets(c, hole, time)
     draw.drawPads(c, hole, time)
+    draw.drawTargets(c, hole, time)
     draw.drawCup(c, hole.cup)
 
     const aim = moving(b) || b.sunk ? null : this.aim
@@ -411,8 +431,9 @@ export class Game {
     draw.drawDoors(c, hole, time, this.swing)
     draw.drawGates(c, hole, b)
     draw.drawMills(c, hole, time)
+    draw.drawCannons(c, hole, time, b.gun, b.tube, this.recoil)
     // In the air the ball looks bigger and passes over everything.
-    if (b.air > 0) draw.drawBall(c, at, 1, Math.sin((Math.PI * b.air * this.tuning.pace) / AIR_TIME))
+    if (b.air > 0) draw.drawBall(c, at, 1, Math.sin((Math.PI * b.air) / b.fly) * (b.fly > 0.5 ? 1.5 : 1))
     const near = Math.hypot(b.x - hole.cup.x, b.y - hole.cup.y)
     draw.drawFlag(c, hole.cup, Math.max(0, Math.min(1, (CUP_R + 22 - near) / 14)), time)
 

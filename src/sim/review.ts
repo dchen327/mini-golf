@@ -27,17 +27,27 @@ const APART = (6 * Math.PI) / 180
 const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
 /**
- * The most forgiving shots: the ones that still go in when angle, power and
- * timing are each a bit off. Leaves out near-copies of each other and of `mine`.
+ * The shots with the biggest winning areas, so the least precision. Patches that
+ * leave the tee the same way count as one area. Leaves out `mine`, and long thin
+ * patches that look big but rarely go in when the aim is a bit off.
  */
 export function easiest(hole: Hole, tuning: Tuning, routes: Route[], mine: Vec[] = [], most = 3) {
-  const world = newWorld(hole, tuning), picked: { route: Route; path: Vec[] }[] = []
-  for (const route of [...routes].sort((a, b) => b.chance - a.chance || b.cells - a.cells)) {
-    if (picked.length >= most || (picked.length && route.chance < FORGIVING)) break
+  const world = newWorld(hole, tuning)
+  const fair = routes.filter((r) => r.chance >= FORGIVING)
+  // Always something to show, even on the hardest holes.
+  const list = fair.length ? fair : [...routes].sort((a, b) => b.chance - a.chance).slice(0, 1)
+  const off = mine.find((p) => Math.hypot(p.x - hole.tee.x, p.y - hole.tee.y) > 2)
+  const aim = off && Math.atan2(off.y - hole.tee.y, off.x - hole.tee.x)
+  const areas: { route: Route; path: Vec[]; size: number }[] = []
+  for (const route of [...list].sort((a, b) => b.cells - a.cells)) {
     const path: Vec[] = [hole.tee]
     let n = 0
     const { sunk } = shoot(world, hole.tee, route.best.angle, route.best.power, route.start, (b) => { if (++n % 4 === 0) path.push({ x: b.x, y: b.y }) })
-    if (sunk && !alike(path, mine) && !picked.some((p) => turn(route.best.angle, p.route.best.angle) < APART || alike(path, p.path))) picked.push({ route, path })
+    if (!sunk) continue
+    const same = areas.find((o) => turn(route.best.angle, o.route.best.angle) < APART || alike(path, o.path))
+    if (same) same.size += route.cells
+    else areas.push({ route, path, size: route.cells })
   }
-  return picked
+  return areas.filter((o) => !(aim !== undefined && turn(aim, o.route.best.angle) < APART) && !alike(o.path, mine))
+    .sort((a, b) => b.size - a.size).slice(0, most)
 }

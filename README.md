@@ -13,6 +13,7 @@ A hole-in-one game: picture the shot, take it, watch it come true.
 - `npm run generate -- gadgets` makes holes with ice slides, buttons, windmills, magnets, sand and moving bridges
 - `npm run generate -- crossings` makes holes about getting over water: slides, buttons that move bridges, moving bridges, islands and bunkers
 - `npm run generate -- rivers` makes more of those without buttons: ice, slopes, dips, double rivers and a ski jump
+- `npm run generate -- islands` makes holes with cannons, and more double rivers, ice and sand
 - `npm run ratings` shows the star ratings people gave on the live site (needs `.env.local`, from `npx vercel env pull`)
 - `npm run shots` saves every hole's winning shots so the game shows them at once (`npm run build` does this too)
 

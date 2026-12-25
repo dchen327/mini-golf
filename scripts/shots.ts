@@ -13,7 +13,7 @@ const at = (path: string) => new URL(path, import.meta.url)
 const one = process.argv[2]
 if (one !== undefined) {
   const hole = COURSE[+one], { ways, ...map } = analyze(hole, DEFAULT_TUNING)
-  console.log(JSON.stringify(pack(hole, { ...map, routes: rateRoutes(hole, DEFAULT_TUNING, ways).slice(0, 10) })))
+  console.log(JSON.stringify(pack(hole, { ...map, routes: rateRoutes(hole, DEFAULT_TUNING, ways) })))
 } else {
   const rules = createHash('sha1').update(readFileSync(at('../src/sim/physics.ts'))).update(readFileSync(at('../src/sim/analyze.ts'))).digest('hex')
   const file = at('../src/sim/shots.json')
