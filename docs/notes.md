@@ -4,9 +4,10 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- In progress: a batch of 15 to 20 varied holes from `npm run blend -- <kind> <seconds>` (kinds are in `scripts/blends.ts`). It adds two new obstacles, portals and breakable glass. None are in `pack.json` yet. Good so far: wormhole, crossedwires, storefront, millvalley, satellite, saloon, trumpet, heist, greenhouse. Dizzy Icebound got 5 stars, so move it to the favorites and drop the `OPENER` pin with this batch.
+- 25 December 2026: 16 new holes are in New, waiting for ratings. They come from `npm run blend -- <kind> <seconds>` (kinds are in `scripts/blends.ts`) and add two new obstacles, portals and breakable glass.
+- Dizzy Icebound got 5 stars. Add it to `ratings.json` with the next favorites update, and drop the `OPENER` pin then too. The public site was left alone because a friend is testing it.
+- No good layout yet for `stargate`, `cannonball`, `asteroid`, `crater` (all cannons), `pinballpipe`, `echoes`, `snake`, `icebreaker` or `skatepark`. Cannon holes mostly fail on the plain bridge.
 - Searching is limited by processor cores. `.wslconfig` on the Windows side gives Linux only 2 of the laptop's 20 threads.
-- 25 December 2026: every hole rated so far in this round got 4 or 5 stars and is on the public site. Only Dizzy Icebound is still unrated. The next step is a new batch.
 - Still without a good layout: `pipeline` (pipe into a sticky wall), `millpond` (windmill into a sticky wall), `ricochet` (cannon into a bumper), `toboggans` (sticky slide into a bumper). The interesting route fails before any bridge is tried, so change those recipes rather than searching longer.
 
 ## Decisions
@@ -27,6 +28,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Traps for whoever tests
 
+- Check that every piece matters: take each one away and see if any winning shot changes. Pictures hide this.
 - The search uses a coarse grid and can miss an easy straight shot or overrate a moving bridge. Check picks on the game's own full grid (`analyze` with its default settings) against the targets before adding them.
 - `USED.spinner` is set when a ball passes through the blades' circle, not only when it's hit. To find real hits, look for a bounce inside the circle.
 - Test a jump and a bridge apart. "Doesn't use the pads" can mean a long jump, not the bridge.
