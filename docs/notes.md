@@ -4,7 +4,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 25 December 2026: first round of fixes to the new-obstacle batch, waiting for new ratings.
+- 25 December 2026: ten holes changed from feedback are in New, waiting for new ratings. Cheeky Velodrome, Sleepy Whispering Wall, Cheeky Sonar and Grand Plank Walk got 5 stars and moved to the favorites and the public site.
 - Next batch is being generated with `npm run generate -- mixtape`: older obstacles (windmill, pipe, bumper, magnet, sliding block, slope, moving bridge), each paired with a newer one.
 
 ## Decisions

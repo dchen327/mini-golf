@@ -45,7 +45,7 @@ const PLANS: Record<string, { sets: number; combo: boolean; styles: [Style, numb
     styles: [['cannonade', 25], ['broadside', 40], ['howitzer', 40], ['glissade', 40], ['doublejump', 50], ['duet', 30], ['patchwork', 25], ['sandbank', 25], ['harbor', 40], ['icebound', 40], ['craters', 25], ['trident', 25], ['sidehill', 25], ['serpentine', 40]],
   },
   prototypes: { sets: 1, combo: false, styles: [['drawspan', 45], ['turntable', 45], ['trapdoors', 45], ['coaster', 25], ['crossover', 25], ['trampolines', 25], ['wallride', 30]] },
-  mixtape: { sets: 1, combo: false, styles: [['millpond', 50], ['ricochet', 50], ['pogo', 50], ['toll', 50], ['pipeline', 40], ['crossbreeze', 40], ['flyover', 40], ['toboggans', 40]] },
+  mixtape: { sets: 1, combo: false, styles: [['millpond', 100], ['ricochet', 100], ['pogo', 100], ['toll', 60], ['pipeline', 60], ['crossbreeze', 60], ['flyover', 60], ['toboggans', 60]] },
   echoes: { sets: 1, combo: false, styles: [['radar', 45], ['mirage', 25], ['megaphone', 25], ['amphitheatre', 25]] },
   ramps: { sets: 1, combo: false, styles: [['moat', 20], ['stunt', 40], ['leapfrog', 16], ['rocket', 14], ['hopscotch', 8]] },
 }
@@ -180,6 +180,30 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
   return { score, note: `${fair.length} fair routes, safest ${Math.round(safe.chance * 100)}%; best chain ${names(chain.used)} ${Math.round(chain.chance * 100)}%${gamble ? '; faster riskier route' : ''}` }
 }
 
+/**
+ * Two-part search: make sure the interesting way is good on its own, then try
+ * different plain bridges beside it, each tested alone. Far quicker than
+ * hoping one random layout gets both right. The plain bridge comes last.
+ */
+function* withBridges(hole: Hole, style: Style, seed: number) {
+  const kind = EITHER[style] ?? 0, rest = hole.bridges?.slice(0, -1) ?? [], plain = hole.bridges?.at(-1)
+  if (!plain) { yield hole; return }
+  const rate = (h: Hole) => rateRoutes(h, DEFAULT_TUNING, sketch(h, DEFAULT_TUNING, loopTime(h) ? 4 : 1, GRID).ways, 8)
+  if (!rate({ ...hole, bridges: rest }).some((x) => x.used & kind && x.bounces <= 2 && x.chance >= 0.75)) return
+  const over = hole.zones!.find((z) => z.kind === 'water' && Math.abs(z.c.y - plain.c.y) < 1)!.h, spread = (k: number, n: number) => ((seed * 0.618 + k * n) % 1) * 2 - 1
+  let found = 0
+  for (let k = 1; k <= 14 && found < 2; k++) {
+    const x = plain.c.x + 9 * spread(k, 0.7549), w = 12.5 + 3 * spread(k, 0.5698), tilt = plain.move ? 0 : 0.45 * spread(k, 0.4382), side = Math.sign(plain.c.x - 50)
+    const h = (over + 6) / Math.cos(tilt) + w * Math.abs(Math.tan(tilt)), reach = (Math.abs(Math.sin(tilt)) * h + Math.cos(tilt) * w) / 2 + (plain.move?.x ?? 0)
+    if (x - reach < 8 || x + reach > 92 || side * (x - 50) < reach + 2) continue
+    const b = { ...plain, c: { x, y: plain.c.y }, w, h, angle: -Math.PI / 2 + tilt }
+    const alone = rate({ ...hole, bridges: [b], cannons: undefined, grinds: undefined, pipes: undefined, ramps: undefined, trampolines: undefined, chutes: undefined })
+    if (!alone.length || alone[0].chance > 0.8 || !alone.some((x) => x.bounces <= 2 && x.chance >= 0.62)) continue
+    found++
+    yield { ...hole, bridges: [...rest, b] }
+  }
+}
+
 function search(style: Style) {
   const kept: Kept[] = []
   const until = Date.now() + Object.fromEntries(plan.styles)[style] * 1000
@@ -189,8 +213,10 @@ function search(style: Style) {
     const hole = make(style, seed, plan.combo)
     if (!hole) continue
     tried++
-    const verdict = judge(hole, style)
-    if (verdict) kept.push({ hole, ...verdict })
+    for (const h of planName === 'mixtape' ? withBridges(hole, style, seed) : [hole]) {
+      const verdict = judge(h, style)
+      if (verdict) kept.push({ hole: h, ...verdict })
+    }
   }
   kept.sort((a, b) => b.score - a.score)
   const best: Kept[] = []

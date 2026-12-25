@@ -44,9 +44,11 @@ Nobody edits levels by hand. Code makes many layouts, throws out the bad ones, a
 - Keep the part people like fixed, and search only the part they don't.
 - Test each part alone first (just the bridge, say). It's much faster than testing whole layouts.
 - If nothing works, drop the hole.
-- Raise its number in `REWORKED` in `src/ratings.ts`, so it asks for a new rating.
+- Raise its number in `REWORKED` in `src/ratings.ts` after any edit, even one that only changes its looks. That clears the old stars.
 
 ## After a round of ratings
 
+- A rated hole with no comment is liked as it is. Take it out of `fresh.json` and don't ask for a replay.
+- Clear stars only on holes that were changed because of a comment.
 - `npm run ratings` prints them. Copy new ones to `ratings.json`.
 - Four stars or more makes a favorite. Add each round to the top of `ROUNDS` in `src/ratings.ts`, so returning players see it first.

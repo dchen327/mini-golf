@@ -8,10 +8,11 @@ const KEY = 'mini-golf-ratings', SENT = `${KEY}-sent`, PLAYER = `${KEY}-player`
 /** The public site has only the favorites and takes no ratings. Any other address is the full game; add ?public to see the public one. */
 export const PUBLIC = location.hostname === 'mini-golf-zen.vercel.app' || new URLSearchParams(location.search).has('public')
 
-/** Holes reworked since they were rated, so they need a fresh opinion. Raise the number after another rework. */
-const REWORKED: Record<string, number> = { 'Dizzy Comet': 1, 'Golden River': 1, 'Bouncy Backflip': 1, 'Dizzy Mudslide': 1, 'Quiet Lookout': 1, 'Dizzy Gorge': 2, 'Swift Bumpers': 3, 'Golden Watchman': 1, 'Sly Mogul Run': 1, 'Tipsy Big Bang': 3, 'Swift Bombardier': 2, 'Sneaky Weathervane': 1, 'Sleepy Lily Pads': 1, 'Sleepy Skate Bowl': 1, 'Dizzy Clockwork': 1, 'Wild Echo Chamber': 1, 'Dizzy Icebound': 1 }
+/** Holes changed in any way since they were rated, even just their looks, so they need a fresh opinion. Raise the number after another rework. */
+const REWORKED: Record<string, number> = { 'Dizzy Comet': 1, 'Golden River': 1, 'Bouncy Backflip': 1, 'Dizzy Mudslide': 1, 'Quiet Lookout': 1, 'Dizzy Gorge': 2, 'Swift Bumpers': 3, 'Golden Watchman': 1, 'Sly Mogul Run': 1, 'Tipsy Big Bang': 3, 'Swift Bombardier': 2, 'Sneaky Weathervane': 1, 'Sleepy Lily Pads': 1, 'Sleepy Skate Bowl': 1, 'Dizzy Clockwork': 1, 'Wild Echo Chamber': 1, 'Dizzy Icebound': 1, 'Brave Loop the Loop': 1, 'Crooked Plank Walk': 1 }
 /** Favorites added to the public site since it opened, newest round first. They come before the rest, so friends coming back see them first. */
 const ROUNDS = [
+  ['Cheeky Velodrome', 'Sleepy Whispering Wall', 'Cheeky Sonar', 'Grand Plank Walk'],
   ['Bouncy Mirage', 'Grand Trident', 'Bouncy Skipping Stone', 'Sleepy Sheep Track', 'Hidden Glissade', 'Bouncy Twin Skaters', 'Sly Harbor', 'Grand Moonscape'],
   ['Tipsy Polar Bear', 'Crooked Zamboni', 'Grand Delta', 'Cheeky Beachhead', 'Grand Cold Beach', 'Crooked Big Air', 'Lucky Punchbowl', 'Brave Weave', 'Lucky Expressway'],
 ]
