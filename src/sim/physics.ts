@@ -25,7 +25,9 @@ export interface Pipe { from: Vec; to: Vec; angle: number }
 /** Launches a ball rolling up it over everything but the outer wall. */
 export interface Ramp { c: Vec; w: number; h: number; angle: number }
 /** A patch of ground. Slopes push along `angle`. */
-export interface Zone { kind: 'sand' | 'ice' | 'water' | 'slope'; c: Vec; w: number; h: number; angle: number; push: number }
+export interface Zone { kind: 'sand' | 'ice' | 'water' | 'slope'; c: Vec; w: number; h: number; angle: number; push: number
+  /** Water that a fast ball skips across like a stone, losing speed each time it touches. */
+  skip?: boolean }
 /** Round slope: a hill pushes outwards (push > 0), a dip pulls in (push < 0). */
 export interface Hill { c: Vec; r: number; push: number }
 /** A block sliding to and fro by `move` each side of where it starts. */
@@ -63,7 +65,11 @@ export interface Trampoline { c: Vec; r: number }
 /** A pair of rings. A ball rolling into one comes out of the other, heading the same way at the same speed. */
 export interface Portal { a: Vec; b: Vec; r: number }
 /** Glass. A hard hit smashes through for the rest of the shot, a soft one bounces off. */
-export interface Pane { a: Vec; b: Vec; r: number }
+export interface Pane { a: Vec; b: Vec; r: number
+  /** Bounces any ball once instead, then it's gone for the rest of the shot. */
+  brick?: boolean }
+/** A spinning floor, turning at `spin` radians a second. The ball keeps its speed and curves the same way it turns: more the longer it's on. Holds the ball up over water. */
+export interface Disc { c: Vec; r: number; spin: number }
 export interface Hole {
   name: string
   tee: Vec
@@ -94,6 +100,7 @@ export interface Hole {
   curbs?: Curb[]
   portals?: Portal[]
   panes?: Pane[]
+  discs?: Disc[]
 }
 
 export interface Tuning {
@@ -121,12 +128,18 @@ const PAD_LIMIT = 0.6
 /** No shot can roll forever: grass drags harder after TIRED seconds, and the ball is parked at PARKED. */
 const TIRED = 7
 const PARKED = 10
-export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072, cannon: 262144, grind: 524288, turner: 1048576, trap: 2097152, trampoline: 4194304, curb: 8388608, mirror: 16777216, portal: 33554432, pane: 67108864 }
+export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072, cannon: 262144, grind: 524288, turner: 1048576, trap: 2097152, trampoline: 4194304, curb: 8388608, mirror: 16777216, portal: 33554432, pane: 67108864, skip: 134217728, disc: 268435456, brick: 536870912, gap: 1073741824 }
 const KICK = 230
 const MAX_KICKS = 10
 /** Square-on speed that breaks glass, and the share of its speed the ball keeps. */
 const SMASH = 175
 const THROUGH = 0.8
+/** A ball touching a skipping pond slower than this sinks. Each skip keeps SKIP_KEEP of its speed and lasts SKIP_AIR seconds. */
+export const SKIP_SPEED = 130
+const SKIP_KEEP = 0.85
+const SKIP_AIR = 0.1
+/** A solid ball rolling on a spinning floor turns at 2/7 of its rate, wherever it is and however fast it goes. */
+const ROLL_TURN = 2 / 7
 export const MOUTH = 5
 /** Rolling this near the middle of a cannon loads it: anywhere up against its base. */
 export const LOAD = 8.5
@@ -487,6 +500,7 @@ function room(w: World, b: Ball) {
   h.cannons?.forEach((o) => disc(o.c, LOAD))
   h.grinds?.forEach((o) => disc(o.points[0], CATCH))
   h.trampolines?.forEach((o) => disc(o.c, o.r))
+  h.discs?.forEach((o) => disc(o.c, o.r))
   h.turners?.forEach((o) => disc(o.c, Math.hypot(o.len, o.w / 2 + RAIL) + RAIL + BALL_R))
   h.pipes?.forEach((o) => disc(o.from, MOUTH))
   h.portals?.forEach((o) => { disc(o.a, o.r); disc(o.b, o.r) })
@@ -586,6 +600,13 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
       if (sliding) { grip = GRIP.ice; b.used |= USED.chute }
       const hop = hole.trampolines?.some((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.r)
       if (hop) { b.air = b.fly = AIR_TIME / tuning.pace; b.used |= USED.trampoline }
+      const onDisc = hole.discs?.find((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.r)
+      if (onDisc) {
+        const a = onDisc.spin * ROLL_TURN * tuning.pace * DT, c = Math.cos(a), s = Math.sin(a), vx = b.vx
+        b.vx = vx * c - b.vy * s
+        b.vy = vx * s + b.vy * c
+        b.used |= USED.disc
+      }
       for (const z of w.zones) {
         if (hop && z.kind === 'water') continue
         if (sliding || !within(b, z)) continue
@@ -593,6 +614,14 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
         if (over) { b.used |= over.period ? USED.bridge | USED.ferry : USED.bridge; continue }
         if (z.kind === 'water' && w.traps.some((o) => trapTime(o, time) < SHUT && within(b, o))) { b.used |= USED.trap; continue }
         if (z.kind === 'water' && hole.turners?.some((o) => onTurner(b, o, time))) { b.used |= USED.turner; continue }
+        if (z.kind === 'water' && onDisc) continue
+        if (z.kind === 'water' && z.skip && speed >= SKIP_SPEED * tuning.pace) {
+          b.vx *= SKIP_KEEP
+          b.vy *= SKIP_KEEP
+          b.air = b.fly = SKIP_AIR / tuning.pace
+          b.used |= USED.skip
+          continue
+        }
         if (z.kind === 'water') { b.lost = true; b.vx = b.vy = 0; return }
         grip *= GRIP[z.kind]
         b.used |= z.kind === 'slope' ? USED.slope : z.kind === 'sand' ? USED.ground | USED.sand : USED.ground
@@ -733,9 +762,17 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
     }
   }
   hole.panes?.forEach((o, i) => {
-    if (b.broken[i]) return
+    if (b.broken[i] && !o.brick) return
     const g = gap(b, o.a.x, o.a.y, o.b.x, o.b.y, o.r)
     if (g >= 0) return
+    if (b.broken[i]) { b.used |= USED.gap; return }
+    if (o.brick) {
+      if (!strike(g, 0, 0)) return
+      b.broken = [...b.broken]
+      b.broken[i] = true
+      b.used |= USED.brick
+      return
+    }
     if (-(b.vx * n.x + b.vy * n.y) < SMASH * tuning.pace) { strike(g, 0, 0); return }
     b.broken = [...b.broken]
     b.broken[i] = true

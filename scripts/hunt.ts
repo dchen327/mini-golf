@@ -6,7 +6,7 @@ import { availableParallelism } from 'node:os'
 
 const [part = '0', parts = '1', seconds = '60', seed = '1', only] = process.argv.slice(2)
 const blends = new URL('./blends.ts', import.meta.url).pathname, node = (args: string[]) => [...process.execArgv, blends, ...args]
-const pairs = only ? only.split(',') : execFileSync(process.execPath, node(['list']), { encoding: 'utf8' }).trim().split('\n').filter((_, i) => i % +parts === +part)
+const pairs = (only ? only.split(',') : execFileSync(process.execPath, node(['list']), { encoding: 'utf8' }).trim().split('\n')).filter((_, i) => i % +parts === +part)
 mkdirSync('found', { recursive: true })
 let good = 0
 const next = async () => {

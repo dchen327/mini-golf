@@ -1,5 +1,5 @@
 // Canvas drawing. Everything here is in course units; Game sets the transform.
-import { type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
+import { type Pane, type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
 import { type AceMap, angleAt, powerAt } from '../sim/analyze.ts'
 
 export const COURSE_W = 100
@@ -104,7 +104,7 @@ function drawGround(c: Ctx, hole: Hole) {
       g.addColorStop(0, 'rgba(255,255,255,0.4)')
       g.addColorStop(1, 'rgba(0,70,40,0.4)')
       c.fillStyle = g
-    } else c.fillStyle = GROUND[z.kind]
+    } else c.fillStyle = z.skip ? '#1fb3bf' : GROUND[z.kind]
     c.beginPath()
     c.roundRect(-z.h / 2, -z.w / 2, z.h, z.w, z.kind === 'slope' || z.kind === 'water' ? 0 : 3)
     c.fill()
@@ -115,7 +115,10 @@ function drawGround(c: Ctx, hole: Hole) {
       const x = (((i * 0.618) % 1) - 0.5) * z.h, y = (((i * 0.7549) % 1) - 0.5) * z.w
       if (z.kind === 'sand') { c.fillStyle = '#d9b562'; c.fillRect(x, y, 1, 1) }
       if (z.kind === 'ice' && i % 3 === 0) line(c, { x: x - 2.5, y: y - 2.5 }, { x: x + 2.5, y: y + 2.5 }, 0.7, '#fff')
-      if (z.kind === 'water' && i % 3 === 0) line(c, { x, y: y - 3 }, { x, y: y + 3 }, 0.9, 'rgba(255,255,255,0.45)')
+      // Rings, like a stone has just skipped across.
+      if (z.skip) {
+        if (i % 9 === 0) for (const r of [1.6, 3.4, 5.4]) { c.beginPath(); c.ellipse(x, y, r * 0.6, r, 0, 0, 7); c.lineWidth = 0.7; c.strokeStyle = `rgba(255,255,255,${0.75 - r * 0.1})`; c.stroke() }
+      } else if (z.kind === 'water' && i % 3 === 0) line(c, { x, y: y - 3 }, { x, y: y + 3 }, 0.9, 'rgba(255,255,255,0.45)')
     }
     c.restore()
   })
@@ -694,9 +697,69 @@ export function drawPortals(c: Ctx, hole: Hole, time: number) {
   })
 }
 
-/** Glass, until this shot smashes it. */
+/** Records spinning on the floor, or floating on water. */
+export function drawDiscs(c: Ctx, hole: Hole, time: number) {
+  for (const o of hole.discs ?? []) {
+    const disc = (r: number, fill: string, dy = 0) => { c.beginPath(); c.arc(o.c.x, o.c.y + dy, r, 0, 7); c.fillStyle = fill; c.fill() }
+    const turn = time * o.spin * 0.45, way = Math.sign(o.spin)
+    disc(o.r + 0.8, 'rgba(10,30,40,0.35)', 1.8)
+    disc(o.r + 0.8, '#e9e4f5')
+    disc(o.r, '#2a2340')
+    c.lineWidth = 0.5
+    c.strokeStyle = 'rgba(255,255,255,0.13)'
+    for (let r = o.r - 2; r > o.r * 0.42; r -= 2) { c.beginPath(); c.arc(o.c.x, o.c.y, r, 0, 7); c.stroke() }
+    // Arrows chase each other round, so the way it turns is clear at a glance.
+    for (let k = 0; k < 3; k++) {
+      const a = turn + (k * Math.PI * 2) / 3, r = o.r * 0.74
+      c.beginPath()
+      c.arc(o.c.x, o.c.y, r, a - way * 0.95, a, way < 0)
+      c.lineWidth = 1.7
+      c.strokeStyle = '#ffd23f'
+      c.stroke()
+      c.save()
+      c.translate(o.c.x + Math.cos(a) * r, o.c.y + Math.sin(a) * r)
+      c.rotate(a + (way * Math.PI) / 2)
+      c.beginPath()
+      c.moveTo(3.4, 0)
+      c.lineTo(-0.8, -2.7)
+      c.lineTo(-0.8, 2.7)
+      c.fillStyle = '#ffd23f'
+      c.fill()
+      c.restore()
+    }
+    disc(o.r * 0.36, '#ff5d8f')
+    c.beginPath()
+    c.moveTo(o.c.x, o.c.y)
+    c.arc(o.c.x, o.c.y, o.r * 0.36, turn, turn + 1.6)
+    c.fillStyle = '#ffa3c0'
+    c.fill()
+    disc(1.1, '#fff')
+  }
+}
+
+function drawBrick(c: Ctx, { a, b, r }: Pane, gone: boolean) {
+  const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy), n = Math.max(2, Math.round(l / 6)), wide = l / n
+  turned(c, { c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, angle: Math.atan2(dy, dx) }, () => {
+    for (let k = 0; k < n; k++) {
+      const x = -l / 2 + k * wide
+      // Crumbs mark where it stood.
+      if (gone) { c.fillStyle = 'rgba(190,84,40,0.75)'; c.fillRect(x + wide * 0.3, (k % 2) * 2 - 1.4, 1.3, 1.3); continue }
+      c.beginPath()
+      c.roundRect(x + 0.3, -r + 1.3, wide - 0.6, r * 2, 0.8)
+      c.fillStyle = '#8a3517'
+      c.fill()
+      c.beginPath()
+      c.roundRect(x + 0.3, -r, wide - 0.6, r * 2, 0.8)
+      c.fillStyle = k % 2 ? '#f0783c' : '#e4642b'
+      c.fill()
+    }
+  })
+}
+
+/** Glass, until this shot smashes it. Bricks, until they've bounced the ball once. */
 export function drawPanes(c: Ctx, hole: Hole, b: Ball) {
   hole.panes?.forEach((o, i) => {
+    if (o.brick) { drawBrick(c, o, !!b.broken[i]); return }
     const dx = o.b.x - o.a.x, dy = o.b.y - o.a.y, l = Math.hypot(dx, dy), on = (d: number, off = 0) => ({ x: o.a.x + (dx * d) / l - (dy / l) * off, y: o.a.y + (dy * d) / l + (dx / l) * off })
     if (b.broken[i]) {
       for (let k = 0; k < l; k += 3.1) if (k < 5 || k > l - 5) line(c, on(k, -0.6), on(k + 1.6, 0.7), 0.8, 'rgba(216,244,255,0.9)')

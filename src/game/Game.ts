@@ -287,7 +287,12 @@ export class Game {
     if (gun && !b.gun) this.fire(gun - 1, time)
     else if (b.air > air) {
       const i = this.hole.trampolines?.findIndex((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.r + 3) ?? -1
-      if (i < 0) sound.jump()
+      if (b.fly < 0.2) {
+        // Skipping over a pond: a plip, and rings where it touched.
+        sound.skip()
+        navigator.vibrate?.(8)
+        for (let k = 0; k < 9; k++) this.burst(b.x, b.y, 34, k % 2 ? '#fff' : '#a8f0f4', 1.1)
+      } else if (i < 0) sound.jump()
       else {
         sound.boing()
         navigator.vibrate?.(20)
@@ -296,7 +301,12 @@ export class Game {
       }
     }
     if (b.warped && !warped) { sound.portal(); navigator.vibrate?.(15); this.streak = []; this.prev = { x: b.x, y: b.y } }
-    if (b.broken !== broken) {
+    if (b.broken !== broken && this.hole.panes![b.broken.findIndex((x, i) => x && !broken[i])]?.brick) {
+      sound.crumble()
+      navigator.vibrate?.(25)
+      this.shake = 0.9
+      for (let i = 0; i < 22; i++) this.burst(b.x, b.y - 3, 50, i % 3 ? '#f0783c' : '#8a3517', 1.6)
+    } else if (b.broken !== broken) {
       sound.smash()
       navigator.vibrate?.(35)
       this.shake = 1.2
@@ -443,6 +453,7 @@ export class Game {
     c.lineCap = c.lineJoin = 'round'
 
     draw.drawSlopes(c, hole, time)
+    draw.drawDiscs(c, hole, time)
     draw.drawMovers(c, hole, b, time)
     draw.drawDecks(c, hole, time, this.squash)
     draw.drawMagnets(c, hole, time)

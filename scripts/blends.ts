@@ -190,6 +190,10 @@ const throughFence = (build: (r: Rng, y: number, x: number, half: number) => Par
 }
 const step = (p: Vec, a: number, d: number) => v(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d)
 const ACROSS: Record<string, Across> = {
+  skip: (r, s, tee) => { const w = river(r, s, 90, 100, 30, 44), x = 50 + s * between(r, -6, 26); return { h: { zones: [{ ...w.zone, skip: true }] }, at: v(x, w.low), bit: U.skip, exit: v(x, w.top - 6), dir: Math.atan2(w.low - tee.y, x - tee.x), low: w.top - 9, plain: w.plain, gate: w.gate } },
+  carousel: overLake((r, s, w, tee) => { const big = w.wide / 2 + between(r, 5, 9), c = v(50 + s * between(r, 8, 20), w.y), spin = pick(r, [-1, 1]) * between(r, 7, 12), dir = Math.atan2(w.y - tee.y, c.x - tee.x) + Math.sign(spin) * 0.35; return { h: { discs: [{ c, r: big, spin }] }, at: c, bit: U.disc, exit: step(c, dir, big + 4), dir } }),
+/** Nearly straight ahead: the ball bounces off, comes back off the wall behind the tee, and goes through where the bricks were. */
+  bricks: (r, _, tee) => { const y = between(r, 92, 112), x = tee.x + between(r, -9, 9), half = between(r, 12, 16), s = Math.sign(x - 50) || 1; return { h: { panes: [{ a: v(x - half, y), b: v(x + half, y), r: 2, brick: true }], walls: fence(y, [{ x, half }]) }, at: v((x + tee.x) / 2, y), bit: U.brick | U.gap, exit: v(x, y - 5), dir: UP, low: y - 12, plain: wall(y, x, half, s), gate: { y, s: 0 } } },
   jump: overLake((r, s, w, tee) => { const c = v(50 + s * between(r, 10, 28), w.low + 11), dir = Math.atan2(c.y - tee.y, c.x - tee.x) * 0.5 + (UP + rad(between(r, -20, 20))) * 0.5; return { h: { ramps: [{ c, w: 19, h: 12, angle: dir }] }, at: c, bit: U.jump, exit: step(c, dir, w.wide + 24), dir } }),
   portal: overLake((r, s, w, tee) => { const a = v(50 + s * between(r, 12, 32), w.low + between(r, 13, 20)), b = v(50 + s * between(r, -30, 30), w.top - between(r, 13, 24)); return { h: { portals: [{ a, b, r: between(r, 7, 8.5) }] }, at: a, bit: U.portal, exit: b, dir: Math.atan2(a.y - tee.y, a.x - tee.x) } }),
   pipe: overLake((r, s, w) => { const from = v(50 + s * between(r, 14, 32), w.low + between(r, 11, 17)), to = v(50 + s * between(r, -12, 28), w.top - between(r, 8, 12)), dir = UP + rad(between(r, -35, 35)); return { h: { pipes: [{ from, to, angle: dir }] }, at: from, bit: U.pipe, exit: to, dir } }),
@@ -219,21 +223,23 @@ const FINISH: Record<string, (r: Rng, w: Way) => { h: Partial<Draft>; bit: numbe
   glide: (r, w) => { const deep = between(r, 26, 36), y = Math.min(w.exit.y - 6, w.gate.y - 24) - deep / 2; return { h: { zones: [ice(y, deep)], hills: [{ c: v(between(r, 28, 72), y + between(r, -10, 6)), r: between(r, 14, 19), push: between(r, 60, 120) }] }, bit: U.slope } },
   goalie: (r, w) => { const c = step(w.exit, w.dir, between(r, 18, 32)), l = between(r, 7, 10); return { h: { sliders: [{ a: v(c.x - l, c.y), b: v(c.x + l, c.y), r: 2.5, move: v(between(r, 9, 14), 0), period: between(r, 3.8, 5), phase: 0 }] }, bit: U.slider } },
   blades: (r, w) => { const c = step(w.exit, w.dir, between(r, 24, 34)); return { h: { spinners: [{ c, arms: 2, len: between(r, 11, 15), r: 2, speed: between(r, 0.8, 1.3) * pick(r, [-1, 1]), phase: 0 }] }, bit: U.spinner } },
+  record: (r, w) => { const big = between(r, 14, 20), c = step(step(w.exit, w.dir, between(r, 20, 34)), w.dir + Math.PI / 2, between(r, -10, 10)); return { h: { discs: [{ c, r: big, spin: pick(r, [-1, 1]) * between(r, 7, 12) }] }, bit: U.disc } },
+  bricks: (r, w) => { const c = step(w.exit, w.dir, between(r, 16, 40)); return { h: { panes: [{ ...bar(c, between(r, 7, 13), rad(between(r, -60, 60))), r: 2, brick: true }] }, bit: U.brick | U.gap } },
   ring: (r, w) => { const a = step(w.exit, w.dir, between(r, 18, 30)), b = v(between(r, 20, 80), between(r, 26, 66)); return { h: { portals: [{ a, b, r: between(r, 7, 8.5) }] }, bit: U.portal } },
 }
 /** Pairs that already have a hole, or don't make sense. */
-const DONE = ['jump+magnet', 'jump+hollow', 'portal+wind', 'portal+ring', 'pipe+wind', 'rail+magnet', 'rail+wind', 'rail+glide', 'slide+mirror', 'pads+hill', 'trap+goalie', 'window+hill', 'window+mirror', 'door+curl', 'mill+hollow']
+const DONE = ['jump+magnet', 'jump+hollow', 'portal+wind', 'portal+ring', 'pipe+wind', 'rail+magnet', 'rail+wind', 'rail+glide', 'slide+mirror', 'pads+hill', 'trap+goalie', 'window+hill', 'window+mirror', 'door+curl', 'mill+hollow', 'bricks+bricks', 'window+bricks', 'door+record', 'door+bricks']
 export const PAIRS = Object.keys(ACROSS).flatMap((a) => Object.keys(FINISH).map((f) => `${a}+${f}`)).filter((k) => !DONE.includes(k))
 
 /** One way across and one finish. */
 function mix(r: Rng, pair: string): Idea {
   const [a, f] = pair.split('+'), s = pick(r, [-1, 1]), tee = teeNear(r), w = ACROSS[a](r, s, tee), end = FINISH[f](r, w)
-  const h: Draft = { ...blank, tee, cup: end.cup ?? v(0, 0), outline: room(r), ...w.h, ...end.h, zones: [...(w.h.zones ?? []), ...(end.h.zones ?? [])] }
-  return { h, at: w.at, must: w.bit | end.bit, kind: w.bit, low: w.low, plain: w.plain, gate: w.gate, extra: end.h }
+  const h: Draft = { ...blank, tee, cup: end.cup ?? v(0, 0), outline: room(r), ...w.h, ...end.h, zones: [...(w.h.zones ?? []), ...(end.h.zones ?? [])], ...(w.h.discs && end.h.discs && { discs: [...w.h.discs, ...end.h.discs] }), ...(w.h.portals && end.h.portals && { portals: [...w.h.portals, ...end.h.portals] }) }
+  return { h, at: w.at, must: w.bit | end.bit, kind: w.bit & U.gap || w.bit, low: w.low, plain: w.plain, gate: w.gate, extra: end.h }
 }
 /** Takes the finishing pieces away again. */
 function without(hole: Hole, extra: Partial<Draft>): Hole {
-  return { ...hole, ...Object.fromEntries(Object.keys(extra).filter((k) => k !== 'zones').map((k) => [k, []])), zones: hole.zones?.filter((z) => !extra.zones?.includes(z)) }
+  return { ...hole, ...Object.fromEntries(Object.entries(extra).filter(([k]) => k !== 'zones').map(([k, gone]) => [k, ((hole as unknown as Record<string, unknown[]>)[k] ?? []).filter((x) => !(gone as unknown[]).includes(x))])), zones: hole.zones?.filter((z) => !extra.zones?.includes(z)) }
 }
 /** Does this shot touch a propeller's blades? Winning by being swatted isn't the plan. */
 function swatted(hole: Hole, r: Route) {
@@ -265,6 +271,7 @@ function place(r: Rng, idea: Idea): { hole: Hole; route: Route } | null {
     shoot(world, h.tee, angle, power, loop * r(), (b) => { if (!spots.length && (b.used & must) === must && b.air <= 0 && b.tube <= 0 && !b.ride && b.bounces <= 3 && b.y < idea.low && Math.hypot(b.vx, b.vy) < slow) spots.push(v(b.x, b.y)) })
     if (!spots.length || !tidy({ ...h, cup: spots[0] })) continue
     const hole = { ...h, name: '', cup: spots[0] }, route = chance(hole, angle, power)
+    if (idea.extra && shoot(newWorld(without(hole, idea.extra), T), h.tee, angle, power, route.start + loop).sunk) continue
     if ((route.used & must) === must && !swatted(hole, route) && (!best || route.chance > best.route.chance)) best = { hole, route }
   }
   return best && best.route.chance >= 0.68 ? best : null
@@ -284,7 +291,7 @@ export function crowded(h: Draft) {
   const box = (o: { c: Vec; w: number; h: number; angle: number; move?: Vec }): Span => { const e = (Math.abs(Math.cos(o.angle)) * o.h + Math.abs(Math.sin(o.angle)) * o.w) / 2 + Math.abs(o.move?.x ?? 0); return [o.c.x - e, o.c.x + e] }
   const wide = (points: Vec[], pad: number): Span => [Math.min(...points.map((p) => p.x)) - pad, Math.max(...points.map((p) => p.x)) + pad]
   const others = [...(h.traps ?? []).map(box), ...(h.turners ?? []).map((o): Span => { const e = Math.sin(o.swing ?? 1.5) * o.len + o.w / 2 + 2; return [o.c.x - e, o.c.x + e] }), ...(h.chutes ?? []).map((o) => wide(o.points, o.w / 2))]
-  const spots = [...(h.portals ?? []).flatMap((o) => [{ c: o.a, r: o.r }, { c: o.b, r: o.r }]), ...(h.pipes ?? []).flatMap((o) => [{ c: o.from, r: 6 }, { c: o.to, r: 7 }]), ...(h.ramps ?? []).map((o) => ({ c: o.c, r: 10 })), ...(h.cannons ?? []).map((o) => ({ c: o.c, r: 8 }))]
+  const spots = [...(h.portals ?? []).flatMap((o) => [{ c: o.a, r: o.r }, { c: o.b, r: o.r }]), ...(h.pipes ?? []).flatMap((o) => [{ c: o.from, r: 6 }, { c: o.to, r: 7 }]), ...(h.ramps ?? []).map((o) => ({ c: o.c, r: 10 })), ...(h.cannons ?? []).map((o) => ({ c: o.c, r: 8 })), ...(h.discs ?? [])]
   return (h.bridges ?? []).some((b) => {
     const [l, r] = box(b), reach = b.h / 2 + 1
     return others.some(([x, y]) => x < r + 2 && y > l - 2) || spots.some(({ c, r: big }) => [-1, 0, 1].some((k) => {
@@ -296,7 +303,7 @@ export function crowded(h: Draft) {
 
 export interface Found { hole: Hole; special: number; plain: number; share: number; note: string }
 /** Things that change where the ball is heading. */
-const BENDS = U.pad | U.bumper | U.pipe | U.jump | U.slope | U.chute | U.magnet | U.cannon | U.grind | U.turner | U.trampoline | U.curb | U.mirror | U.slider | U.mill | U.trap
+const BENDS = U.pad | U.bumper | U.pipe | U.jump | U.slope | U.chute | U.magnet | U.cannon | U.grind | U.turner | U.trampoline | U.curb | U.mirror | U.slider | U.mill | U.trap | U.disc
 /** Hold a finished hole to the targets in docs/levels.md. */
 function judge(hole: Hole, { kind, must, extra }: Idea, fine: boolean): Omit<Found, 'hole'> | string {
   const loop = loopTime(hole)
@@ -335,7 +342,8 @@ function judge(hole: Hole, { kind, must, extra }: Idea, fine: boolean): Omit<Fou
 function bare(hole: Hole, kind: number): Hole {
   return {
     ...hole, portals: undefined, cannons: undefined, ramps: undefined, trampolines: undefined, pipes: undefined, grinds: undefined, chutes: undefined, turners: undefined, traps: undefined,
-    ...(kind === U.pane && { panes: undefined, walls: [...hole.walls, ...(hole.panes ?? []).map((o) => ({ a: o.a, b: o.b, r: o.r }))] }),
+    ...(kind === U.disc && { discs: undefined }), ...(kind === U.skip && { zones: hole.zones?.map((z) => ({ ...z, skip: false })) }),
+    ...((kind === U.pane || kind === U.gap) && { panes: undefined, walls: [...hole.walls, ...(hole.panes ?? []).map((o) => ({ a: o.a, b: o.b, r: o.r }))] }),
   }
 }
 const rated = (hole: Hole, phases = 3, most = 8) => rateRoutes(hole, T, sketch(hole, T, loopTime(hole) ? phases : 1, { angles: 360, powers: 25 }).ways, most)

@@ -6,6 +6,7 @@ on:
     inputs:
       seconds: { description: Seconds per idea, default: '200' }
       seed: { description: Where to start, default: '1' }
+      pairs: { description: 'Only these ideas, with commas between (all if empty)', default: '' }
 permissions:
   contents: read
 jobs:
@@ -21,9 +22,10 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm run -s hunt -- ${{ matrix.part }} 20 "$SECONDS_EACH" "$SEED"
+      - run: npm run -s hunt -- ${{ matrix.part }} 20 "$SECONDS_EACH" "$SEED" "$PAIRS"
         env:
           SECONDS_EACH: ${{ inputs.seconds }}
           SEED: ${{ inputs.seed }}
+          PAIRS: ${{ inputs.pairs }}
       - uses: actions/upload-artifact@v4
         with: { name: 'found-${{ matrix.part }}', path: found/, if-no-files-found: ignore, retention-days: 5 }

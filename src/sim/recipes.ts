@@ -1676,6 +1676,8 @@ export function tidy(h: Draft) {
   if (!spots.every((o, i) => inside(o.c) && toWall(o.c, all) > o.r + 2 && apart(o.c, h.tee) > o.r + 12 && apart(o.c, h.cup) > o.r + 9
     && spots.every((q, j) => j === i || apart(o.c, q.c) > o.r + q.r + 6))) return false
   if (wet(h.tee) || wet(h.cup)) return false
+  if (!(h.discs ?? []).every((o) => inside(o.c) && toWall(o.c, all) > o.r + 1 && apart(o.c, h.tee) > o.r + 8 && apart(o.c, h.cup) > o.r + CUP_R + 2 && spots.every((q) => apart(o.c, q.c) > o.r + q.r + 3)
+    && (h.discs ?? []).every((q) => q === o || apart(q.c, o.c) > q.r + o.r + 3))) return false
   // Rails can cross over anything, but both ends need open ground.
   for (const { points } of h.grinds ?? []) {
     const a = points[0], b = points[points.length - 1]
