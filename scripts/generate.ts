@@ -32,6 +32,10 @@ const PLANS: Record<string, { sets: number; combo: boolean; styles: [Style, numb
     sets: 1, combo: false,
     styles: [['toboggan', 50], ['luge', 50], ['lightswitch', 50], ['trigger', 50], ['drawbridge', 50], ['sandbar', 50], ['windmill', 55], ['compass', 50], ['ferry', 55], ['snowslide', 50]],
   },
+  crossings: {
+    sets: 1, combo: false,
+    styles: [['signals', 55], ['slalom', 50], ['icebreaker', 50], ['gondola', 55], ['bobrun', 50], ['bunker', 50], ['glacier', 50], ['islandhop', 55], ['flipper', 50]],
+  },
   ramps: { sets: 1, combo: false, styles: [['moat', 20], ['stunt', 40], ['leapfrog', 16], ['rocket', 14], ['hopscotch', 8]] },
 }
 /** What fair routes have to use in some styles. Holes with a jump or a lone pipe also need a way that skips it. */
@@ -39,7 +43,10 @@ const NEEDED: Partial<Record<Style, number>> = { switchyard: USED.bridge, railwa
 /** Styles where jumping and staying on the ground both have to be fair choices. */
 const CHOICE: Style[] = ['leapfrog', 'hopscotch', 'drawgate', 'moat', 'guard', 'dunes']
 /** Styles where the new thing and a way that skips it both have to be fair choices. */
-const EITHER: Partial<Record<Style, number>> = { toboggan: USED.chute, lightswitch: USED.button, trigger: USED.button, drawbridge: USED.button, sandbar: USED.sand, windmill: USED.mill, ferry: USED.ferry, snowslide: USED.jump }
+const EITHER: Partial<Record<Style, number>> = { toboggan: USED.chute, lightswitch: USED.button, trigger: USED.button, drawbridge: USED.button, sandbar: USED.sand, windmill: USED.mill, ferry: USED.ferry, snowslide: USED.jump,
+  slalom: USED.chute, icebreaker: USED.button, gondola: USED.chute, bobrun: USED.chute, bunker: USED.jump, islandhop: USED.chute, flipper: USED.button }
+/** Styles with one on the left and one on the right, which both have to be fair choices. */
+const BOTH: Partial<Record<Style, number>> = { luge: USED.chute, signals: USED.button, glacier: USED.bridge }
 const [planName = 'combo', only] = process.argv.slice(2) as [string?, Style?]
 const plan = PLANS[planName]
 const KEEP = Math.max(3, plan.sets)
@@ -96,19 +103,20 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
     const using = fair.filter((r) => r.used & either)
     if (best(using) < 0.65 || best(fair.filter((r) => !(r.used & either))) < 0.6) return null
   }
-  if (style in EITHER || style === 'luge' || style === 'compass') if (fair.some((r) => !r.bounces && r.chance > 0.85 && !(r.used & (either ?? 0)))) return null
+  if (style in EITHER || style in BOTH || style === 'compass') if (fair.some((r) => !r.bounces && r.chance > 0.85 && !(r.used & (either ?? 0)))) return null
   // What the button moves has to be what lets the ball in.
   if (hole.buttons) {
     const still = <T extends { move?: { x: number; y: number }; button?: number }>(o: T) => (o.button === undefined ? o : { ...o, move: { x: 0, y: 0 } })
     const dead = newWorld({ ...hole, gates: hole.gates?.map(still), bridges: hole.bridges?.map(still) }, DEFAULT_TUNING)
     if (!fair.some((r) => r.used & USED.button && r.chance > 0.65 && !shoot(dead, hole.tee, r.best.angle, r.best.power).sunk)) return null
   }
-  // Both slides, or the magnet's pull, have to be worth using.
-  if (style === 'luge') {
-    const side = (r: (typeof fair)[0]) => { let x = 0; shoot(newWorld(hole, DEFAULT_TUNING), hole.tee, r.best.angle, r.best.power, 0, (b) => { if (!x && b.used & USED.chute) x = b.x }); return x && Math.sign(x - 50) }
+  const both = BOTH[style]
+  if (both) {
+    const side = (r: (typeof fair)[0]) => { let x = 0; shoot(newWorld(hole, DEFAULT_TUNING), hole.tee, r.best.angle, r.best.power, 0, (b) => { if (!x && b.used & both) x = b.x }); return x && Math.sign(x - 50) }
     const sides = new Set(fair.filter((r) => r.chance > 0.58).map(side))
     if (!sides.has(-1) || !sides.has(1)) return null
   }
+  // The magnet's pull has to be worth using.
   if (style === 'compass') {
     const dead = newWorld({ ...hole, magnets: hole.magnets?.map((m) => ({ ...m, push: 0 })) }, DEFAULT_TUNING)
     if (shoot(dead, hole.tee, fair[0].best.angle, fair[0].best.power).sunk || fair[0].chance < 0.65 || fair.length < 2) return null

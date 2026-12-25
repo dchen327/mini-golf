@@ -823,6 +823,120 @@ function snowslide(r: Rng): Draft {
   return cupAfter(r, h, h.ramps![0].c, USED.jump | USED.slope)
 }
 
+/** A button lying on the way from `tee` to `goal`, give or take. */
+function onLine(r: Rng, tee: Vec, goal: Vec, y: number) {
+  return plate(r, tee.x + ((goal.x - tee.x) * (tee.y - y)) / (tee.y - goal.y) + between(r, -4, 4), y)
+}
+
+/** A red button and a blue one, each sliding its own bridge to where you're heading. */
+function signals(r: Rng): Draft {
+  const y = between(r, 62, 72), wide = between(r, 18, 24), k = pick(r, [0, 1]), tee = v(between(r, 42, 58), 147), on = [between(r, 28, 36), between(r, 64, 72)]
+  const h: Draft = {
+    ...blank, tee, cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    bridges: [14, 86].map((x, i) => ({ ...bridge(x, y, wide, 15), move: v(on[i] - x, 0), button: i })),
+    buttons: on.map((x) => onLine(r, tee, v(x, y), between(r, 108, 120))),
+  }
+  return above(cupAfter(r, h, h.buttons![k].c, USED.button | USED.bridge), y - wide / 2 - 8)
+}
+
+/** Down an ice slide onto a hillside that sweeps the ball along, or over the bridge. */
+function slalom(r: Rng): Draft {
+  const y = between(r, 92, 100), wide = between(r, 18, 26), s = pick(r, [-1, 1]), low = y + wide / 2, top = y - wide / 2, deep = between(r, 32, 44)
+  const a = v(50 + s * between(r, 12, 26), low + between(r, 5, 8)), b = v(a.x - s * between(r, 8, 24), top - between(r, 5, 8))
+  const h: Draft = {
+    ...blank, tee: v(between(r, 35, 65), 147), cup: v(0, 0), outline: room(r),
+    zones: [lake(y, wide), arrows(50, top - 12 - deep / 2, 90, deep, pick(r, [0, Math.PI]), between(r, 110, 190))],
+    chutes: [slide(a, UP + rad(s * between(r, -10, 10)), b, UP - rad(s * between(r, 10, 55)), between(r, 13, 16))],
+    bridges: [bridge(50 - s * between(r, 26, 34), y, wide, between(r, 11, 14))],
+  }
+  return above(cupAfter(r, h, v(a.x, a.y - 2), USED.chute | USED.slope), top - 20)
+}
+
+/** The button slides the bridge across, and the far bank is sloping ice. */
+function icebreaker(r: Rng): Draft {
+  const y = between(r, 70, 80), wide = between(r, 18, 24), s = pick(r, [-1, 1]), x = 50 - s * between(r, 22, 32), to = 50 + s * between(r, 6, 28), top = y - wide / 2 - 4, deep = between(r, 22, 34), tee = v(between(r, 32, 68), 147)
+  const h: Draft = {
+    ...blank, tee, cup: v(0, 0), outline: room(r),
+    zones: [lake(y, wide), { kind: 'ice', c: v(50, top - deep / 2), w: 90, h: deep, angle: UP, push: 0 }, arrows(50, top - deep / 2, 90, deep, pick(r, [0, Math.PI]), between(r, 40, 85))],
+    bridges: [{ ...bridge(x, y, wide, between(r, 16, 20)), move: v(to - x, 0), button: 0 }],
+    buttons: [onLine(r, tee, v(to, y), between(r, 113, 124))],
+  }
+  return above(cupAfter(r, h, h.buttons![0].c, USED.button | USED.bridge), top - 4)
+}
+
+/** Catch the moving bridge, or take the ice slide. */
+function gondola(r: Rng): Draft {
+  const y = between(r, 80, 90), wide = between(r, 20, 28), s = pick(r, [-1, 1]), low = y + wide / 2, top = y - wide / 2
+  const a = v(50 + s * between(r, 24, 30), low + between(r, 5, 8)), b = v(a.x - s * between(r, 0, 14), top - between(r, 5, 8))
+  const h: Draft = {
+    ...blank, tee: v(between(r, 38, 62), 147), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    chutes: [slide(a, UP, b, UP - rad(s * between(r, 10, 60)), between(r, 13, 16))],
+    bridges: [{ ...bridge(50 - s * between(r, 17, 22), y, wide, between(r, 19, 23)), move: v(between(r, 9, 13), 0), period: between(r, 3.4, 4.6), phase: 0 }],
+  }
+  return above(cupAfter(r, h, v(a.x, a.y - 2), USED.chute), top - 14)
+}
+
+/** A long S-shaped slide over a wide lake, or a slim bridge. */
+function bobrun(r: Rng): Draft {
+  const y = between(r, 80, 88), wide = between(r, 40, 52), s = pick(r, [-1, 1]), low = y + wide / 2 + 6, top = y - wide / 2 - 7
+  const a = v(50 + s * between(r, 6, 26), low), b = v(a.x + s * between(r, -24, 10), top), turn = between(r, 15, 50)
+  const mid = v((a.x + b.x) / 2, y), lean = Math.atan2(b.y - a.y, b.x - a.x) + rad(s * turn)
+  const w = between(r, 14, 17), one = slide(a, UP, mid, lean, w), two = slide(mid, lean, b, UP + rad(s * between(r, -40, 20)), w)
+  const h: Draft = {
+    ...blank, tee: v(between(r, 35, 65), 147), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    chutes: [{ w, points: [...one.points, ...two.points.slice(1)].filter((_, i) => i % 2 === 0) }],
+    bridges: [bridge(50 - s * between(r, 26, 34), y, wide, between(r, 11, 14))],
+  }
+  return above(cupAfter(r, h, v(a.x, a.y - 2), USED.chute), top - 10)
+}
+
+/** The cup sits in a sandy bunker, which catches fast shots. Jump over or cross the tilted bridge. */
+function bunker(r: Rng): Draft {
+  const y = between(r, 84, 94), wide = between(r, 18, 26), s = pick(r, [-1, 1]), cup = v(between(r, 28, 72), between(r, 34, 48))
+  return {
+    ...blank, tee: v(between(r, 35, 65), 147), cup, outline: room(r),
+    zones: [lake(y, wide), { kind: 'sand', c: v(Math.max(26, Math.min(74, cup.x)), cup.y + 3), w: between(r, 34, 42), h: between(r, 28, 36), angle: UP, push: 0 }],
+    ramps: [{ c: v(50 - s * between(r, 14, 28), y + wide / 2 + 11), w: 19, h: 12, angle: UP + rad(between(r, -22, 22)) }],
+    bridges: [walled(50 + s * between(r, 14, 28), y, wide, between(r, 12, 15), rad(between(r, -28, 28)))],
+  }
+}
+
+/** Ice on both banks, and two tilted bridges that send the ball different ways. */
+function glacier(r: Rng): Draft {
+  const y = between(r, 82, 90), wide = between(r, 18, 26), xs = [between(r, 24, 32), between(r, 68, 76)], w = between(r, 13, 16)
+  const h: Draft = {
+    ...blank, tee: v(between(r, 38, 62), 147), cup: v(0, 0), outline: room(r),
+    zones: [{ kind: 'ice', c: v(50, y), w: 90, h: wide + between(r, 36, 48), angle: UP, push: 0 }, lake(y, wide)],
+    bridges: xs.map((x, i) => walled(x, y, wide, w, rad((i ? -1 : 1) * between(r, -12, 32)))),
+    walls: r() < 0.7 ? [{ a: v(40, y - wide / 2 - 30), b: v(60, y - wide / 2 - 30), r: 2.5 }] : [],
+  }
+  return above(cupAfter(r, h, v(pick(r, xs), y), USED.bridge), y - wide / 2 - 12)
+}
+
+/** Two rivers with an island between: slide or bridge, then either of two bridges. */
+function islandhop(r: Rng): Draft {
+  const low = between(r, 108, 112), high = between(r, 60, 66), wide = between(r, 14, 18), s = pick(r, [-1, 1])
+  const a = v(50 + s * between(r, 14, 26), low + wide / 2 + 5), b = v(a.x - s * between(r, 0, 14), low - wide / 2 - 6)
+  const h: Draft = {
+    ...blank, tee: v(between(r, 38, 62), 147), cup: v(0, 0), outline: room(r), zones: [lake(low, wide), lake(high, wide)],
+    chutes: [slide(a, UP, b, UP - rad(s * between(r, 0, 45)), between(r, 14, 17))],
+    bridges: [bridge(50 - s * between(r, 20, 32), low, wide, between(r, 14, 18)), bridge(between(r, 20, 34), high, wide, between(r, 16, 21)), bridge(between(r, 64, 80), high, wide, between(r, 16, 21))],
+  }
+  return above(cupAfter(r, h, v(a.x, a.y - 2), USED.chute | USED.bridge), high - wide / 2 - 10)
+}
+
+/** Bounce off the target in the side wall and the bridge slides over to catch the ball. */
+function flipper(r: Rng): Draft {
+  const y = between(r, 66, 76), wide = between(r, 18, 24), s = pick(r, [-1, 1]), x = 50 + s * between(r, 22, 32), to = 50 - s * between(r, -6, 24)
+  const mid = between(r, 102, 116), l = between(r, 8, 11), wall = 50 + s * 44
+  const h: Draft = {
+    ...blank, tee: v(50 - s * between(r, -14, 26), 147), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    bridges: [{ ...bridge(x, y, wide, between(r, 17, 21)), move: v(to - x, 0), button: 0 }],
+    buttons: [{ c: v(wall, mid - l), to: v(wall, mid + l), r: 2.6 }],
+  }
+  return above(cupAfter(r, h, v(wall, mid + between(r, -5, 5)), USED.button | USED.bridge), y - wide / 2 - 12)
+}
+
 /** Drop extra gimmicks into the free space of a hole. */
 function addExtras(r: Rng, h: Draft): Draft {
   const spinners = [...h.spinners], pads = [...h.pads], walls = [...h.walls]
@@ -854,7 +968,7 @@ function addExtras(r: Rng, h: Draft): Draft {
   return { ...h, spinners, pads, walls }
 }
 
-export const RECIPES = { zigzag, propeller, slingshot, pinball, whisper, sprint, bumpers, pipes, sidewind, volcano, orbit, splash, shutters, frostbite, mousetrap, funfair, stunt, rocket, leapfrog, island, hopscotch, landslide, comet, summit, rapids, crossing, moguls, drawgate, waterslide, windtunnel, icejump, chute, pass, chimney, roundabout, climb, moat, carousel, lakepipe, guard, detour, kickback, dunes, switchyard, railway, viaduct, toboggan, luge, lightswitch, trigger, drawbridge, sandbar, windmill, compass, ferry, snowslide }
+export const RECIPES = { zigzag, propeller, slingshot, pinball, whisper, sprint, bumpers, pipes, sidewind, volcano, orbit, splash, shutters, frostbite, mousetrap, funfair, stunt, rocket, leapfrog, island, hopscotch, landslide, comet, summit, rapids, crossing, moguls, drawgate, waterslide, windtunnel, icejump, chute, pass, chimney, roundabout, climb, moat, carousel, lakepipe, guard, detour, kickback, dunes, switchyard, railway, viaduct, toboggan, luge, lightswitch, trigger, drawbridge, sandbar, windmill, compass, ferry, snowslide, signals, slalom, icebreaker, gondola, bobrun, bunker, glacier, islandhop, flipper }
 export type Style = keyof typeof RECIPES
 
 const FIRST = ['Crooked', 'Lucky', 'Sneaky', 'Wild', 'Sleepy', 'Dizzy', 'Hidden', 'Golden', 'Bouncy', 'Sly', 'Brave', 'Tipsy', 'Swift', 'Quiet', 'Cheeky', 'Grand']
@@ -914,6 +1028,15 @@ const LAST: Record<Style, string[]> = {
   compass: ['Magnet', 'Compass', 'North Pole'],
   ferry: ['Ferry', 'Riverboat', 'Water Taxi'],
   snowslide: ['Snowslide', 'Whiteout', 'Black Ice'],
+  signals: ['Traffic Lights', 'Twin Buttons', 'Railway Points'],
+  slalom: ['Slalom', 'Downhill', 'Piste'],
+  icebreaker: ['Icebreaker', 'Cold Front', 'Pack Ice'],
+  gondola: ['Gondola', 'Cable Car', 'Ski Lift'],
+  bobrun: ['Bob Run', 'Serpent', 'Log Flume'],
+  bunker: ['Bunker', 'Sand Trap', 'Desert Island'],
+  glacier: ['Glacier', 'Fjord', 'Iceberg'],
+  islandhop: ['Island Hop', 'Stopover', 'Archipelago'],
+  flipper: ['Flipper', 'Pinball', 'Tilt'],
   sprint: ['Dash', 'Sprint', 'Arrow', 'Keyhole', 'Express'],
 }
 
