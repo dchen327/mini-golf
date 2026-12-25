@@ -282,7 +282,7 @@ export class Game {
     const time = this.ticks * DT
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
-    const { air, tube, kicks, pressed, gun, ride } = b
+    const { air, tube, kicks, pressed, gun, ride, warped, broken } = b
     step(this.world, b, time, this.hit)
     if (gun && !b.gun) this.fire(gun - 1, time)
     else if (b.air > air) {
@@ -294,6 +294,13 @@ export class Game {
         this.squash = [...this.squash]
         this.squash[i] = 1
       }
+    }
+    if (b.warped && !warped) { sound.portal(); navigator.vibrate?.(15); this.streak = []; this.prev = { x: b.x, y: b.y } }
+    if (b.broken !== broken) {
+      sound.smash()
+      navigator.vibrate?.(35)
+      this.shake = 1.2
+      for (let i = 0; i < 26; i++) this.burst(b.x, b.y, 60, i % 3 ? '#d8f4ff' : '#fff', 1.3)
     }
     if (b.ride > ride) { sound.clank(); navigator.vibrate?.(15) }
     if (b.ride && this.ticks % 5 === 0) { sound.grind(); this.burst(b.x, b.y, 34, this.ticks % 10 ? '#ffd23f' : '#fff', 1.1) }
@@ -441,6 +448,7 @@ export class Game {
     draw.drawMagnets(c, hole, time)
     draw.drawPads(c, hole, time)
     draw.drawTargets(c, hole, time, b, this.tuning.pace)
+    draw.drawPortals(c, hole, time)
     draw.drawCup(c, hole.cup)
 
     this.seen = moving(b) || b.sunk ? null : this.aim
@@ -470,6 +478,7 @@ export class Game {
       if (k < 1) draw.drawBall(c, { x: b.x + (hole.cup.x - b.x) * k, y: b.y + (hole.cup.y - b.y) * k }, 1 - 0.5 * k)
     } else if (b.tube <= 0 && b.air <= 0 && !b.ride) draw.drawBall(c, at, draw.heightScale(hole, at))
 
+    draw.drawPanes(c, hole, b)
     draw.drawSpinners(c, hole, time)
     draw.drawSliders(c, hole, time)
     draw.drawDoors(c, hole, time, this.swing)

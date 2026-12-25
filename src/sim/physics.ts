@@ -60,6 +60,10 @@ export interface Curb { points: Vec[]
 }
 /** Floats on water. Any ball that touches it hops on again. */
 export interface Trampoline { c: Vec; r: number }
+/** A pair of rings. A ball rolling into one comes out of the other, heading the same way at the same speed. */
+export interface Portal { a: Vec; b: Vec; r: number }
+/** Glass. A hard hit smashes through for the rest of the shot, a soft one bounces off. */
+export interface Pane { a: Vec; b: Vec; r: number }
 export interface Hole {
   name: string
   tee: Vec
@@ -88,6 +92,8 @@ export interface Hole {
   traps?: Trap[]
   trampolines?: Trampoline[]
   curbs?: Curb[]
+  portals?: Portal[]
+  panes?: Pane[]
 }
 
 export interface Tuning {
@@ -115,9 +121,12 @@ const PAD_LIMIT = 0.6
 /** No shot can roll forever: grass drags harder after TIRED seconds, and the ball is parked at PARKED. */
 const TIRED = 7
 const PARKED = 10
-export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072, cannon: 262144, grind: 524288, turner: 1048576, trap: 2097152, trampoline: 4194304, curb: 8388608, mirror: 16777216 }
+export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072, cannon: 262144, grind: 524288, turner: 1048576, trap: 2097152, trampoline: 4194304, curb: 8388608, mirror: 16777216, portal: 33554432, pane: 67108864 }
 const KICK = 230
 const MAX_KICKS = 10
+/** Square-on speed that breaks glass, and the share of its speed the ball keeps. */
+const SMASH = 175
+const THROUGH = 0.8
 export const MOUTH = 5
 /** Rolling this near the middle of a cannon loads it: anywhere up against its base. */
 export const LOAD = 8.5
@@ -186,10 +195,15 @@ export interface Ball {
   /** Which grind rail it's on, counting from 1, and how far along. */
   ride: number
   along: number
+  /** Still inside a portal it has just come out of. */
+  warped: boolean
+  /** Panes smashed this shot. */
+  broken: boolean[]
 }
 const NONE: number[] = []
+const WHOLE: boolean[] = []
 export function newBall(p: Vec): Ball {
-  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, fly: 0, gun: 0, kicks: 0, pressed: NONE, lost: false, clear: 0, free: 0, wait: 0, grip: 1, ride: 0, along: 0 }
+  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, fly: 0, gun: 0, kicks: 0, pressed: NONE, lost: false, clear: 0, free: 0, wait: 0, grip: 1, ride: 0, along: 0, warped: false, broken: WHOLE }
 }
 export function moving(b: Ball) { return !b.sunk && !b.lost && (b.vx !== 0 || b.vy !== 0) }
 
@@ -475,6 +489,8 @@ function room(w: World, b: Ball) {
   h.trampolines?.forEach((o) => disc(o.c, o.r))
   h.turners?.forEach((o) => disc(o.c, Math.hypot(o.len, o.w / 2 + RAIL) + RAIL + BALL_R))
   h.pipes?.forEach((o) => disc(o.from, MOUTH))
+  h.portals?.forEach((o) => { disc(o.a, o.r); disc(o.b, o.r) })
+  h.panes?.forEach((o) => bar(o))
   h.buttons?.forEach((o) => bar({ a: o.c, b: o.to ?? o.c, r: o.r }))
   h.gates?.forEach((o) => bar(o, Math.hypot(o.move.x, o.move.y)))
   h.mills?.forEach((m) => seen(Math.max(Math.abs(b.x - m.c.x) - m.half - 8, b.y - m.c.y - 10, m.c.y - m.deep - b.y)))
@@ -634,6 +650,23 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
           return
         }
     }
+    if (!flying && hole.portals) {
+      let inside = false
+      for (const o of hole.portals) {
+        const from = Math.hypot(b.x - o.a.x, b.y - o.a.y) < o.r ? o.a : Math.hypot(b.x - o.b.x, b.y - o.b.y) < o.r ? o.b : null
+        if (!from) continue
+        inside = true
+        if (b.warped) break
+        // Shifted over without turning, so the shot carries on as if nothing happened.
+        const to = from === o.a ? o.b : o.a
+        b.x += to.x - from.x
+        b.y += to.y - from.y
+        b.clear = 0
+        b.used |= USED.portal
+        break
+      }
+      b.warped = inside
+    }
     const push = Math.hypot(px, py)
     if (push) {
       b.vx += px * tuning.pace * tuning.pace * DT
@@ -699,6 +732,17 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
       if (g < 0) strike(g, m.len * m.speed * Math.cos(a), 0)
     }
   }
+  hole.panes?.forEach((o, i) => {
+    if (b.broken[i]) return
+    const g = gap(b, o.a.x, o.a.y, o.b.x, o.b.y, o.r)
+    if (g >= 0) return
+    if (-(b.vx * n.x + b.vy * n.y) < SMASH * tuning.pace) { strike(g, 0, 0); return }
+    b.broken = [...b.broken]
+    b.broken[i] = true
+    b.used |= USED.pane
+    b.vx *= THROUGH
+    b.vy *= THROUGH
+  })
   for (const p of hole.bumpers ?? []) {
     const g = gap(b, p.a.x, p.a.y, p.b.x, p.b.y, p.r)
     if (g >= 0 || !strike(g, 0, 0, 0)) continue

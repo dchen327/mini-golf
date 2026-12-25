@@ -14,12 +14,12 @@ export function rng(seed: number): Rng {
   }
 }
 
-const v = (x: number, y: number): Vec => ({ x, y })
-const between = (r: Rng, a: number, b: number) => a + (b - a) * r()
-const pick = <T>(r: Rng, xs: readonly T[]) => xs[Math.floor(r() * xs.length)]
-const UP = -Math.PI / 2
-type Draft = Omit<Hole, 'name'>
-const blank = { walls: [], spinners: [], pads: [] }
+export const v = (x: number, y: number): Vec => ({ x, y })
+export const between = (r: Rng, a: number, b: number) => a + (b - a) * r()
+export const pick = <T>(r: Rng, xs: readonly T[]) => xs[Math.floor(r() * xs.length)]
+export const UP = -Math.PI / 2
+export type Draft = Omit<Hole, 'name'>
+export const blank = { walls: [], spinners: [], pads: [] }
 
 /** Points down the right wall (top to bottom) or up the left wall, with teeth. */
 interface Tooth { y: number; half: number; tip: number; flat: number }
@@ -27,7 +27,7 @@ function side(x: number, teeth: Tooth[], up: boolean) {
   const pts = teeth.flatMap((t) => [v(x, t.y - t.half), ...(t.flat ? [v(t.tip, t.y - t.flat), v(t.tip, t.y + t.flat)] : [v(t.tip, t.y)]), v(x, t.y + t.half)])
   return up ? pts.reverse() : pts
 }
-function room(r: Rng, left: Tooth[] = [], right: Tooth[] = []): Vec[] {
+export function room(r: Rng, left: Tooth[] = [], right: Tooth[] = []): Vec[] {
   const c = [0, 1, 2, 3].map(() => pick(r, [0, 14, 22]))
   // Sometimes a top corner is a smooth curve, bigger when no tooth is in the way.
   const bend = [left, right].map((teeth) => (r() < 0.35 ? between(r, 20, teeth.length ? 26 : 42) : 0))
@@ -167,7 +167,7 @@ function sprint(r: Rng): Draft {
 }
 
 /** A wall across the course at height y, open at the given gaps. */
-function fence(y: number, gaps: { x: number; half: number }[] = []): Wall[] {
+export function fence(y: number, gaps: { x: number; half: number }[] = []): Wall[] {
   const walls: Wall[] = []
   let x = 5
   for (const g of [...gaps].sort((a, b) => a.x - b.x)) {
@@ -177,7 +177,7 @@ function fence(y: number, gaps: { x: number; half: number }[] = []): Wall[] {
   if (x < 94) walls.push({ a: v(x, y), b: v(95, y), r: 2.5 })
   return walls
 }
-const rad = (deg: number) => (deg * Math.PI) / 180
+export const rad = (deg: number) => (deg * Math.PI) / 180
 const DOWN = Math.PI / 2
 const teeAt = (r: Rng) => v(between(r, 22, 78), 147)
 const cupAt = (r: Rng) => v(between(r, 22, 78), between(r, 20, 30))
@@ -311,10 +311,10 @@ function funfair(r: Rng): Draft {
   return { ...blank, tee: teeAt(r), cup, outline: room(r), walls: fence(y), bumpers: posts, zones, ramps: [{ c: v(x, y + 13), w: 22, h: 13, angle: UP + rad(between(r, -15, 15)) }] }
 }
 
-const lake = (y: number, h: number): Zone => ({ kind: 'water', c: v(50, y), w: 90, h, angle: UP, push: 0 })
-const bridge = (x: number, y: number, over: number, w: number) => ({ c: v(x, y), w, h: over + 6, angle: UP })
+export const lake = (y: number, h: number): Zone => ({ kind: 'water', c: v(50, y), w: 90, h, angle: UP, push: 0 })
+export const bridge = (x: number, y: number, over: number, w: number) => ({ c: v(x, y), w, h: over + 6, angle: UP })
 /** A patch of ground that pushes the ball the way its arrows point. */
-function arrows(x: number, y: number, wide: number, tall: number, angle: number, push: number): Zone {
+export function arrows(x: number, y: number, wide: number, tall: number, angle: number, push: number): Zone {
   const upright = Math.abs(Math.sin(angle)) > 0.5
   return { kind: 'slope', c: v(x, y), w: upright ? wide : tall, h: upright ? tall : wide, angle, push }
 }
@@ -659,7 +659,7 @@ export function openUp(h: Draft, at: () => { x: number; half: number }): Draft {
 }
 
 /** A walled bridge set at an angle, which steers whatever rolls onto it. */
-function walled(x: number, y: number, over: number, w: number, tilt: number) {
+export function walled(x: number, y: number, over: number, w: number, tilt: number) {
   return { c: v(x, y), w, h: (over + 6) / Math.cos(tilt) + w * Math.abs(Math.tan(tilt)), angle: UP + tilt, rails: true }
 }
 
@@ -697,7 +697,7 @@ function viaduct(r: Rng): Draft {
 }
 
 /** An ice slide that leaves `a` heading along `from` and arrives at `b` heading along `to`. */
-function slide(a: Vec, from: number, b: Vec, to: number, w: number): Chute {
+export function slide(a: Vec, from: number, b: Vec, to: number, w: number): Chute {
   const l = apart(a, b) * 0.45, p = v(a.x + Math.cos(from) * l, a.y + Math.sin(from) * l), q = v(b.x - Math.cos(to) * l, b.y - Math.sin(to) * l)
   const mix = (t: number, k: 'x' | 'y') => (1 - t) ** 3 * a[k] + 3 * (1 - t) ** 2 * t * p[k] + 3 * (1 - t) * t * t * q[k] + t ** 3 * b[k]
   return { w, points: Array.from({ length: 17 }, (_, i) => v(mix(i / 16, 'x'), mix(i / 16, 'y'))) }
@@ -937,7 +937,7 @@ function flipper(r: Rng): Draft {
   return above(cupAfter(r, h, v(wall, mid + between(r, -5, 5)), USED.button | USED.bridge), y - wide / 2 - 12)
 }
 
-const ice = (y: number, tall: number): Zone => ({ kind: 'ice', c: v(50, y), w: 90, h: tall, angle: UP, push: 0 })
+export const ice = (y: number, tall: number): Zone => ({ kind: 'ice', c: v(50, y), w: 90, h: tall, angle: UP, push: 0 })
 const sand = (cup: Vec, w: number, h: number): Zone => ({ kind: 'sand', c: v(Math.max(26, Math.min(74, cup.x)), cup.y), w, h, angle: UP, push: 0 })
 /** An ice slide straight up over a lake that bends at the top, starting at `x` on side `s`. */
 function over(r: Rng, x: number, s: number, low: number, top: number): Chute {
@@ -1059,7 +1059,7 @@ function lands(o: Cannon, f = 0, far = 1) {
   const a = o.angle + f * (o.swing ?? 0), d = o.reach * far
   return v(o.c.x + Math.cos(a) * d, o.c.y + Math.sin(a) * d)
 }
-const cannon = (c: Vec, to: Vec, swing = 0, period = 0): Cannon => ({ c, angle: Math.atan2(to.y - c.y, to.x - c.x), reach: apart(c, to), ...(period && { swing, period, phase: 0 }) })
+export const cannon = (c: Vec, to: Vec, swing = 0, period = 0): Cannon => ({ c, angle: Math.atan2(to.y - c.y, to.x - c.x), reach: apart(c, to), ...(period && { swing, period, phase: 0 }) })
 
 /** Bank round a wall into a cannon that lobs you over the river, or take the tilted bridge. */
 function cannonade(r: Rng): Draft {
@@ -1230,7 +1230,7 @@ function serpentine(r: Rng): Draft {
 }
 
 /** A grind rail, sometimes with a full loop part way along. */
-function grind(a: Vec, from: number, b: Vec, to: number, loop = 0): Rail {
+export function grind(a: Vec, from: number, b: Vec, to: number, loop = 0): Rail {
   const { points } = slide(a, from, b, to, 0)
   if (!loop) return { points }
   const p = points[8], t = Math.atan2(points[9].y - points[7].y, points[9].x - points[7].x), turn = Math.sign(loop), big = Math.abs(loop)
@@ -1263,7 +1263,7 @@ function crossover(r: Rng): Draft {
   return above(cupAfter(r, h, pick(r, h.grinds!).points[0], USED.grind), top - 12)
 }
 
-const spin = (r: Rng, x: number, y: number, wide: number, swing: number): Turner => {
+export const spin = (r: Rng, x: number, y: number, wide: number, swing: number): Turner => {
   const w = between(r, 14, 17), len = swing ? (wide / 2 + 5) / Math.cos(swing) + (w / 2) * Math.tan(swing) : wide / 2 + between(r, 8, 11)
   return { c: v(x, y), len, w, angle: swing ? UP : UP + between(r, 0, 3), period: swing ? between(r, 5, 6.5) : between(r, 5.5, 7.5), ...(swing && { swing, phase: 0 }) }
 }
@@ -1315,7 +1315,7 @@ function trampolines(r: Rng): Draft {
 }
 
 /** Part of a circle, in degrees: 180 is its left side, 270 its top. */
-const arc = (c: Vec, big: number, from: number, to: number) => ({ points: Array.from({ length: 25 }, (_, i) => { const a = rad(from + ((to - from) * i) / 24); return v(c.x + Math.cos(a) * big, c.y + Math.sin(a) * big) }) })
+export const arc = (c: Vec, big: number, from: number, to: number) => ({ points: Array.from({ length: 25 }, (_, i) => { const a = rad(from + ((to - from) * i) / 24); return v(c.x + Math.cos(a) * big, c.y + Math.sin(a) * big) }) })
 
 /** Cross on one side and ride a soft wall round to the cup, or cross on the other and bank it in. */
 function wallride(r: Rng): Draft {
@@ -1335,7 +1335,7 @@ function wallride(r: Rng): Draft {
  * whatever leaves p and bounces off it heads for q. `past`: how far beyond q it
  * is, `from` and `to`: how far round it reaches each side, in degrees.
  */
-function echo(p: Vec, q: Vec, past: number, from: number, to: number) {
+export function echo(p: Vec, q: Vec, past: number, from: number, to: number) {
   const half = apart(p, q) / 2, a = half + past, b = Math.sqrt(a * a - half * half), t = Math.atan2(q.y - p.y, q.x - p.x), c = v((p.x + q.x) / 2, (p.y + q.y) / 2)
   return { mirror: true, points: Array.from({ length: 49 }, (_, i) => {
     const k = rad(from + ((to - from) * i) / 48), nx = Math.cos(k) / a, ny = Math.sin(k) / b, l = Math.hypot(nx, ny), out = BALL_R + CURB_R
@@ -1373,7 +1373,7 @@ const [mirage, megaphone, amphitheatre, radar] = [whispers('bridges'), whispers(
 /** A lake with a tilted walled bridge on side `s`, shared by the mixed holes below. */
 const plainWay = (r: Rng, s: number, y: number, wide: number) => walled(50 + s * between(r, 20, 32), y, wide, between(r, 10, 14), rad(between(r, -26, 26)))
 /** A soft wall that takes a ball heading up at `x` and carries it over to the other side. */
-function carry(r: Rng, x: number, s: number, top: number) {
+export function carry(r: Rng, x: number, s: number, top: number) {
   const big = between(r, 18, 28), c = v(x - s * (big - between(r, 4, 10)), top - between(r, 12, 24)), span = between(r, 100, 190)
   return s < 0 ? arc(c, big, 172, 172 + span) : arc(c, big, 8, 8 - span)
 }
@@ -1642,7 +1642,7 @@ export function make(style: Style, seed: number, combo = false): Hole | null {
 }
 
 const loopWalls = (h: Draft): Wall[] => h.outline.map((a, i) => ({ a, b: h.outline[(i + 1) % h.outline.length], r: 0 }))
-const apart = (p: Vec, q: Vec) => Math.hypot(p.x - q.x, p.y - q.y)
+export const apart = (p: Vec, q: Vec) => Math.hypot(p.x - q.x, p.y - q.y)
 const toWall = (p: Vec, list: Wall[]) => Math.min(Infinity, ...list.map(({ a, b, r }) => {
   const ex = b.x - a.x, ey = b.y - a.y, l2 = ex * ex + ey * ey || 1
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.y - a.y) * ey) / l2))
@@ -1652,7 +1652,7 @@ const toWall = (p: Vec, list: Wall[]) => Math.min(Infinity, ...list.map(({ a, b,
 const clearance = (h: Draft, p: Vec) => toWall(p, [...loopWalls(h), ...h.walls])
 
 /** Nothing overlaps: tee and cup have room, and moving parts stay clear of them. */
-function tidy(h: Draft) {
+export function tidy(h: Draft) {
   const loops = loopWalls(h)
   const inside = (p: Vec) => {
     let k = false
@@ -1661,11 +1661,12 @@ function tidy(h: Draft) {
   }
   const built = [...(h.curbs ?? []).flatMap(curbWalls), ...(h.chutes ?? []).flatMap(chuteWalls), ...(h.mills ?? []).flatMap(millWalls)]
   const gates = (h.gates ?? []).flatMap(({ a, b, r, move }: Gate) => [{ a, b, r }, { a: v(a.x + move.x, a.y + move.y), b: v(b.x + move.x, b.y + move.y), r }])
-  const all = [...loops, ...h.walls, ...built]
+  const all = [...loops, ...h.walls, ...built, ...(h.panes ?? [])]
   // Small round things need room for a ball to pass between them.
   const spots = [
     ...(h.bumpers ?? []).map((o) => ({ c: middle(o), r: reach(o) })),
     ...(h.pipes ?? []).flatMap((o) => [{ c: o.from, r: MOUTH }, { c: o.to, r: MOUTH }]),
+    ...(h.portals ?? []).flatMap((o) => [{ c: o.a, r: o.r }, { c: o.b, r: o.r }]),
     ...(h.ramps ?? []).map((o) => ({ c: o.c, r: 7 })),
     ...(h.buttons ?? []).filter((o) => !o.to).map((o) => ({ c: o.c, r: o.r })),
     ...(h.magnets ?? []).map((o) => ({ c: o.c, r: MAGNET_R + 3 })),
@@ -1688,7 +1689,7 @@ function tidy(h: Draft) {
   // Cannons land the ball on the course, whichever way they point.
   for (const o of h.cannons ?? []) for (const f of [-1, 0, 1]) {
     const p = lands(o, f)
-    if (!inside(p) || toWall(p, loops) < 7 || wet(p) || toWall(p, h.walls) < 5 || toWall(lands(o, f, CANNON_RANGE[1]), loops) < 5 || !inside(lands(o, f, CANNON_RANGE[1]))) return false
+    if (!inside(p) || toWall(p, loops) < 7 || (wet(p) && !h.trampolines?.some((q) => apart(q.c, p) < 2)) || toWall(p, h.walls) < 5 || toWall(lands(o, f, CANNON_RANGE[1]), loops) < 5 || !inside(lands(o, f, CANNON_RANGE[1]))) return false
   }
   if (!built.every((w) => inside(w.a) && inside(w.b)) || !gates.every((w) => inside(w.a) && inside(w.b) && toWall(h.cup, [w]) > CUP_R + 1 && toWall(h.tee, [w]) > 10)) return false
   // Slides need room for the ball at both ends, and must not touch each other or the course.

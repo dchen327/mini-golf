@@ -1,0 +1,273 @@
+// npm run blend -- <kind> <seconds>: search for holes that mix two or more
+// ideas, and print the best as JSON. Each kind draws the interesting way first.
+// Its cup goes on the path of a real shot, and that shot has to be forgiving
+// before any time is spent on a plain way beside it.
+import { analyze, loopTime, rateRoutes, sketch, type Route } from '../src/sim/analyze.ts'
+import { type Hole, type Vec, type Wall, DEFAULT_TUNING as T, MILL_SIDE, USED, newWorld, shoot } from '../src/sim/physics.ts'
+import { type Draft, type Rng, UP, arc, arrows, between, blank, bridge, cannon, carry, echo, fence, grind, ice, lake, pick, rad, rng, room, slide, spin, tidy, v, walled } from '../src/sim/recipes.ts'
+
+/** `at`: what the interesting shot aims for first. `must`: everything it has to use. `kind`: what makes it the interesting way. */
+interface Idea { h: Draft; at: Vec; must: number; kind: number; low: number; plain: (r: Rng, hit?: Hit) => Partial<Draft>
+  /** Where the lake or fence is that the plain way has to get past, and which side it goes on. */
+  gate?: { y: number; s: number } }
+/** Where a shot that works crosses the lake or fence, and how far it leans from straight up. */
+interface Hit { x: number; tilt: number }
+const U = USED
+const teeNear = (r: Rng) => v(between(r, 34, 66), 149)
+/** A lake with somewhere to put the plain bridge: tilted with walls, or sailing to and fro. */
+function river(r: Rng, s: number, low = 88, high = 98, thin = 20, thick = 30) {
+  const y = between(r, low, high), wide = between(r, thin, thick)
+  const plain = (q: Rng, hit?: Hit): Partial<Draft> => {
+    if (hit) return q() < 0.2 ? { bridges: [{ ...bridge(hit.x, y, wide, between(q, 15, 18)), move: v(between(q, 5, 8), 0), period: between(q, 5, 7), phase: 0 }] }
+      : { bridges: [walled(hit.x + between(q, -1.5, 1.5), y, wide, between(q, 10.5, 15), Math.max(-0.5, Math.min(0.5, hit.tilt)))] }
+    if (q() < 0.25) return { bridges: [{ ...bridge(50 - s * between(q, 22, 28), y, wide, between(q, 15, 18)), move: v(between(q, 6, 9), 0), period: between(q, 5, 7), phase: 0 }] }
+    return { bridges: [walled(50 - s * between(q, 18, 34), y, wide, between(q, 10.5, 15), rad(between(q, -26, 26)))] }
+  }
+  return { y, wide, low: y + wide / 2, top: y - wide / 2, zone: lake(y, wide), plain, gate: { y, s: -s } }
+}
+const hood = (r: Rng, x: number, y: number, l = between(r, 7, 11)): Wall => ({ a: v(x - l, y), b: v(x + l, y), r: 2.5 })
+const bar = (c: Vec, l: number, a: number) => ({ a: v(c.x - Math.cos(a) * l, c.y - Math.sin(a) * l), b: v(c.x + Math.cos(a) * l, c.y + Math.sin(a) * l) })
+/** A fence with an opening on side `s`, and a plain slot elsewhere. */
+function wall(y: number, x: number, half: number, s: number) {
+  return (r: Rng, hit?: Hit): Partial<Draft> => ({ walls: fence(y, [{ x, half }, { x: hit ? hit.x + between(r, -1.5, 1.5) : 50 - s * between(r, 18, 36), half: between(r, 6, 9) }]) })
+}
+
+const IDEAS = {
+  /** Through a ring by the shore, out of another somewhere else, on past a bumper. */
+  wormhole(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), w = river(r, s), a = v(50 + s * between(r, 16, 32), w.low + between(r, 13, 20)), b = v(50 - s * between(r, 0, 34), w.top - between(r, 14, 30))
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [w.zone], portals: [{ a, b, r: between(r, 7, 8.5) }] }, at: a, must: U.portal, kind: U.portal, low: w.top - 9, plain: w.plain, gate: w.gate }
+  },
+  /** The ring puts the ball down at one end of an ellipse, with the cup at the other. */
+  echoes(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), w = river(r, s, 96, 104, 16, 22), a = v(50 + s * between(r, 14, 30), w.low + between(r, 13, 18)), b = v(50 - s * between(r, 4, 26), w.top - between(r, 13, 18)), q = v(50 + s * between(r, 0, 26), between(r, 32, 50))
+    const h: Draft = { ...blank, tee: teeNear(r), cup: q, outline: room(r), zones: [w.zone], portals: [{ a, b, r: 8 }], curbs: [echo(b, q, between(r, 9, 16), -between(r, 40, 90), between(r, 40, 90))] }
+    return { h, at: a, must: U.portal | U.mirror, kind: U.portal, low: w.top - 9, plain: w.plain, gate: w.gate }
+  },
+  /** One ring on a windy slope: the push you get depends on how fast you came in. */
+  updraft(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), w = river(r, s), a = v(50 + s * between(r, 16, 32), w.low + between(r, 13, 20)), y = w.top - between(r, 30, 42), b = v(50 + s * between(r, -30, 30), y + between(r, -4, 8))
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [w.zone, arrows(50, y, 90, between(r, 26, 36), pick(r, [0, Math.PI]), between(r, 90, 160))], portals: [{ a, b, r: 8 }] }, at: a, must: U.portal | U.slope, kind: U.portal, low: w.top - 9, plain: w.plain, gate: w.gate }
+  },
+  /** The ring drops the ball straight into a cannon. */
+  stargate(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), y = 74, a = v(50 + s * between(r, 14, 30), between(r, 112, 122)), b = v(50 - s * between(r, 14, 30), between(r, 112, 124)), wide = between(r, 24, 32), z = lake(y, wide)
+    const tee = v(50 + s * between(r, 4, 16), 149), t = Math.atan2(a.y - tee.y, a.x - tee.x), d = between(r, 16, 24), c = v(b.x + Math.cos(t) * d, b.y + Math.sin(t) * d)
+    const plain = (q: Rng, hit?: Hit): Partial<Draft> => ({ bridges: [walled(hit?.x ?? 50 + s * between(q, 18, 34), y, wide, between(q, 11, 15), hit?.tilt ?? rad(between(q, -26, 26)))] })
+    return { h: { ...blank, tee, cup: v(0, 0), outline: room(r), zones: [z], portals: [{ a, b, r: 8 }], cannons: [cannon(c, v(50 + s * between(r, -26, 26), y - wide / 2 - between(r, 14, 24)))] }, at: a, must: U.portal | U.cannon, kind: U.cannon, low: y - wide / 2 - 9, plain, gate: { y, s: 0 } }
+  },
+  /** Two pairs of rings: each side comes out on the other. */
+  crossedwires(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), y = between(r, 92, 98), wide = between(r, 24, 32), low = y + wide / 2, top = y - wide / 2
+    const ring = (k: number) => ({ a: v(50 + k * between(r, 18, 30), low + between(r, 13, 19)), b: v(50 - k * between(r, 14, 30), top - between(r, 14, 32)), r: 7 }), one = ring(s)
+    const l = between(r, 7, 12)
+    return { h: { ...blank, tee: v(between(r, 42, 58), 149), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)], portals: [one], bridges: [bridge(50, y, wide, between(r, 9, 11))], walls: [hood(r, 50, top - 16, l)] }, at: one.a, must: U.portal, kind: 0, low: top - 9, plain: () => ({ portals: [one, ring(-s)] }) }
+  },
+  /** A shop window in the fence. Hit it hard enough and you're through. */
+  storefront(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), y = between(r, 86, 104), x = 50 + s * between(r, 6, 26), half = between(r, 12, 16)
+    const h: Draft = { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), panes: [{ a: v(x - half, y), b: v(x + half, y), r: 1.4 }], ...(r() < 0.6 && { hills: [{ c: v(between(r, 26, 74), y - between(r, 28, 40)), r: between(r, 15, 21), push: between(r, 120, 220) }] }) }
+    return { h: { ...h, walls: fence(y, [{ x, half }]) }, at: v(x, y), must: U.pane | (h.hills ? U.slope : 0), kind: U.pane, low: y - 14, plain: wall(y, x, half, s), gate: { y, s: -s } }
+  },
+  /** The cup sits in a glass house, open at the back. */
+  greenhouse(r: Rng): Idea {
+    const cup = v(between(r, 32, 68), between(r, 44, 66)), w = between(r, 14, 18), low = cup.y + between(r, 12, 16), top = cup.y - between(r, 8, 14), lean = between(r, 0, 4)
+    const panes = [{ a: v(cup.x - w, low), b: v(cup.x + w, low), r: 1.4 }, { a: v(cup.x - w - lean, top), b: v(cup.x - w, low), r: 1.4 }, { a: v(cup.x + w + lean, top), b: v(cup.x + w, low), r: 1.4 }]
+    const s = pick(r, [-1, 1]), y = between(r, 100, 112), plain = (q: Rng): Partial<Draft> => ({ walls: [hood(q, 50 + s * between(q, 0, 14), y, between(q, 10, 18))] })
+    return { h: { ...blank, tee: teeNear(r), cup, outline: room(r), panes }, at: v(cup.x, low), must: U.pane, kind: U.pane, low: 90, plain }
+  },
+  /** A slippery run-up to a window. */
+  icebreaker(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), y = between(r, 74, 84), x = 50 + s * between(r, 8, 26), half = between(r, 12, 16)
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [ice(y + 26, 36)], panes: [{ a: v(x - half, y), b: v(x + half, y), r: 1.4 }], bumpers: [{ ...bar(v(between(r, 28, 72), y - between(r, 26, 40)), between(r, 7, 11), rad(between(r, -50, 50))), r: 2.8 }], walls: fence(y, [{ x, half }]) }, at: v(x, y), must: U.pane | U.bumper, kind: U.pane, low: y - 14, plain: wall(y, x, half, s), gate: { y, s: -s } }
+  },
+  /** Fired out of a cannon on to a trampoline, and off that to the shore. */
+  cannonball(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), low = between(r, 104, 110), hop = between(r, 24, 32), c = v(50 + s * between(r, 14, 30), low + between(r, 12, 16)), lean = UP - rad(s * between(r, 0, 26))
+    const reach = between(r, 34, 44), pad = v(c.x + Math.cos(lean) * reach, c.y + Math.sin(lean) * reach), wide = low - pad.y + hop * 0.72, y = low - wide / 2
+    const plain = (q: Rng, hit?: Hit): Partial<Draft> => ({ bridges: [walled(hit?.x ?? 50 - s * between(q, 20, 34), y, wide, between(q, 12, 16), hit?.tilt ?? rad(between(q, -14, 14)))] })
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)], trampolines: [{ c: pad, r: between(r, 9.5, 11) }], cannons: [cannon(c, pad)] }, at: c, must: U.cannon | U.trampoline, kind: U.cannon, low: low - wide - 9, plain, gate: { y, s: -s } }
+  },
+  /** Down a pipe under the lake, out into a kicker. */
+  pinballpipe(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), w = river(r, s), to = v(50 + s * between(r, -10, 26), w.top - between(r, 8, 12)), a = UP + rad(between(r, -30, 30)), d = between(r, 24, 38), from = v(50 + s * between(r, 14, 32), w.low + between(r, 11, 17))
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [w.zone], pipes: [{ from, to, angle: a }], bumpers: [{ ...bar(v(to.x + Math.cos(a) * d, to.y + Math.sin(a) * d), between(r, 8, 12), rad(between(r, 15, 60) * pick(r, [-1, 1]))), r: 2.8 }] }, at: from, must: U.pipe | U.bumper, kind: U.pipe, low: w.top - 9, plain: w.plain, gate: w.gate }
+  },
+  /** Through the windmill into a hollow that gathers the ball. */
+  millvalley(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), y = between(r, 100, 108), half = between(r, 9, 11), x = 50 + s * between(r, 8, 20), deep = between(r, 22, 27), c = v(x - s * between(r, 2, 26), y - deep - between(r, 26, 36))
+    const h: Draft = { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), mills: [{ c: v(x, y), half, deep, len: between(r, 17, 20), arms: 4, speed: between(r, 0.55, 0.8) * pick(r, [-1, 1]), phase: 0 }], hills: [{ c, r: between(r, 20, 27), push: -between(r, 70, 150) }], walls: fence(y - deep / 2, [{ x, half: half + MILL_SIDE - 1 }]) }
+    return { h, at: v(x, y), must: U.mill | U.slope, kind: U.mill, low: y - deep - 8, plain: wall(y - deep / 2, x, half + MILL_SIDE - 1, s), gate: { y: y - deep / 2, s: -s } }
+  },
+  /** A rail that lets go beside a magnet, so your speed sets how far round it swings. */
+  satellite(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), w = river(r, s, 90, 100), a = v(50 + s * between(r, 14, 30), w.low + between(r, 10, 14)), b = v(50 + s * between(r, -14, 24), w.top - 10), c = v(b.x - s * between(r, 14, 24), w.top - between(r, 28, 42))
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [w.zone], grinds: [grind(a, UP + rad(s * between(r, -20, 20)), b, UP + rad(between(r, -25, 25)), r() < 0.4 ? pick(r, [-1, 1]) * between(r, 7, 10) : 0)], magnets: [{ c, r: between(r, 28, 36), push: between(r, 260, 420) }] }, at: a, must: U.grind | U.magnet, kind: U.grind, low: w.top - 12, plain: w.plain, gate: w.gate }
+  },
+  /** The turning bridge lets you off on to ice, past a hill. */
+  skatepark(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), y = between(r, 90, 98), wide = between(r, 20, 26), top = y - wide / 2, t = spin(r, 50 + s * between(r, 6, 16), y, wide, rad(between(r, 14, 22))), deep = between(r, 26, 36)
+    const plain = (q: Rng, hit?: Hit): Partial<Draft> => ({ bridges: [walled(hit?.x ?? 50 - s * between(q, 27, 34), y, wide, between(q, 11, 14), hit?.tilt ?? rad(between(q, -16, 16)))] })
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [lake(y, wide), ice(top - 16 - deep / 2, deep)], turners: [{ ...t, period: between(r, 6.5, 8.5) }], hills: [{ c: v(between(r, 28, 72), top - between(r, 34, 48)), r: between(r, 14, 19), push: between(r, 70, 130) }] }, at: v(t.c.x, y + wide / 2), must: U.turner | U.slope, kind: U.turner, low: top - 16, plain, gate: { y, s: -s } }
+  },
+  /** A one-way door into a soft wall that carries you round. */
+  saloon(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), y = between(r, 100, 110), x = 50 + s * between(r, 6, 22), half = between(r, 10, 13)
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), doors: [{ a: v(x - half, y), b: v(x + half, y), angle: UP }], curbs: [carry(r, x, s, y - 6)], walls: fence(y, [{ x, half }]) }, at: v(x, y), must: U.door | U.curb, kind: U.curb, low: y - 14, plain: wall(y, x, half, s), gate: { y, s: -s } }
+  },
+  /** An ice rink with a goalie sliding across the goal mouth. */
+  penalty(r: Rng): Idea {
+    const cup = v(between(r, 38, 62), between(r, 40, 52)), w = between(r, 17, 22), y = cup.y + between(r, 17, 22), l = between(r, 6, 8), s = pick(r, [-1, 1])
+    const frame: Wall[] = [{ a: v(cup.x - w, y), b: v(cup.x - w, cup.y - 2), r: 2 }, { a: v(cup.x + w, y), b: v(cup.x + w, cup.y - 2), r: 2 }]
+    const plain = (q: Rng): Partial<Draft> => ({ walls: [...frame, hood(q, cup.x + s * between(q, 0, 10), y + between(q, 30, 40), between(q, 8, 15))] })
+    return { h: { ...blank, tee: teeNear(r), cup, outline: room(r), zones: [ice(y + 24, between(r, 22, 34))], walls: frame, sliders: [{ a: v(cup.x - l, y), b: v(cup.x + l, y), r: 2.5, move: v(w - l - 4, 0), period: between(r, 3.4, 4.6), phase: 0 }] }, at: v(cup.x, y), must: U.slider, kind: U.slider, low: 90, plain }
+  },
+  /** Two soft walls in a row: down one side and back up the other. */
+  snake(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), w = river(r, s, 104, 110, 14, 18), big = between(r, 17, 22), x = 50 + s * between(r, 14, 26), c = v(x - s * (big - 4), w.top - between(r, 12, 18)), far = v(c.x - s * between(r, 26, 36), c.y - between(r, 8, 24)), small = between(r, 14, 20)
+    const span = between(r, 90, 130), one = s < 0 ? arc(c, big, 172, 172 + span) : arc(c, big, 8, 8 - span), two = s < 0 ? arc(far, small, 200, 200 - between(r, 90, 170)) : arc(far, small, -20, -20 + between(r, 90, 170))
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [w.zone], curbs: [one, two], bridges: [bridge(x, w.y, w.wide, 15)] }, at: v(x, w.y), must: U.bridge | U.curb, kind: U.curb, low: w.top - 9, plain: (q, hit) => ({ bridges: [bridge(x, w.y, w.wide, 15), ...w.plain(q, hit).bridges!] }), gate: w.gate }
+  },
+  /** Jump on to a side slope that rolls into a hollow. */
+  halfmoon(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), w = river(r, s, 92, 100, 18, 26), ramp = v(50 + s * between(r, 12, 28), w.low + 11), c = v(50 - s * between(r, 0, 24), w.top - between(r, 32, 46))
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [w.zone], ramps: [{ c: ramp, w: 19, h: 12, angle: UP - rad(s * between(r, 0, 28)) }], hills: [{ c, r: between(r, 18, 24), push: -between(r, 90, 170) }, { c: v(c.x + s * between(r, 38, 46), c.y + between(r, -14, 6)), r: between(r, 13, 17), push: between(r, 120, 200) }] }, at: ramp, must: U.jump | U.slope, kind: U.jump, low: w.top - 9, plain: w.plain, gate: w.gate }
+  },
+  /** A soft-sided ice slide into the bell of an ellipse. */
+  trumpet(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), w = river(r, s, 96, 104, 18, 24), a = v(50 + s * between(r, 14, 28), w.low + between(r, 6, 9)), b = v(50 + s * between(r, -8, 20), w.top - between(r, 6, 9)), q = v(b.x - s * between(r, 14, 34), between(r, 36, 56))
+    return { h: { ...blank, tee: teeNear(r), cup: q, outline: room(r), zones: [w.zone], chutes: [{ ...slide(a, UP, b, UP + rad(s * between(r, -30, 30)), between(r, 13, 16)), soft: true }], curbs: [echo(v(b.x, b.y - 4), q, between(r, 9, 16), -between(r, 40, 90), between(r, 40, 90))] }, at: v(a.x, a.y - 2), must: U.chute | U.mirror, kind: U.chute, low: w.top - 9, plain: w.plain, gate: w.gate }
+  },
+  /** Trapdoors in time with a sliding block on the far shore. */
+  heist(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), w = river(r, s, 94, 102, 18, 24), x = 50 + s * between(r, 12, 24), period = between(r, 4, 5), y = w.top - between(r, 18, 28), l = between(r, 7, 10), k = between(r, 8, 13)
+    return { h: { ...blank, tee: teeNear(r), cup: v(0, 0), outline: room(r), zones: [w.zone], traps: [{ ...bridge(x, w.y, w.wide, between(r, 18, 23)), period, phase: 0 }], sliders: [{ a: v(x - l, y), b: v(x + l, y), r: 2.5, move: v(k, 0), period, phase: between(r, 0, 6) }] }, at: v(x, w.y), must: U.trap | U.slider, kind: U.trap, low: y - 8, plain: w.plain, gate: w.gate }
+  },
+  /** Bounce off a kicker into the ring on the wall side. */
+  bankheist(r: Rng): Idea {
+    const s = pick(r, [-1, 1]), w = river(r, s), k = v(50 + s * between(r, 26, 36), w.low + between(r, 12, 26)), a = v(50 + s * between(r, -10, 8), w.low + between(r, 12, 18)), b = v(50 + s * between(r, -28, 28), w.top - between(r, 14, 32))
+    const tee = teeNear(r), i = Math.atan2(k.y - tee.y, k.x - tee.x), o = Math.atan2(a.y - k.y, a.x - k.x), nx = Math.cos(o) - Math.cos(i), ny = Math.sin(o) - Math.sin(i), face = Math.atan2(ny, nx) + Math.PI / 2
+    return { h: { ...blank, tee, cup: v(0, 0), outline: room(r), zones: [w.zone], bumpers: [{ ...bar(k, between(r, 6, 8), face), r: 2.8 }], portals: [{ a, b, r: 8.5 }] }, at: k, must: U.portal, kind: U.portal, low: w.top - 9, plain: w.plain, gate: w.gate }
+  },
+}
+type Kind = keyof typeof IDEAS
+
+/** How often a decent player sinks one particular shot. */
+const chance = (hole: Hole, angle: number, power: number) => rateRoutes(hole, T, [{ cells: 9, angle: 0, power: 0, bounces: 0, best: { angle, power }, odds: 1 }], 1)[0]
+
+/** Put the cup on the path of a shot at the interesting part, wherever a slightly wrong shot still goes in most. */
+function place(r: Rng, idea: Idea): { hole: Hole; route: Route } | null {
+  const { h, at, must } = idea, fixed = h.cup.x > 0, aim = Math.atan2(at.y - h.tee.y, at.x - h.tee.x), loop = loopTime({ name: '', ...h })
+  let best: { hole: Hole; route: Route } | null = null
+  const world = newWorld({ ...h, name: '', cup: v(-99, -99) }, T)
+  for (let k = 0; k < (fixed ? 10 : 14); k++) {
+    const angle = aim + between(r, -0.07, 0.07), power = between(r, 0.45, 1)
+    if (fixed) {
+      const hole = { name: '', ...h }
+      if (!shoot(newWorld(hole, T), h.tee, angle, power, loop * r()).sunk) continue
+      const route = chance(hole, angle, power)
+      if ((route.used & must) === must && (!best || route.chance > best.route.chance)) best = { hole, route }
+      continue
+    }
+    const spots: Vec[] = [], slow = between(r, 45, 130)
+    shoot(world, h.tee, angle, power, loop * r(), (b) => { if (!spots.length && (b.used & must) === must && b.air <= 0 && b.tube <= 0 && !b.ride && b.bounces <= 3 && b.y < idea.low && Math.hypot(b.vx, b.vy) < slow) spots.push(v(b.x, b.y)) })
+    if (!spots.length || !tidy({ ...h, cup: spots[0] })) continue
+    const hole = { ...h, name: '', cup: spots[0] }, route = chance(hole, angle, power)
+    if ((route.used & must) === must && (!best || route.chance > best.route.chance)) best = { hole, route }
+  }
+  return best && best.route.chance >= 0.68 ? best : null
+}
+
+const share = (hole: Hole) => {
+  const w = newWorld(hole, T), loop = loopTime(hole), phases = loop ? 3 : 1
+  let wins = 0, shots = 0
+  for (let f = 0; f < phases; f++) for (let a = 0; a < 180; a++) for (let p = 0.3; p <= 1; p += 0.05) { shots++; if (shoot(w, hole.tee, a * rad(2), p, (loop * f) / phases).sunk) wins++ }
+  return (wins / shots) * 100
+}
+const onCourse = (h: Draft) => (h.bridges ?? []).every((b) => { const e = (Math.abs(Math.cos(b.angle)) * b.h + Math.abs(Math.sin(b.angle)) * b.w) / 2 + Math.abs(b.move?.x ?? 0); return b.c.x - e > 7 && b.c.x + e < 93 })
+
+export interface Found { hole: Hole; special: number; plain: number; share: number; note: string }
+/** Things that change where the ball is heading. */
+const BENDS = U.pad | U.bumper | U.pipe | U.jump | U.slope | U.chute | U.magnet | U.cannon | U.grind | U.turner | U.trampoline | U.curb | U.mirror | U.slider | U.mill | U.trap
+/** Hold a finished hole to the targets in docs/levels.md. */
+function judge(hole: Hole, { kind, must }: Idea, fine: boolean): Omit<Found, 'hole'> | string {
+  const loop = loopTime(hole)
+  const map = fine ? analyze(hole, T, loop ? 5 : 1) : sketch(hole, T, loop ? 4 : 1, { angles: 360, powers: 25 })
+  const routes = rateRoutes(hole, T, map.ways, 14)
+  const w = newWorld(hole, T)
+  const side = (r: Route) => { let x = 0; shoot(w, hole.tee, r.best.angle, r.best.power, r.start + loop, (b) => { if (!x && b.used & must) x = b.x }); return x > 50 }
+  const special = kind ? routes.filter((r) => r.used & kind) : routes.filter((r) => r.used & must && !side(r)), others = routes.filter((r) => !special.includes(r) && (kind || r.used & must))
+  const most = (list: Route[]) => Math.max(0, ...list.map((r) => r.chance)), easy = (list: Route[]) => most(list.filter((r) => r.bounces <= 2))
+  const a = easy(special), b = easy(others)
+  if (a < 0.76) return 'special'
+  if (b < 0.58) return 'plain'
+  if (kind && (most(others) > 0.82 || most(others) > a + 0.03)) return 'plain easy'
+  // Rings and glass don't bend the shot, so a straight line through them is still a straight shot.
+  if (routes.some((r) => !r.bounces && r.chance > 0.6 && !(r.used & BENDS))) return 'straight'
+  // Getting to the interesting part isn't enough: power has to matter too.
+  for (const r of special.filter((x) => x.chance > 0.55).slice(0, 4)) {
+    let on = 0, sunk = 0
+    for (let p = 0.2; p <= 1; p += 0.04) { const shot = shoot(w, hole.tee, r.best.angle, p, r.start + loop); if ((shot.ball.used & must) === must) { on++; if (shot.sunk) sunk++ } }
+    if (on > 4 && sunk > on * 0.6) return 'any power'
+  }
+  const all = share(hole)
+  if (all < 0.35 || all > 2.8) return 'share'
+  const top = [...special].sort((x, y) => y.chance - x.chance)[0], next = [...others].sort((x, y) => y.chance - x.chance)[0]
+  return { special: a, plain: b, share: all, note: `special ${Math.round(a * 100)}/${top.bounces}b, plain ${Math.round(b * 100)}/${next.bounces}b, share ${all.toFixed(1)}%` }
+}
+
+/** The hole without its interesting way. */
+function bare(hole: Hole, kind: number): Hole {
+  return {
+    ...hole, portals: undefined, cannons: undefined, ramps: undefined, trampolines: undefined, pipes: undefined, grinds: undefined, chutes: undefined, turners: undefined, traps: undefined,
+    ...(kind === U.pane && { panes: undefined, walls: [...hole.walls, ...(hole.panes ?? []).map((o) => ({ a: o.a, b: o.b, r: o.r }))] }),
+  }
+}
+const rated = (hole: Hole, phases = 3, most = 8) => rateRoutes(hole, T, sketch(hole, T, loopTime(hole) ? phases : 1, { angles: 360, powers: 25 }).ways, most)
+/** Is the plain way a fair choice on its own? Quicker than testing the whole hole. */
+function plainWorks(hole: Hole, kind: number) {
+  const list = rated(bare(hole, kind))
+  return list.some((r) => r.bounces <= 2 && r.chance >= 0.58) && list[0].chance <= 0.86
+}
+/** Take the lake or fence away, and see where shots with a bounce or two would cross it. */
+function crossings(hole: Hole, { kind, gate }: Idea): Hit[] {
+  if (!gate) return []
+  const open: Hole = { ...bare(hole, 0), panes: undefined, walls: [], mills: undefined, doors: undefined, bridges: undefined, zones: hole.zones?.filter((z) => z.kind !== 'water') }, w = newWorld(open, T)
+  if (!kind) return []
+  return rated(open, 2, 16).filter((r) => r.bounces >= 1 && r.bounces <= 2 && r.chance >= 0.62).flatMap((r) => {
+    let was: Vec = hole.tee, hit: Hit | null = null
+    shoot(w, hole.tee, r.best.angle, r.best.power, r.start, (b) => {
+      if (!hit && was.y > gate.y && b.y <= gate.y) hit = { x: b.x, tilt: Math.atan2(b.x - was.x, was.y - b.y) }
+      was = v(b.x, b.y)
+    })
+    const h = hit as Hit | null
+    return h && Math.abs(h.tilt) < 0.75 && (h.x - 50) * gate.s >= (gate.s ? 5 : 0) ? [h] : []
+  })
+}
+
+const [kind, seconds = '40', start = '1'] = process.argv.slice(2) as [Kind, string?, string?]
+const until = Date.now() + +seconds * 1000, found: Found[] = [], why: Record<string, number> = {}
+const miss = (reason: string) => { why[reason] = (why[reason] ?? 0) + 1 }
+let drawn = 0
+for (let seed = +start * 1_000_000; Date.now() < until; seed++) {
+  const r = rng(seed), idea = IDEAS[kind](r)
+  drawn++
+  const { h } = idea
+  if (!tidy(h.cup.x ? h : { ...h, cup: v(50, 30) }) && (h.cup.x || !tidy({ ...h, cup: v(26, 44) }) && !tidy({ ...h, cup: v(74, 44) }))) { miss('untidy'); continue }
+  const spot = place(r, idea)
+  if (!spot) { miss('interesting way'); continue }
+  const hits = crossings(spot.hole, idea)
+  if (idea.gate && !hits.length) { miss('no plain line'); continue }
+  for (let k = 0; k < (hits.length ? Math.min(12, hits.length * 4) : 6) && Date.now() < until; k++) {
+    const hole: Hole = { ...spot.hole, ...idea.plain(r, hits[k % hits.length]) }
+    if (!onCourse(hole) || !tidy(hole)) { miss('no room'); continue }
+    if (idea.kind && !plainWorks(hole, idea.kind)) { miss('plain alone'); continue }
+    let verdict = judge(hole, idea, false)
+    if (typeof verdict !== 'string') verdict = judge(hole, idea, true)
+    if (typeof verdict === 'string') { miss(verdict); if (verdict === 'special') break; continue }
+    found.push({ hole, ...verdict })
+    break
+  }
+}
+found.sort((a, b) => b.special - Math.abs(b.plain - 0.68) - (a.special - Math.abs(a.plain - 0.68)))
+console.log(JSON.stringify({ kind, drawn, why, passed: found.length, best: found.slice(0, 5) }))

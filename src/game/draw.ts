@@ -458,12 +458,17 @@ export function drawStreak(c: Ctx, points: Vec[]) {
   }
 }
 
+/** A ball's path. It lifts off the page where a portal moved the ball. */
+function trace(c: Ctx, points: Vec[]) {
+  points.forEach((p, i) => (i && Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) < 13 ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)))
+}
+
 /** Where the last tee shot went. */
 /** `bold` for looking back at a winning shot. */
 export function drawGhost(c: Ctx, points: Vec[], bold = false) {
   if (points.length < 2) return
   c.beginPath()
-  points.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)))
+  trace(c, points)
   c.setLineDash([0.1, 3])
   c.lineWidth = bold ? 1.4 : 1
   c.strokeStyle = bold ? '#fff' : 'rgba(255,255,255,0.6)'
@@ -475,7 +480,7 @@ export function drawGhost(c: Ctx, points: Vec[], bold = false) {
 export function drawPaths(c: Ctx, paths: Vec[][]) {
   paths.forEach((points, i) => {
     c.beginPath()
-    points.forEach((p, k) => (k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)))
+    trace(c, points)
     for (const [width, color] of [[1.4, 'rgba(13,36,80,0.4)'], [0.8, ['#ff7ac0', '#ffa03a', '#b98cff'][i % 3]]] as const) {
       c.lineWidth = width
       c.strokeStyle = color
@@ -663,6 +668,46 @@ export function drawGates(c: Ctx, hole: Hole, b: Ball) {
     line(c, p, q, o.r * 2, side, 1.4)
     line(c, p, q, o.r * 2, color)
   }
+}
+
+const PORTALS = [['#12c9e8', '#0a4a7a'], ['#ff9a2e', '#8a3a10']]
+/** Swirling rings. Two of the same colour are joined. */
+export function drawPortals(c: Ctx, hole: Hole, time: number) {
+  hole.portals?.forEach((o, i) => {
+    const [color, deep] = PORTALS[i % PORTALS.length]
+    for (const at of [o.a, o.b]) {
+      const disc = (r: number, fill: string) => { c.beginPath(); c.arc(at.x, at.y, r, 0, 7); c.fillStyle = fill; c.fill() }
+      disc(o.r + 1.2, '#fff')
+      disc(o.r, deep)
+      c.lineWidth = 1.5
+      c.strokeStyle = color
+      for (let k = 0; k < 3; k++) {
+        const turn = time * 2.2 + (k * Math.PI * 2) / 3
+        c.beginPath()
+        for (let j = 0; j <= 14; j++) { const r = (o.r - 0.8) * (1 - j / 16), a = turn + j * 0.22; c.lineTo(at.x + Math.cos(a) * r, at.y + Math.sin(a) * r) }
+        c.stroke()
+      }
+      c.beginPath()
+      c.arc(at.x, at.y, o.r, 0, 7)
+      c.stroke()
+    }
+  })
+}
+
+/** Glass, until this shot smashes it. */
+export function drawPanes(c: Ctx, hole: Hole, b: Ball) {
+  hole.panes?.forEach((o, i) => {
+    const dx = o.b.x - o.a.x, dy = o.b.y - o.a.y, l = Math.hypot(dx, dy), on = (d: number, off = 0) => ({ x: o.a.x + (dx * d) / l - (dy / l) * off, y: o.a.y + (dy * d) / l + (dx / l) * off })
+    if (b.broken[i]) {
+      for (let k = 0; k < l; k += 3.1) if (k < 5 || k > l - 5) line(c, on(k, -0.6), on(k + 1.6, 0.7), 0.8, 'rgba(216,244,255,0.9)')
+    } else {
+      line(c, o.a, o.b, o.r * 2, 'rgba(20,80,20,0.25)', 2)
+      line(c, o.a, o.b, o.r * 2, '#8fdcf5')
+      line(c, o.a, o.b, o.r * 1.1, '#dff7ff')
+      for (let k = 4; k < l - 3; k += 8) line(c, on(k, 1), on(k + 2, -1), 0.7, '#fff')
+    }
+    for (const p of [o.a, o.b]) { c.beginPath(); c.arc(p.x, p.y, o.r + 0.6, 0, 7); c.fillStyle = CREAM; c.fill() }
+  })
 }
 
 /** Rings close in on a magnet to show it pulls. */
