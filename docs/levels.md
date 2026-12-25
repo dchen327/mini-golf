@@ -36,6 +36,10 @@ The first 10 holes with records, ponds and bricks (25 December 2026) got eight 5
 
 Both 4s ended on a sticky curved wall. That's too few to be sure, but it steers for you, so there's less to picture. Use it sparingly.
 
+## Sharing the batch out
+
+The user asked for no lean toward any obstacle, new or old. So each way across appears once, each finish about as often as the others, and everything the code can make is in the draw.
+
 ## Targets
 
 "Chance" is how often a decent player sinks a shot they picked (`rateRoutes` in `src/sim/analyze.ts`).
