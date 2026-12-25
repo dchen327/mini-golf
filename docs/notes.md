@@ -4,13 +4,12 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 25 December 2026: ten holes changed from feedback are in New, waiting for new ratings. Cheeky Velodrome, Sleepy Whispering Wall, Cheeky Sonar and Grand Plank Walk got 5 stars and moved to the favorites and the public site.
-- Four new holes from `npm run generate -- mixtape` are in New too: Brave Zipline (rail and slope), Tipsy Pogo (lily pads, hill, moving bridge), Sleepy Moon Landing (jump and magnet), Lucky Guardhouse (sliding block and sticky wall).
+- 25 December 2026: every hole rated so far in this round got 4 or 5 stars and is on the public site. Only Dizzy Icebound is still unrated. The next step is a new batch.
 - Still without a good layout: `pipeline` (pipe into a sticky wall), `millpond` (windmill into a sticky wall), `ricochet` (cannon into a bumper), `toboggans` (sticky slide into a bumper). The interesting route fails before any bridge is tried, so change those recipes rather than searching longer.
 
 ## Decisions
 
-- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). Once a cannon hole gets 4 stars, the best one goes first and another goes among the favorites.
+- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). Tipsy Big Bang always comes first (`OPENER` in `src/App.tsx`), because the user wanted a cannon as the first level. Swift Bombardier, the other cannon, is shuffled in.
 - Both cannons load when the ball gets near the base (`LOAD`), with no black circle.
 - With winning shots showing, a nearly right pull snaps to the closest winner, and letting go plays the shot that was on screen. Normal play never snaps.
 - Trapdoors wobble gently before they open.
