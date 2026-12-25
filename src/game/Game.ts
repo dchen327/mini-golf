@@ -49,7 +49,7 @@ export class Game {
   private world: World
   private ball: Ball
   private prev: Vec
-  /** How far the ball is drawn from where it really is. A ball that lands on top of a wall is pushed off it at once, so this lets it be seen sliding off. */
+  /** How far the ball is drawn from where it really is. A ball that lands on top of a wall is pushed off it at once, and a rail pulls one in from the edge of its ring, so this lets it be seen sliding across. */
   private slip: Vec = { x: 0, y: 0 }
   private ticks = 0
   private leftover = 0
@@ -313,7 +313,7 @@ export class Game {
     step(this.world, b, time, this.hit)
     this.slip.x *= SLIP
     this.slip.y *= SLIP
-    if (tube <= 0 && b.tube <= 0 && !ride && !b.ride && b.warped === warped) {
+    if (tube <= 0 && b.tube <= 0 && b.warped === warped) {
       const dx = b.x - this.prev.x - b.vx * DT, dy = b.y - this.prev.y - b.vy * DT
       if (Math.hypot(b.x - this.prev.x, b.y - this.prev.y) > Math.max(speed, Math.hypot(b.vx, b.vy)) * DT + 1) {
         this.slip.x -= dx

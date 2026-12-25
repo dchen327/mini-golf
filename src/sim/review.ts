@@ -37,7 +37,7 @@ function split(a: Vec[], usedA: number, b: Vec[], usedB: number) {
 
 /** The first cannon or rail a path goes into. Different ways into the same one are really one way in. */
 function via(hole: Hole, path: Vec[]) {
-  const mouths = [...(hole.cannons ?? []).map((o) => ({ c: o.c, r: MOUTH })), ...(hole.grinds ?? []).map((o) => ({ c: o.points[0], r: CATCH }))]
+  const mouths = [...(hole.cannons ?? []).map((o) => ({ c: o.c, r: MOUTH })), ...(hole.grinds ?? []).map((o) => ({ c: o.points[0], r: o.mouth ?? CATCH }))]
   for (const p of path) {
     const i = mouths.findIndex((m) => Math.hypot(p.x - m.c.x, p.y - m.c.y) < m.r)
     if (i >= 0) return i

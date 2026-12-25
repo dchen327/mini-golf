@@ -1,5 +1,5 @@
 // Canvas drawing. Everything here is in course units; Game sets the transform.
-import { type Wrecker, POST_R, wreckerAt, type Pane, type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
+import { type Wrecker, POST_R, wreckerAt, type Pane, type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, CATCH, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
 import { type AceMap, angleAt, powerAt } from '../sim/analyze.ts'
 
 export const COURSE_W = 100
@@ -127,6 +127,21 @@ function drawGround(c: Ctx, hole: Hole) {
     line(c, w.a, w.b, w.r * 2 + 0.6, CREAM)
   }
   for (const h of hole.hills ?? []) drawHill(c, h)
+  // A ring at the start of each rail, as big as the area it catches the ball in.
+  for (const { points: [p, q], mouth = CATCH } of hole.grinds ?? []) {
+    c.beginPath()
+    c.arc(p.x, p.y, mouth, 0, 7)
+    c.fillStyle = 'rgba(164,91,224,0.32)'
+    c.fill()
+    c.lineWidth = 1
+    c.strokeStyle = '#a45be0'
+    c.stroke()
+    c.save()
+    c.translate(p.x, p.y)
+    c.rotate(Math.atan2(q.y - p.y, q.x - p.x))
+    chevron(c, -mouth * 0.5, 0, 2.4, 1.2, '#fff')
+    c.restore()
+  }
   for (const o of hole.chutes ?? []) {
     const lane = new Path2D()
     o.points.forEach((p) => lane.lineTo(p.x, p.y))

@@ -50,7 +50,9 @@ export interface Magnet { c: Vec; r: number; push: number }
 /** Fires a ball that rolls in, over everything, to land about `reach` away: further the faster it came in. Swings `swing` either side of `angle` if it has a period. */
 export interface Cannon { c: Vec; angle: number; reach: number; swing?: number; period?: number; phase?: number }
 /** Catches a ball rolling into its first point and carries it to the last over everything, at the speed it came in. */
-export interface Rail { points: Vec[] }
+export interface Rail { points: Vec[]
+  /** How far from its first point it catches a ball, if not the usual `CATCH`. */
+  mouth?: number }
 /** A walled bridge on a pivot, `len` from middle to end. Swings `swing` either side of `angle`, or else keeps turning, half a turn each `period`. */
 export interface Turner { c: Vec; len: number; w: number; angle: number; period: number; swing?: number; phase?: number }
 /** Planks over water that are only shut for part of each `period`. */
@@ -522,7 +524,7 @@ function room(w: World, b: Ball) {
   h.hills?.forEach((o) => disc(o.c, o.r))
   h.magnets?.forEach((o) => disc(o.c, o.r))
   h.cannons?.forEach((o) => disc(o.c, LOAD))
-  h.grinds?.forEach((o) => disc(o.points[0], CATCH))
+  h.grinds?.forEach((o) => disc(o.points[0], o.mouth ?? CATCH))
   h.trampolines?.forEach((o) => disc(o.c, o.r))
   h.discs?.forEach((o) => disc(o.c, o.r))
   h.turners?.forEach((o) => disc(o.c, Math.hypot(o.len, o.w / 2 + RAIL) + RAIL + BALL_R))
@@ -688,8 +690,8 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
           b.air = b.fly = AIR_TIME / tuning.pace
           b.used |= USED.jump
         }
-      for (const [i, { points: [p, q] }] of hole.grinds?.entries() ?? [])
-        if (Math.hypot(b.x - p.x, b.y - p.y) < CATCH && speed > 40 * tuning.pace && b.vx * (q.x - p.x) + b.vy * (q.y - p.y) > 0.64 * speed * Math.hypot(q.x - p.x, q.y - p.y)) {
+      for (const [i, { points: [p, q], mouth = CATCH }] of hole.grinds?.entries() ?? [])
+        if (Math.hypot(b.x - p.x, b.y - p.y) < mouth && speed > 40 * tuning.pace && b.vx * (q.x - p.x) + b.vy * (q.y - p.y) > 0.64 * speed * Math.hypot(q.x - p.x, q.y - p.y)) {
           b.ride = i + 1
           b.along = 0
           b.used |= USED.grind
