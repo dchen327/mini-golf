@@ -7,20 +7,22 @@ import kept from '../ratings.json'
 
 type Rating = 'like' | 'dislike'
 const RATINGS = 'mini-golf-ratings'
-/** Holes reworked since they were rated, so they need a fresh opinion. Change the date with the list. */
-const REWORKED = { on: '2026-12-24', holes: ['Dizzy Comet', 'Golden River', 'Bouncy Backflip', 'Dizzy Mudslide', 'Quiet Lookout'] }
+/** Holes reworked since they were rated, so they need a fresh opinion. Raise the number after another rework. */
+const REWORKED: Record<string, number> = { 'Dizzy Comet': 1, 'Golden River': 1, 'Bouncy Backflip': 1, 'Dizzy Mudslide': 1, 'Quiet Lookout': 1, 'Dizzy Gorge': 2, 'Swift Bumpers': 1 }
+const FIRST_FIVE = ['Dizzy Comet', 'Golden River', 'Bouncy Backflip', 'Dizzy Mudslide', 'Quiet Lookout']
 
 /** Ratings made in this browser, or the project's own if there are none. */
 function savedRatings(): Record<string, Rating> {
   try {
     const mine = JSON.parse(localStorage.getItem(RATINGS) ?? 'null') as Record<string, Rating> | null
-    if (localStorage.getItem(`${RATINGS}-reworked`) !== REWORKED.on) {
-      if (mine) {
-        for (const name of REWORKED.holes) delete mine[name]
-        localStorage.setItem(RATINGS, JSON.stringify(mine))
-      }
-      localStorage.setItem(`${RATINGS}-reworked`, REWORKED.on)
+    const note = localStorage.getItem(`${RATINGS}-reworked`)
+    // The first version of this note was just a date, covering five holes.
+    const seen: Record<string, number> = note === '2026-12-24' ? Object.fromEntries(FIRST_FIVE.map((n) => [n, 1])) : JSON.parse(note ?? '{}')
+    if (mine) {
+      for (const [name, version] of Object.entries(REWORKED)) if ((seen[name] ?? 0) < version) delete mine[name]
+      localStorage.setItem(RATINGS, JSON.stringify(mine))
     }
+    localStorage.setItem(`${RATINGS}-reworked`, JSON.stringify(REWORKED))
     return mine ?? (kept as Record<string, Rating>)
   } catch { return kept as Record<string, Rating> }
 }
