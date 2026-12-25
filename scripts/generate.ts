@@ -23,12 +23,16 @@ const PLANS: Record<string, { sets: number; combo: boolean; styles: [Style, numb
     sets: 1, combo: false,
     styles: [['rapids', 8], ['crossing', 10], ['drawgate', 16], ['rocket', 8], ['moguls', 8], ['waterslide', 10], ['windtunnel', 16], ['icejump', 8], ['pass', 10], ['chute', 10], ['leapfrog', 16], ['hopscotch', 14]],
   },
-  ramps: { sets: 1, combo: false, styles: [['island', 8], ['stunt', 40], ['leapfrog', 16], ['rocket', 14], ['hopscotch', 8]] },
+  tour: {
+    sets: 1, combo: false,
+    styles: [['moat', 20], ['chimney', 12], ['guard', 20], ['kickback', 12], ['roundabout', 10], ['climb', 16], ['lakepipe', 12], ['detour', 10], ['carousel', 18], ['dunes', 12]],
+  },
+  ramps: { sets: 1, combo: false, styles: [['moat', 20], ['stunt', 40], ['leapfrog', 16], ['rocket', 14], ['hopscotch', 8]] },
 }
-/** What the safest route has to use in some styles. Apart from the stunt's bumpers, no fair route may skip it. */
-const NEEDED: Partial<Record<Style, number>> = { bumpers: USED.bumper, landslide: USED.jump | USED.slope, comet: USED.jump | USED.slope, summit: USED.jump | USED.slope, stunt: USED.jump | USED.bumper, rocket: USED.jump | USED.slope, waterslide: USED.pipe | USED.slope, crossing: USED.bridge, pass: USED.bridge, icejump: USED.jump, rapids: USED.slope, moguls: USED.slope, island: USED.jump }
+/** What fair routes have to use in some styles. Holes with a jump or a lone pipe also need a way that skips it. */
+const NEEDED: Partial<Record<Style, number>> = { chimney: USED.pipe | USED.slope, roundabout: USED.slope, climb: USED.slope, carousel: USED.ground, lakepipe: USED.jump | USED.pipe, detour: USED.bridge, kickback: USED.bumper, bumpers: USED.bumper, landslide: USED.jump | USED.slope, comet: USED.jump | USED.slope, summit: USED.jump | USED.slope, stunt: USED.jump | USED.bumper, rocket: USED.jump | USED.slope, waterslide: USED.pipe | USED.slope, crossing: USED.bridge, pass: USED.bridge, icejump: USED.jump, rapids: USED.slope, moguls: USED.slope, island: USED.jump }
 /** Styles where jumping and staying on the ground both have to be fair choices. */
-const CHOICE: Style[] = ['leapfrog', 'hopscotch', 'drawgate']
+const CHOICE: Style[] = ['leapfrog', 'hopscotch', 'drawgate', 'moat', 'guard', 'dunes']
 const [planName = 'combo', only] = process.argv.slice(2) as [string?, Style?]
 const plan = PLANS[planName]
 const KEEP = Math.max(3, plan.sets)
@@ -63,13 +67,15 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
   const quick = quickShare(hole)
   if (quick < 0.002 || quick > 0.07) return null
   const m = analyze(hole, DEFAULT_TUNING, loopTime(hole) ? 5 : 1, GRID)
-  const fair = rateRoutes(hole, DEFAULT_TUNING, m.ways, CHOICE.includes(style) ? 14 : 8).filter((r) => r.chance >= FAIR)
+  const fair = rateRoutes(hole, DEFAULT_TUNING, m.ways, hole.ramps || hole.pipes ? 14 : 8).filter((r) => r.chance >= FAIR)
   if (!fair.length || (hole.spinners.some((s) => s.arms > 2) && fair[0].chance < 0.7)) return null
   // No reliable route may skip everything, and every kind of gimmick must matter.
-  if (CHOICE.includes(style)) {
-    if (new Set(fair.map((r) => r.used & USED.jump)).size < 2) return null
-    // A straight roll across the bridges would make the ramps pointless.
-    if (style === 'hopscotch' && fair.some((r) => !r.bounces)) return null
+  // A jump, or a lone pipe, is never the only way through.
+  const shortcut = USED.jump | (hole.pipes?.length === 1 ? USED.pipe : 0), choice = CHOICE.includes(style) || !!hole.ramps || hole.pipes?.length === 1
+  if (choice) {
+    if (new Set(fair.map((r) => !(r.used & shortcut))).size < 2) return null
+    // An easy straight roll would make the ramp pointless.
+    if (fair.some((r) => !(r.used & shortcut) && !r.bounces && r.chance > 0.9)) return null
   } else if (fair.some((r) => !r.used)) return null
   // Every pipe has to be a real option, even with the others closed.
   const pipes = hole.pipes ?? []
@@ -77,8 +83,8 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
     const only = { ...hole, pipes: [p] }
     return rateRoutes(only, DEFAULT_TUNING, analyze(only, DEFAULT_TUNING, 1, GRID).ways, 4).some((r) => r.chance >= FAIR)
   })) return null
-  const needed = NEEDED[style] ?? 0, always = style === 'stunt' ? USED.jump : needed
-  if ((fair[0].used & needed) !== needed || fair.some((r) => (r.used & always) !== always)) return null
+  const needed = NEEDED[style] ?? 0, always = needed
+  if (choice ? !fair.some((r) => (r.used & needed) === needed) : (fair[0].used & needed) !== needed || fair.some((r) => (r.used & always) !== always)) return null
   const seen = fair.reduce((bits, r) => bits | r.used, 0)
   const has: [keyof typeof USED, unknown[] | undefined][] = [['pad', hole.pads], ['spinner', hole.spinners], ['bumper', hole.bumpers], ['pipe', hole.pipes], ['bridge', hole.bridges], ['jump', hole.ramps], ['slider', hole.sliders], ['door', hole.doors],
     ['slope', [...(hole.hills ?? []), ...(hole.zones ?? []).filter((z) => z.kind === 'slope')]], ['ground', hole.zones?.filter((z) => z.kind === 'sand' || z.kind === 'ice')]]
@@ -88,7 +94,8 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
   if (plan.combo && count(chain.used) < 2) return null
   const safe = fair[0], fast = fair.reduce((a, b) => (b.seconds < a.seconds ? b : a))
   const gamble = safe.seconds - fast.seconds > 0.25 && safe.chance - fast.chance > 0.1
-  const score = count(chain.used) + Math.min(fair.length, 4) * 0.3 + chain.chance + (gamble ? 0.4 : 0)
+  // Shots nobody can miss are dull.
+  const score = count(chain.used) + Math.min(fair.length, 4) * 0.3 + chain.chance + (gamble ? 0.4 : 0) - (safe.chance > 0.96 ? 0.6 : 0)
   return { score, note: `${fair.length} fair routes, safest ${Math.round(safe.chance * 100)}%; best chain ${names(chain.used)} ${Math.round(chain.chance * 100)}%${gamble ? '; faster riskier route' : ''}` }
 }
 

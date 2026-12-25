@@ -523,6 +523,141 @@ function pass(r: Rng): Draft {
   }
 }
 
+/** The pipe is on top of a hill: roll up with just enough pace to drop in. */
+function chimney(r: Rng): Draft {
+  const y = between(r, 66, 74), c = v(between(r, 34, 66), y + between(r, 30, 34)), x = 100 - c.x + between(r, -8, 8)
+  const h: Draft = {
+    ...blank, tee: teeAt(r), cup: v(0, 0), outline: room(r), walls: fence(y), hills: [{ c, r: between(r, 21, 25), push: between(r, 150, 230) }],
+    pipes: [{ from: c, to: v(x, y - 13), angle: UP + rad(between(r, -50, 50)) }],
+  }
+  return cupAfter(r, h, c, USED.pipe | USED.slope)
+}
+
+/** Arrow fields chase each other round an island in the middle. */
+function roundabout(r: Rng): Draft {
+  const push = between(r, 140, 230), y = between(r, 80, 88), half = between(r, 11, 15), k = pick(r, [1, -1])
+  const ring: [number, number, number, number, number][] = [[80, y, 30, 56, UP * k], [20, y, 30, 56, -UP * k], [50, y - 42, 90, 24, k > 0 ? Math.PI : 0]]
+  const box = [v(50 - half, y - 18), v(50 + half, y - 18), v(50 + half, y + 18), v(50 - half, y + 18)]
+  const h: Draft = {
+    ...blank, tee: teeAt(r), cup: v(0, 0), outline: room(r), zones: ring.map((o) => arrows(...o, push)),
+    walls: box.map((a, i) => ({ a, b: box[(i + 1) % 4], r: 2.5 })),
+  }
+  const done = cupAfter(r, h, v(k > 0 ? between(r, 74, 86) : between(r, 14, 26), y), USED.slope)
+  return done.cup.y < y + 20 ? done : h
+}
+
+/** Uphill all the way to a sliding gate: enough pace, at the right moment. */
+function climb(r: Rng): Draft {
+  const y = between(r, 62, 72), x = between(r, 32, 68), half = between(r, 15, 18), l = between(r, 7, 9)
+  return {
+    ...blank, tee: teeAt(r), cup: cupAt(r), outline: room(r), walls: fence(y, [{ x, half: half + 2.5 }]),
+    sliders: [{ a: v(x - l, y), b: v(x + l, y), r: 2.5, move: v(half - l - 1, 0), period: between(r, 2.2, 3), phase: between(r, 0, 6) }],
+    zones: [arrows(50, y + 34, 90, 48, -UP + pick(r, [0, 0.4, -0.4]), between(r, 110, 180))],
+  }
+}
+
+/** An island green: thread the bridge or take the ramp beside it. */
+function moat(r: Rng): Draft {
+  const cup = v(between(r, 42, 58), between(r, 48, 58)), w = between(r, 20, 24), top = cup.y - 20, low = cup.y + 20, out = between(r, 14, 18)
+  const water = (l: number, t: number, right: number, b: number): Zone => ({ kind: 'water', c: v((l + right) / 2, (t + b) / 2), w: right - l, h: b - t, angle: UP, push: 0 })
+  const side = pick(r, [-1, 1]), x = cup.x - side * between(r, 6, 14)
+  return {
+    ...blank, tee: v(between(r, 25, 75), 152), cup, outline: room(r),
+    zones: [water(cup.x - w - out, top - out, cup.x + w + out, top), water(cup.x - w - out, low, cup.x + w + out, low + out), water(cup.x - w - out, top, cup.x - w, low), water(cup.x + w, top, cup.x + w + out, low)],
+    bridges: [bridge(cup.x + side * between(r, 8, 14), low + out / 2, out, between(r, 11, 14))],
+    ramps: [{ c: v(x, low + out + 11), w: 18, h: 12, angle: Math.atan2(-low - out - 11 + cup.y, cup.x - x) }],
+  }
+}
+
+/** A propeller fills the gap in the middle of an ice rink. */
+function carousel(r: Rng): Draft {
+  const y = between(r, 76, 88), x = between(r, 40, 60), len = between(r, 17, 22)
+  return {
+    ...blank, tee: teeAt(r), cup: cupAt(r), outline: room(r),
+    spinners: [{ c: v(x, y), arms: 2, len, r: 2, speed: between(r, 1.1, 1.6) * pick(r, [-1, 1]), phase: 0 }],
+    zones: [{ kind: 'ice', c: v(50, y), w: 90, h: 64, angle: UP, push: 0 }],
+    walls: [-1, 1].map((k) => ({ a: v(50 + k * 45, y), b: v(x + k * (len + 7), y), r: 2.5 })),
+  }
+}
+
+/** Jump the lake, then drop into a pipe through the wall. */
+function lakepipe(r: Rng): Draft {
+  const x = between(r, 26, 74), wide = between(r, 16, 24), y = between(r, 46, 54), low = 118
+  const from = v(Math.max(15, Math.min(85, x + between(r, -16, 16))), y + 17)
+  const h: Draft = {
+    ...blank, tee: v(x + between(r, -14, 14), 154), cup: v(0, 0), outline: room(r), walls: fence(y), zones: [lake(low - wide / 2, wide)],
+    ramps: [{ c: v(x, low + 11), w: 20, h: 12, angle: Math.atan2(from.y - low - 11, from.x - x) }],
+    pipes: [{ from, to: v(100 - from.x, y - 12), angle: UP + rad(between(r, -60, 60)) }],
+  }
+  return cupAfter(r, h, h.ramps![0].c, USED.jump | USED.pipe)
+}
+
+/** A bridge with a propeller standing guard, or a ramp for the brave. */
+function guard(r: Rng): Draft {
+  const y = between(r, 88, 96), wide = between(r, 16, 22), side = pick(r, [-1, 1]), x = 50 + side * between(r, 16, 24), len = between(r, 11, 14)
+  return {
+    ...blank, tee: v(between(r, 40, 60), 153), cup: cupAt(r), outline: room(r), zones: [lake(y, wide)], bridges: [bridge(x, y, wide, between(r, 15, 19))],
+    spinners: [{ c: v(x + between(r, -5, 5), y - wide / 2 - len - 6), arms: 2, len, r: 2, speed: between(r, 1.2, 1.7) * pick(r, [-1, 1]), phase: 0 }],
+    ramps: [{ c: v(50 - side * between(r, 16, 28), y + wide / 2 + 11), w: 18, h: 12, angle: UP + rad(between(r, -20, 20)) }],
+  }
+}
+
+/** The straight line to the bridge is walled off, so bank it in. */
+function detour(r: Rng): Draft {
+  const y = between(r, 68, 78), wide = between(r, 18, 26), x = between(r, 26, 74), tee = teeAt(r), cup = cupAt(r), f = between(r, 0.4, 0.6), l = between(r, 11, 16)
+  const low = y + wide / 2 + 6, c = v(tee.x + (x - tee.x) * f, tee.y + (low - tee.y) * f)
+  return {
+    ...blank, tee, cup, outline: room(r), zones: [lake(y, wide)], bridges: [bridge(x, y, wide, between(r, 15, 19))],
+    walls: [{ a: v(c.x - l, c.y), b: v(c.x + l, c.y), r: 2.5 }],
+    hills: r() < 0.5 ? [{ c: v(100 - x, y - wide / 2 - 22), r: 17, push: pick(r, [-1, 1]) * between(r, 130, 200) }] : [],
+  }
+}
+
+/** The cup hides behind a wall: go past it and kick back off the bumpers. */
+function kickback(r: Rng): Draft {
+  const x = between(r, 38, 62), y = between(r, 66, 76), l = between(r, 16, 21), tilt = rad(between(r, 8, 24))
+  const kicker = (k: number): Bumper => {
+    const c = v(50 + k * between(r, 20, 27), between(r, 24, 32)), a = k * tilt
+    return { a: v(c.x - Math.cos(a) * 11, c.y - Math.sin(a) * 11), b: v(c.x + Math.cos(a) * 11, c.y + Math.sin(a) * 11), r: 2.8 }
+  }
+  const h: Draft = { ...blank, tee: teeAt(r), cup: v(0, 0), outline: room(r), bumpers: [kicker(-1), kicker(1)], walls: [{ a: v(x - l, y), b: v(x + l, y), r: 2.5 }] }
+  const done = cupAfter(r, h, v(50 + pick(r, [-1, 1]) * between(r, 18, 30), 28), USED.bumper)
+  return done.cup.y < y - 6 ? done : h
+}
+
+/** Deep sand drags on the ball: power through a narrow strip, or fly over the lot. */
+function dunes(r: Rng): Draft {
+  const y = between(r, 74, 84), tall = between(r, 40, 50), x = between(r, 28, 72), l = between(r, 10, 15), wx = between(r, 30, 70)
+  return {
+    ...blank, tee: teeAt(r), cup: cupAt(r), outline: room(r),
+    zones: [{ kind: 'sand', c: v(50, y), w: 90, h: tall, angle: UP, push: 0 }],
+    ramps: [{ c: v(x, y + tall / 2 + 12), w: 18, h: 12, angle: UP + rad(between(r, -25, 25)) }],
+    walls: [{ a: v(wx - l, y - tall / 2 - 8), b: v(wx + l, y - tall / 2 - 8), r: 2.5 }],
+  }
+}
+
+/** Fences and lakes that run right across the course with no gap or bridge. */
+export function barriers(h: Draft) {
+  return {
+    fences: h.walls.filter((w) => w.a.y === w.b.y && Math.min(w.a.x, w.b.x) <= 6 && Math.max(w.a.x, w.b.x) >= 94),
+    lakes: (h.zones ?? []).filter((z) => z.kind === 'water' && z.w >= 89 && !h.bridges?.some((o) => Math.abs(o.c.y - z.c.y) < 2)),
+  }
+}
+
+/** Put a gap in every full fence and a bridge over every full lake, so a jump or a pipe is never the only way. */
+export function openUp(h: Draft, at: () => { x: number; half: number }): Draft {
+  const { fences, lakes } = barriers(h)
+  return {
+    ...h,
+    walls: h.walls.flatMap((w) => {
+      if (!fences.includes(w)) return [w]
+      const { x, half } = at()
+      return [{ a: v(5, w.a.y), b: v(x - half - w.r, w.a.y), r: w.r }, { a: v(x + half + w.r, w.a.y), b: v(95, w.a.y), r: w.r }].filter((o) => o.b.x - o.a.x > 1)
+    }),
+    ...(lakes.length && { bridges: [...h.bridges ?? [], ...lakes.map((z) => { const { x, half } = at(); return bridge(x, z.c.y, z.h, half * 2 - 4) })] }),
+  }
+}
+
 /** Drop extra gimmicks into the free space of a hole. */
 function addExtras(r: Rng, h: Draft): Draft {
   const spinners = [...h.spinners], pads = [...h.pads], walls = [...h.walls]
@@ -554,7 +689,7 @@ function addExtras(r: Rng, h: Draft): Draft {
   return { ...h, spinners, pads, walls }
 }
 
-export const RECIPES = { zigzag, propeller, slingshot, pinball, whisper, sprint, bumpers, pipes, sidewind, volcano, orbit, splash, shutters, frostbite, mousetrap, funfair, stunt, rocket, leapfrog, island, hopscotch, landslide, comet, summit, rapids, crossing, moguls, drawgate, waterslide, windtunnel, icejump, chute, pass }
+export const RECIPES = { zigzag, propeller, slingshot, pinball, whisper, sprint, bumpers, pipes, sidewind, volcano, orbit, splash, shutters, frostbite, mousetrap, funfair, stunt, rocket, leapfrog, island, hopscotch, landslide, comet, summit, rapids, crossing, moguls, drawgate, waterslide, windtunnel, icejump, chute, pass, chimney, roundabout, climb, moat, carousel, lakepipe, guard, detour, kickback, dunes }
 export type Style = keyof typeof RECIPES
 
 const FIRST = ['Crooked', 'Lucky', 'Sneaky', 'Wild', 'Sleepy', 'Dizzy', 'Hidden', 'Golden', 'Bouncy', 'Sly', 'Brave', 'Tipsy', 'Swift', 'Quiet', 'Cheeky', 'Grand']
@@ -591,6 +726,16 @@ const LAST: Record<Style, string[]> = {
   icejump: ['Ski Jump', 'Snowdrift', 'Icebreaker'],
   chute: ['Luge', 'Bobsled', 'Slalom'],
   pass: ['Pass', 'Ravine', 'Gorge'],
+  chimney: ['Chimney', 'Wishing Well', 'Rabbit Hole'],
+  roundabout: ['Roundabout', 'Racetrack', 'Circuit'],
+  climb: ['Climb', 'Escalator', 'Uphill'],
+  moat: ['Moat', 'Castle', 'Fortress'],
+  carousel: ['Carousel', 'Ice Dance', 'Pirouette'],
+  lakepipe: ['Plunge', 'Submarine', 'Deep Dive'],
+  guard: ['Guard', 'Sentry', 'Watchman'],
+  detour: ['Detour', 'Back Road', 'Long Way'],
+  kickback: ['Kickback', 'Boomerang', 'Ricochet'],
+  dunes: ['Dunes', 'Desert', 'Oasis'],
   sprint: ['Dash', 'Sprint', 'Arrow', 'Keyhole', 'Express'],
 }
 
@@ -625,6 +770,7 @@ export function make(style: Style, seed: number, combo = false): Hole | null {
     if (!tidy(h)) return null
     h = addExtras(r, h)
   }
+  h = openUp(h, () => ({ x: between(r, 14, 86), half: between(r, 7.5, 9) }))
   if (r() < 0.5) h = mirrored(h)
   // Three or more blades come round quickly, so keep them slow enough to time.
   h = { ...h, spinners: h.spinners.map((s) => (s.arms > 2 ? { ...s, speed: Math.sign(s.speed) * Math.min(Math.abs(s.speed), 1.3) } : s)) }

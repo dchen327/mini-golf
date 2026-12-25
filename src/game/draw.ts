@@ -132,6 +132,12 @@ function drawGround(c: Ctx, hole: Hole) {
   for (const h of hole.hills ?? []) drawHill(c, h)
 }
 
+/** A mock-up of stronger hills, seen by adding ?hills=bold to the address. */
+const BOLD = typeof location !== 'undefined' && new URLSearchParams(location.search).get('hills') === 'bold'
+/** Colours from the outer layer to the middle. */
+const HILL = ['rgba(150,232,105,0.75)', 'rgba(200,246,130,0.85)', 'rgba(243,255,190,0.92)']
+const HOLLOW = ['rgba(48,150,72,0.75)', 'rgba(22,102,58,0.85)', 'rgba(6,52,40,0.92)']
+
 /** A mound or a hollow, lit from the top left, with the grass checks curving over it. */
 function drawHill(c: Ctx, { c: at, r, push }: Hill) {
   const up = push > 0
@@ -139,7 +145,7 @@ function drawHill(c: Ctx, { c: at, r, push }: Hill) {
   if (up) {
     // Shadow the mound throws on the grass, away from the light.
     const g = c.createRadialGradient(at.x + 4, at.y + 5, r * 0.8, at.x + 4, at.y + 5, r * 1.12)
-    g.addColorStop(0, 'rgba(10,70,20,0.5)')
+    g.addColorStop(0, BOLD ? 'rgba(5,50,20,0.8)' : 'rgba(10,70,20,0.5)')
     g.addColorStop(1, 'rgba(10,70,20,0)')
     disc(at.x + 4, at.y + 5, r * 1.12)
     c.fillStyle = g
@@ -179,8 +185,13 @@ function drawHill(c: Ctx, { c: at, r, push }: Hill) {
   c.fillStyle = light
   c.fillRect(at.x - r, at.y - r, r * 2, r * 2)
   // Stacked layers, each step brighter going up or darker going down.
-  for (const f of [1, 0.74, 0.48]) {
+  for (const [i, f] of [1, 0.74, 0.48].entries()) {
     const size = r * f
+    if (BOLD) {
+      disc(at.x, at.y, size)
+      c.fillStyle = (up ? HILL : HOLLOW)[i]
+      c.fill()
+    }
     if (f < 1) {
       // Each step throws a small shadow: outside it on a mound, inside it in a hollow.
       c.save()
@@ -203,7 +214,7 @@ function drawHill(c: Ctx, { c: at, r, push }: Hill) {
     rim.addColorStop(0.5, 'rgba(160,230,130,0.35)')
     rim.addColorStop(1, 'rgba(0,80,40,0.45)')
     disc(at.x, at.y, size - 0.4)
-    c.lineWidth = 0.9
+    c.lineWidth = BOLD ? 1.4 : 0.9
     c.strokeStyle = rim
     c.stroke()
   }
