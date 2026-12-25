@@ -31,7 +31,7 @@ button {
 button.plain { background: #1d2f63; color: #fff; }
 button[aria-pressed='true'], button[aria-expanded='true'] { background: #4a63b8; }
 button:disabled { opacity: 0.45; cursor: default; }
-button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 header { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; pointer-events: none; }
 header p { display: flex; justify-content: center; align-items: center; gap: 7px; padding: 0 8px; color: #0d2450; white-space: nowrap; }
@@ -68,21 +68,9 @@ footer div button { width: 46px; padding: 0; font-size: 18px; }
 @keyframes pop { from { opacity: 0; scale: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .result { animation: none; } }
 
-/* Sits at the top so the tee stays clear while you tune and play. */
-.lab {
-  position: fixed; top: 92px; left: 50%; translate: -50% 0; width: min(380px, 94vw);
-  padding: 14px; border-radius: 18px; background: #14224bee; font-size: 14px;
+/* Sits just above the Settings button. */
+.settings {
+  position: fixed; right: 14px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 54px);
+  padding: 12px; border-radius: 18px; background: #14224bee; transition: opacity 0.2s;
 }
-.lab { transition: opacity 0.2s; }
-.lab.away { opacity: 0; pointer-events: none; }
-.lab label { display: grid; grid-template-columns: 96px 1fr; align-items: center; margin-bottom: 6px; }
-.lab input { width: 100%; height: 24px; accent-color: #ffd23f; touch-action: pan-x; }
-.lab small { grid-column: 2; display: flex; justify-content: space-between; font-size: 12px; color: #c3cdef; }
-.lab i { font-style: normal; }
-.row { display: flex; gap: 6px; margin-top: 8px; }
-.row button { flex: 1; padding: 0 8px; }
-.row .plain { background: #33488c; }
-.row .plain[aria-pressed='true'] { background: #5b76d6; }
-.lab p, .lab ol { margin-top: 8px; }
-.lab ol { padding-left: 20px; }
-@media (min-width: 900px) { .lab { left: auto; right: 20px; translate: none; } }
+.settings.away { opacity: 0; pointer-events: none; }

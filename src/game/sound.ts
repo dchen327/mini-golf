@@ -1,8 +1,6 @@
 // Small synthesised sounds, so there are no files to load.
 let ctx: AudioContext | null = null
-let muted = false
 
-export function setMuted(m: boolean) { muted = m }
 /** Browsers only allow sound after a tap, so call this from one. */
 export function unlockSound() {
   ctx ??= new AudioContext()
@@ -10,7 +8,7 @@ export function unlockSound() {
 }
 
 function tone(freq: number, to: number, length: number, volume: number, type: OscillatorType = 'sine', delay = 0) {
-  if (!ctx || muted) return
+  if (!ctx) return
   const t = ctx.currentTime + delay
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()

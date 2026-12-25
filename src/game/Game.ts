@@ -1,4 +1,4 @@
-import { type Ball, type Hole, type Tuning, type Vec, type World, AIR_TIME, CUP_R, DT, launchSpeed, moving, newBall, newWorld, shoot, step } from '../sim/physics.ts'
+import { type Ball, type Hole, type Tuning, type Vec, type World, AIR_TIME, CUP_R, DT, launchSpeed, moving, newBall, newWorld, step } from '../sim/physics.ts'
 import { type RatedMap, loadShots, savedShots } from '../sim/shots.ts'
 import { COURSE } from '../sim/course.ts'
 import * as draw from './draw.ts'
@@ -13,7 +13,6 @@ export interface GameState {
   /** Best time per hole in tenths, 0 if not aced yet. */
   best: number[]
   done: boolean
-  demo: boolean
   /** Aiming, or the ball is rolling. */
   busy: boolean
   aiming: boolean
@@ -29,7 +28,7 @@ const MOUSE_TRAVEL = 1.4
 const CONFETTI = ['#ffd23f', '#ef3d64', '#3da9fc', '#fff', '#b15cff']
 
 export class Game {
-  state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, demo: false, busy: false, aiming: false, map: null }
+  state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, busy: false, aiming: false, map: null }
 
   private hole: Hole = COURSE[0]
   private world: World
@@ -50,8 +49,6 @@ export class Game {
   /** How far open each one-way door is, 0-1. */
   private swing: number[] = []
   private onPad = false
-  private demoAim: Aim | null = null
-  private demoCount = 0
 
   private scale = 1
   private origin = { x: 0, y: 0 }
@@ -99,7 +96,6 @@ export class Game {
     this.world = newWorld(this.hole, this.tuning)
     this.ghost = this.drag = null
     this.bits = this.swing = []
-    this.demoCount = 0
     this.set({ index })
     this.paintCourse()
     this.restart()
@@ -110,8 +106,8 @@ export class Game {
   restart() {
     this.ticks = 0
     this.toTee()
-    this.recording = this.demoAim = null
-    this.set({ tries: 0, tenths: 0, done: false, demo: false })
+    this.recording = null
+    this.set({ tries: 0, tenths: 0, done: false })
   }
 
   /** Every shot is from the tee. The clock keeps running. */
@@ -123,25 +119,9 @@ export class Game {
     this.set({ busy: !!this.drag })
   }
 
-  setTuning(tuning: Tuning) {
-    this.tuning = tuning
-    this.world = newWorld(this.hole, tuning)
-    void this.refreshMap()
-  }
-
   setShowMap(on: boolean) {
     this.showMap = on
     void this.refreshMap()
-  }
-
-  /** Play a winning shot. Each press shows a different way in. */
-  playAce() {
-    const ways = this.state.map?.routes.slice(0, 3)
-    if (!ways?.length) return
-    unlockSound()
-    this.restart()
-    this.demoAim = ways[this.demoCount++ % ways.length].best
-    this.set({ demo: true, busy: true })
   }
 
   private set(change: Partial<GameState>) {
@@ -190,7 +170,7 @@ export class Game {
   private down = (e: PointerEvent) => {
     unlockSound()
     // You can start the next pull while the ball is still rolling.
-    if (this.drag || this.state.demo || this.ball.sunk) return
+    if (this.drag || this.ball.sunk) return
     this.canvas.setPointerCapture(e.pointerId)
     const p = { x: e.clientX, y: e.clientY }
     this.drag = { id: e.pointerId, from: p, to: p, travel: e.pointerType === 'mouse' ? MOUSE_TRAVEL : 1 }
@@ -219,10 +199,8 @@ export class Game {
     this.ball.boosted = this.ball.age = this.ball.used = 0
     this.ball.vx = Math.cos(aim.angle) * v
     this.ball.vy = Math.sin(aim.angle) * v
-    if (!this.state.demo) {
-      this.recording = [{ x: this.ball.x, y: this.ball.y }]
-      this.ghost = { path: this.recording, aim }
-    }
+    this.recording = [{ x: this.ball.x, y: this.ball.y }]
+    this.ghost = { path: this.recording, aim }
     sound.putt(aim.power)
   }
 
@@ -244,11 +222,6 @@ export class Game {
   private advance() {
     const b = this.ball
     const time = this.ticks * DT
-    // A demo shot waits for a moment when it really will go in.
-    if (this.demoAim && this.ticks % 4 === 0 && shoot(this.world, this.hole.tee, this.demoAim.angle, this.demoAim.power, time).sunk) {
-      this.launch(this.demoAim)
-      this.demoAim = null
-    }
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
     const { air, tube, kicks } = b
@@ -269,8 +242,8 @@ export class Game {
       for (let i = 0; i < 24; i++) this.burst(b.x, b.y, 40, i % 2 ? '#fff' : '#8fd0ff', 1.3)
     }
     this.ticks++
-    const { done, demo, tenths } = this.state
-    if (!done && !demo && Math.floor(this.ticks * DT * 10) !== tenths) this.set({ tenths: Math.floor(this.ticks * DT * 10) })
+    const { done, tenths } = this.state
+    if (!done && Math.floor(this.ticks * DT * 10) !== tenths) this.set({ tenths: Math.floor(this.ticks * DT * 10) })
     const is = moving(b)
     if (is) {
       if (this.ticks % 4 === 0 && b.tube <= 0) {
@@ -284,7 +257,6 @@ export class Game {
     } else if (was) {
       this.recording = null
       if (b.sunk) this.sunk()
-      else if (this.state.demo) this.restart()
       else this.toTee()
     }
   }
@@ -306,11 +278,7 @@ export class Game {
   private sunk() {
     sound.sink()
     navigator.vibrate?.(35)
-    const { tenths, best, index, demo } = this.state
-    if (demo) {
-      window.setTimeout(() => { if (this.state.demo && this.ball.sunk) this.restart() }, 900)
-      return
-    }
+    const { tenths, best, index } = this.state
     this.drag = null
     sound.ace()
     for (let i = 0; i < 70; i++) this.burst(this.hole.cup.x, this.hole.cup.y, 60, CONFETTI[i % CONFETTI.length], 1.4)
@@ -367,7 +335,7 @@ export class Game {
 
   private render() {
     const c = this.canvas.getContext('2d')!
-    const { hole, ball: b, state } = this
+    const { hole, ball: b } = this
     const time = (this.ticks - 1) * DT + this.leftover
     const f = this.leftover / DT
     const at = { x: this.prev.x + (b.x - this.prev.x) * f, y: this.prev.y + (b.y - this.prev.y) * f }
@@ -385,7 +353,7 @@ export class Game {
 
     const aim = moving(b) || b.sunk ? null : this.aim
     const pull = (this.maxPull * (this.canvas.width / this.canvas.clientWidth)) / this.scale
-    const onTee = !state.demo && !moving(b) && !b.sunk
+    const onTee = !moving(b) && !b.sunk
     if (onTee && this.mapLayer) {
       c.save()
       c.setTransform(1, 0, 0, 1, 0, 0)
@@ -398,7 +366,7 @@ export class Game {
       if (aim) draw.drawLastPull(c, hole.tee, this.ghost.aim.angle, this.ghost.aim.power, pull)
     }
 
-    if (!b.sunk && !moving(b) && !aim && !state.demo) {
+    if (!b.sunk && !moving(b) && !aim) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 4)
       c.beginPath()
       c.arc(at.x, at.y, 5 + pulse, 0, 7)

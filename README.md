@@ -15,7 +15,7 @@ A hole-in-one game: picture the shot, take it, watch it come true.
 The menu at the top picks which holes to play: New (the latest batch, listed in `src/sim/fresh.json`), Favorites (every hole with a 👍, kept in `ratings.json`) or All.
 
 `src/sim` is the game without a screen: physics, holes and the shot analyser.
-`src/game` draws it and handles input. `src/App.tsx` is the buttons and the tuning panel.
+`src/game` draws it and handles input. `src/App.tsx` is the buttons and menus.
 
 Every push to `main` goes live at https://mini-golf-zen.vercel.app.
 
