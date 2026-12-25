@@ -13,6 +13,7 @@
     "blend": "node --experimental-strip-types --no-warnings scripts/blends.ts",
     "hunt": "node --experimental-strip-types --no-warnings scripts/hunt.ts",
     "shots": "node --experimental-strip-types --no-warnings scripts/shots.ts",
+    "mix": "node --experimental-strip-types --no-warnings scripts/mix.ts",
     "ratings": "node --env-file=.env.local --experimental-strip-types --no-warnings scripts/ratings.ts"
   },
   "dependencies": {

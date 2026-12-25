@@ -4,7 +4,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 25 December 2026: 83 holes are in New. Four with records, ponds and bricks come first, then 15 with seesaws and wrecking balls. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
+- 25 December 2026: 83 holes are in New. They're shuffled, with the two already rated (Cheeky Skimmer 5, Sly Secret Passage 4) last. 16 came from the kinds in `scripts/blends.ts` and 48 from the grid of ideas in the same file, one hole per pair. The older 64 include portals and breakable glass.
 - 14 of the 18 record, pond and brick holes are rated and are now favorites: 4 stars for Grand Jukebox, Golden Skipping Stone and Hidden Chimney, 5 for the rest.
 - The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21, 31, 61, 71 and 81 are used. Add `-f pairs=skip+hill,carousel+wind` to search only some.
 - The public site has 100 favorites, updated on 25 December 2026 with 14 new ones and Dizzy Icebound.
@@ -35,6 +35,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- After adding holes, run `npm run mix` to shuffle everything in New, with holes that share an obstacle kept apart. Name any already rated ones so they go last: `npm run mix -- "Cheeky Skimmer"`. New holes no longer go first as a block.
 - The reveal only shows shots that also have a blue patch in the winning shots circle (`clearPatches`). Sleepy Music Box used to reveal one too tiny to draw.
 - For a second or two during a deploy, the page can ask for a file that was just replaced (404). A small script in `index.html` reloads the page a few times when that happens.
 - The reveal used to hide any shot that left the tee within 6 degrees of yours, even if it split off later (Cheeky Skimmer's bricks). Now shots that start alike still count as different if they use different obstacles and spend a quarter of the way apart (`split` in `src/sim/review.ts`).
