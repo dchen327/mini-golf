@@ -121,6 +121,7 @@ function drawGround(c: Ctx, hole: Hole) {
       } else if (z.kind === 'water' && i % 3 === 0) line(c, { x, y: y - 3 }, { x, y: y + 3 }, 0.9, 'rgba(255,255,255,0.45)')
     }
     c.restore()
+    if (z.skip) for (const side of [-1, 1]) line(c, { x: -z.h / 2 + 0.6, y: (side * z.w) / 2 }, { x: z.h / 2 - 0.6, y: (side * z.w) / 2 }, 1.2, 'rgba(255,255,255,0.75)')
   })
   for (const o of hole.bridges ?? []) if (!o.move) drawPlanks(c, o)
   // Walls look like the course's own walls, because the ball bounces off them the same way.

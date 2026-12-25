@@ -26,7 +26,7 @@ export interface Pipe { from: Vec; to: Vec; angle: number }
 export interface Ramp { c: Vec; w: number; h: number; angle: number }
 /** A patch of ground. Slopes push along `angle`. */
 export interface Zone { kind: 'sand' | 'ice' | 'water' | 'slope'; c: Vec; w: number; h: number; angle: number; push: number
-  /** Water that a fast ball skips across like a stone, losing speed each time it touches. */
+  /** Shallows that a fast ball skips across like a stone, losing speed each time it touches. Can lie over deeper water. */
   skip?: boolean }
 /** Round slope: a hill pushes outwards (push > 0), a dip pulls in (push < 0). */
 export interface Hill { c: Vec; r: number; push: number }
@@ -615,7 +615,9 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
         if (z.kind === 'water' && w.traps.some((o) => trapTime(o, time) < SHUT && within(b, o))) { b.used |= USED.trap; continue }
         if (z.kind === 'water' && hole.turners?.some((o) => onTurner(b, o, time))) { b.used |= USED.turner; continue }
         if (z.kind === 'water' && onDisc) continue
-        if (z.kind === 'water' && z.skip && speed >= SKIP_SPEED * tuning.pace) {
+        // Shallows can lie across deeper water, and only count once.
+        if (z.kind === 'water' && b.air > 0) continue
+        if (z.kind === 'water' && speed >= SKIP_SPEED * tuning.pace && (z.skip || w.zones.some((q) => q.skip && within(b, q)))) {
           b.vx *= SKIP_KEEP
           b.vy *= SKIP_KEEP
           b.air = b.fly = SKIP_AIR / tuning.pace
