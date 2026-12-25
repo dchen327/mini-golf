@@ -1,8 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { Game, type GameState } from './game/Game.ts'
 import { setMuted } from './game/sound.ts'
-import { HOLES } from './sim/holes.ts'
+import { COURSE, FRESH, SET } from './sim/course.ts'
 import { DEFAULT_TUNING, type Tuning } from './sim/physics.ts'
+import kept from '../ratings.json'
+
+type Rating = 'like' | 'dislike'
+const RATINGS = 'mini-golf-ratings'
+/** Ratings made in this browser, or the project's own if there are none. */
+function savedRatings(): Record<string, Rating> {
+  try { return JSON.parse(localStorage.getItem(RATINGS) ?? 'null') ?? kept } catch { return kept as Record<string, Rating> }
+}
+
+type Shelf = 'New' | 'Favorites' | 'All'
+/** The holes in a collection, as positions in COURSE. */
+function holesIn(shelf: Shelf, ratings: Record<string, Rating>) {
+  const all = COURSE.map((_, i) => i)
+  return shelf === 'New' ? FRESH : shelf === 'All' ? all : all.filter((i) => ratings[COURSE[i].name] === 'like')
+}
+
+/** Development only: also save ratings to ratings.json in the project. */
+function sendRatings(changes: Record<string, Rating | null>) {
+  if (import.meta.env.DEV && Object.keys(changes).length)
+    void fetch('/__ratings', { method: 'POST', body: JSON.stringify(changes) }).catch(() => {})
+}
 
 const SLIDERS: { key: keyof Tuning; label: string; low: string; high: string; min: number; max: number; flip?: boolean }[] = [
   { key: 'pace', label: 'Game speed', low: 'Calm', high: 'Snappy', min: 0.6, max: 1.4 },
@@ -20,15 +41,18 @@ export default function App() {
   const [tuning, setTuning] = useState(DEFAULT_TUNING)
   const [showMap, setShowMap] = useState(false)
   const [quiet, setQuiet] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState('')
+  const [ratings, setRatings] = useState(savedRatings)
+  // The list is fixed when a collection is opened, so rating a hole doesn't move it.
+  const [{ shelf, list }, setShelf] = useState<{ shelf: Shelf; list: number[] }>({ shelf: 'New', list: FRESH })
 
   useEffect(() => {
     const g = new Game(canvas.current!, DEFAULT_TUNING, setState)
     game.current = g
-    g.load(0)
+    g.load(FRESH[0] ?? 0)
     const onKey = (e: KeyboardEvent) => {
       // Leave Ctrl+R and Cmd+R to reload the page.
-      if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) g.retry()
+      if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) g.restart()
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -39,46 +63,81 @@ export default function App() {
 
   const tune = (t: Tuning) => {
     setTuning(t)
-    setCopied(false)
+    setCopied('')
     game.current?.setTuning(t)
   }
-  const copy = async () => {
-    await navigator.clipboard.writeText(JSON.stringify(tuning))
-    setCopied(true)
+  const copy = async (what: string, text: string) => {
+    await navigator.clipboard.writeText(text)
+    setCopied(what)
   }
+  const rate = (name: string, r: Rating) => {
+    const next = { ...ratings, [name]: r }
+    if (ratings[name] === r) delete next[name]
+    setRatings(next)
+    sendRatings({ [name]: next[name] ?? null })
+    setCopied('')
+    localStorage.setItem(RATINGS, JSON.stringify(next))
+  }
+  const ratingText = (['like', 'dislike'] as const)
+    .map((r) => `${r}: ${Object.keys(ratings).filter((n) => ratings[n] === r).join(', ') || 'none'}`).join('\n')
 
-  const last = state?.index === HOLES.length - 1
-  const aces = state?.best.filter((s) => s === 1).length ?? 0
-  const ways = state?.map?.ways.filter((w) => w.cells >= 12)
+  const index = state?.index ?? 0
+  const open = (next: Shelf) => {
+    const holes = holesIn(next, ratings)
+    setShelf({ shelf: next, list: holes })
+    game.current?.load(holes[0])
+  }
+  const spot = Math.max(0, list.indexOf(index)), first = spot - (spot % SET)
+  const set = list.slice(first, first + SET)
+  const last = spot === first + set.length - 1
+  const go = (to: number) => game.current?.load(list[to])
+  const name = COURSE[index].name
+  const times = set.map((i) => state?.best[i] ?? 0).filter(Boolean)
+  const clock = (tenths: number) => `${(tenths / 10).toFixed(1)}s`
+  const routes = state?.map?.routes
 
   return (
     <>
-      <canvas ref={canvas} />
+      <canvas ref={canvas} className={state?.aiming ? 'aiming' : ''} />
       {state && (
         <>
           <header>
             <nav aria-label="Holes">
-              {HOLES.map((h, i) => (
-                <button key={h.name} className={`dot ${state.best[i] === 1 ? 'ace' : ''}`} aria-current={i === state.index}
-                  aria-label={`Hole ${i + 1}, ${h.name}`} onClick={() => game.current?.load(i)}>
-                  {state.best[i] === 1 ? '★' : state.best[i] || i + 1}
-                </button>
-              ))}
+              <button className="dot" aria-label="Previous set" onClick={() => go(first ? first - SET : Math.floor((list.length - 1) / SET) * SET)}>‹</button>
+              {set.map((hole, i) => {
+                const best = state.best[hole]
+                return (
+                  <button key={hole} className={`dot ${best ? 'ace' : ''}`} aria-current={hole === index}
+                    aria-label={`Hole ${i + 1}, ${COURSE[hole].name}`} onClick={() => go(first + i)}>
+                    {best ? '★' : i + 1}
+                  </button>
+                )
+              })}
+              <button className="dot" aria-label="Next set" onClick={() => go(first + SET < list.length ? first + SET : 0)}>›</button>
             </nav>
-            <p><strong>{HOLES[state.index].name}</strong> {state.demo ? 'Watch' : `Shots: ${state.strokes}`}</p>
+            <p>
+              <select aria-label="Collection" value={shelf} onChange={(e) => { open(e.target.value as Shelf); e.target.blur() }}>
+                {(['New', 'Favorites', 'All'] as const).map((s) => <option key={s} value={s} disabled={!holesIn(s, ratings).length}>{s}</option>)}
+              </select> {first / SET + 1} <strong>{name}</strong> {state.demo ? 'Watch' : <span className="clock">{clock(state.tenths)}</span>}
+            </p>
           </header>
 
           {state.done && (
             <div className="result" role="status">
-              <h1>{state.strokes === 1 ? 'Hole in one!' : `In with ${state.strokes} shots`}</h1>
-              {last && <p>{aces} of {HOLES.length} holes in one</p>}
-              <button className="plain" onClick={() => game.current?.retry()}>Again</button>
-              <button onClick={() => game.current?.load((state.index + 1) % HOLES.length)}>{last ? 'Back to hole 1' : 'Next hole'}</button>
+              <h1>Hole in one!</h1>
+              <p>{clock(state.tenths)}, {state.tries === 1 ? 'first try' : `${state.tries} tries`}</p>
+              {last && <p>{times.length === set.length ? `Best set time: ${clock(times.reduce((a, b) => a + b, 0))}` : `${times.length} of ${set.length} holes done in this set`}</p>}
+              <button className="plain" onClick={() => game.current?.restart()}>Again</button>
+              <button onClick={() => go((spot + 1) % list.length)}>{!last ? 'Next hole' : spot + 1 < list.length ? 'Next set' : 'Back to the start'}</button>
             </div>
           )}
 
           <footer>
-            <button className="plain" disabled={!state.strokes && !state.demo} onClick={() => game.current?.retry()}>Back to tee</button>
+            <button className="plain" onClick={() => game.current?.restart()}>Restart</button>
+            <div>
+              <button className="plain" aria-label="Like this hole" aria-pressed={ratings[name] === 'like'} onClick={() => rate(name, 'like')}>👍</button>
+              <button className="plain" aria-label="Dislike this hole" aria-pressed={ratings[name] === 'dislike'} onClick={() => rate(name, 'dislike')}>👎</button>
+            </div>
             <button className="plain" aria-expanded={lab} onClick={() => setLab(!lab)}>Tune</button>
           </footer>
 
@@ -95,18 +154,29 @@ export default function App() {
               ))}
               <div className="row">
                 <button className="plain" onClick={() => tune(DEFAULT_TUNING)}>Reset</button>
-                <button className="plain" onClick={copy}>{copied ? 'Copied' : 'Copy settings'}</button>
+                <button className="plain" onClick={() => copy('settings', JSON.stringify(tuning))}>{copied === 'settings' ? 'Copied' : 'Copy settings'}</button>
                 <button className="plain" aria-pressed={quiet} onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>{quiet ? 'Sound off' : 'Sound on'}</button>
+              </div>
+              <div className="row">
+                <button className="plain" disabled={!Object.keys(ratings).length} onClick={() => copy('ratings', ratingText)}>
+                  {copied === 'ratings' ? 'Copied' : `Copy my ratings (${Object.keys(ratings).length})`}
+                </button>
               </div>
               <div className="row">
                 <button className="plain" aria-pressed={showMap} onClick={() => { setShowMap(!showMap); game.current?.setShowMap(!showMap) }}>
                   {showMap ? 'Hide winning shots' : 'Show winning shots'}
                 </button>
-                {showMap && <button disabled={!state.map?.ways.length} onClick={() => game.current?.playAce()}>Play one</button>}
+                {showMap && <button disabled={!routes?.length} onClick={() => game.current?.playAce()}>Play one</button>}
               </div>
-              {showMap && (
-                <p>{!ways ? 'Trying every shot…' : ways.length ? `${ways.length} main ways in. Easiest: ${ways[0].angle}° of aim, ${ways[0].power}% of power.` : 'No reliable hole in one with these settings.'}</p>
-              )}
+              {showMap && (!routes ? <p>Trying every shot…</p> : !routes.length ? <p>No reliable hole in one with these settings.</p> : (
+                <ol>
+                  {routes.slice(0, 3).map((r) => (
+                    <li key={`${r.best.angle} ${r.best.power}`}>
+                      {r.bounces} {r.bounces === 1 ? 'bounce' : 'bounces'}, {r.seconds.toFixed(1)}s, a decent player sinks it {Math.round(r.chance * 10)} in 10
+                    </li>
+                  ))}
+                </ol>
+              ))}
             </section>
           )}
         </>

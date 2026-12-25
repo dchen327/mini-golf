@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "npm run -s shots && tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "analyze": "node --experimental-strip-types --no-warnings scripts/analyze.ts"
+    "analyze": "node --experimental-strip-types --no-warnings scripts/analyze.ts",
+    "generate": "node --experimental-strip-types --no-warnings scripts/generate.ts",
+    "shots": "node --experimental-strip-types --no-warnings scripts/shots.ts"
   },
   "dependencies": {
     "react": "^19.2.0",

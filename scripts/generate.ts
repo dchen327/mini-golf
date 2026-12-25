@@ -1,0 +1,150 @@
+// npm run generate: make new holes, keep the best, and add them to
+// src/sim/pack.json as sets of five. Existing holes are never changed.
+// `npm run generate` mixes gimmicks into the classic styles; `npm run generate
+// new` makes the newer obstacles and `-- ramps` makes ramp holes.
+import { execFile } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
+import { analyze, angleAt, loopTime, powerAt, rateRoutes } from '../src/sim/analyze.ts'
+import { COURSE, SET } from '../src/sim/course.ts'
+import { HOLES } from '../src/sim/holes.ts'
+import { type Hole, DEFAULT_TUNING, USED, newWorld, shoot } from '../src/sim/physics.ts'
+import { type Style, make } from '../src/sim/recipes.ts'
+
+/** Sets to add, and styles in playing order with seconds to search each. */
+const PLANS: Record<string, { sets: number; combo: boolean; styles: [Style, number][] }> = {
+  combo: { sets: 3, combo: true, styles: [['zigzag', 16], ['propeller', 36], ['slingshot', 30], ['pinball', 16], ['whisper', 36]] },
+  new: {
+    sets: 1, combo: false,
+    styles: [['bumpers', 40], ['pipes', 12], ['sidewind', 10], ['mousetrap', 12], ['splash', 12], ['volcano', 10], ['shutters', 20], ['frostbite', 10], ['orbit', 10], ['funfair', 18]],
+  },
+  terrain: { sets: 1, combo: false, styles: [['landslide', 16], ['comet', 20], ['summit', 12]] },
+  fields: {
+    sets: 1, combo: false,
+    styles: [['rapids', 8], ['crossing', 10], ['drawgate', 16], ['rocket', 8], ['moguls', 8], ['waterslide', 10], ['windtunnel', 16], ['icejump', 8], ['pass', 10], ['chute', 10], ['leapfrog', 16], ['hopscotch', 14]],
+  },
+  ramps: { sets: 1, combo: false, styles: [['island', 8], ['stunt', 40], ['leapfrog', 16], ['rocket', 14], ['hopscotch', 8]] },
+}
+/** What the safest route has to use in some styles. Apart from the stunt's bumpers, no fair route may skip it. */
+const NEEDED: Partial<Record<Style, number>> = { bumpers: USED.bumper, landslide: USED.jump | USED.slope, comet: USED.jump | USED.slope, summit: USED.jump | USED.slope, stunt: USED.jump | USED.bumper, rocket: USED.jump | USED.slope, waterslide: USED.pipe | USED.slope, crossing: USED.bridge, pass: USED.bridge, icejump: USED.jump, rapids: USED.slope, moguls: USED.slope, island: USED.jump }
+/** Styles where jumping and staying on the ground both have to be fair choices. */
+const CHOICE: Style[] = ['leapfrog', 'hopscotch', 'drawgate']
+const [planName = 'combo', only] = process.argv.slice(2) as [string?, Style?]
+const plan = PLANS[planName]
+const KEEP = Math.max(3, plan.sets)
+/** Coarser than the in-game map, to get through more layouts. */
+const GRID = { angles: 360, powers: 25 }
+const QUICK = { angles: 180, powers: 10 }
+/** A route counts if a decent player who picks it sinks it at least this often. */
+const FAIR = 0.55
+
+interface Kept { hole: Hole; score: number; note: string }
+
+/** Share of a coarse grid of shots that go in, to throw out hopeless layouts fast. 0 if balls often get stuck. */
+function quickShare(hole: Hole) {
+  const w = newWorld(hole, DEFAULT_TUNING), loop = loopTime(hole), phases = loop ? 3 : 1
+  let wins = 0, shots = 0, slow = 0
+  for (let p = 0; p < phases; p++)
+    for (let i = 0; i < QUICK.angles; i++)
+      for (let j = 1; j < QUICK.powers - 1; j++) {
+        const r = shoot(w, hole.tee, angleAt(QUICK, i), powerAt(QUICK, j), (loop * p) / phases)
+        if (r.time > 6.5) slow++
+        shots++
+        if (r.sunk) wins++
+      }
+  return slow > shots * 0.01 ? 0 : wins / shots
+}
+
+const count = (bits: number) => Object.values(USED).filter((b) => bits & b).length
+const names = (bits: number) => Object.entries(USED).filter(([, b]) => bits & b).map(([n]) => n).join(' + ')
+
+/** Is it fair, and does it need its gimmicks? Null means reject. */
+function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
+  const quick = quickShare(hole)
+  if (quick < 0.002 || quick > 0.07) return null
+  const m = analyze(hole, DEFAULT_TUNING, loopTime(hole) ? 5 : 1, GRID)
+  const fair = rateRoutes(hole, DEFAULT_TUNING, m.ways, CHOICE.includes(style) ? 14 : 8).filter((r) => r.chance >= FAIR)
+  if (!fair.length || (hole.spinners.some((s) => s.arms > 2) && fair[0].chance < 0.7)) return null
+  // No reliable route may skip everything, and every kind of gimmick must matter.
+  if (CHOICE.includes(style)) {
+    if (new Set(fair.map((r) => r.used & USED.jump)).size < 2) return null
+    // A straight roll across the bridges would make the ramps pointless.
+    if (style === 'hopscotch' && fair.some((r) => !r.bounces)) return null
+  } else if (fair.some((r) => !r.used)) return null
+  // Every pipe has to be a real option, even with the others closed.
+  const pipes = hole.pipes ?? []
+  if (pipes.length > 1 && !pipes.every((p) => {
+    const only = { ...hole, pipes: [p] }
+    return rateRoutes(only, DEFAULT_TUNING, analyze(only, DEFAULT_TUNING, 1, GRID).ways, 4).some((r) => r.chance >= FAIR)
+  })) return null
+  const needed = NEEDED[style] ?? 0, always = style === 'stunt' ? USED.jump : needed
+  if ((fair[0].used & needed) !== needed || fair.some((r) => (r.used & always) !== always)) return null
+  const seen = fair.reduce((bits, r) => bits | r.used, 0)
+  const has: [keyof typeof USED, unknown[] | undefined][] = [['pad', hole.pads], ['spinner', hole.spinners], ['bumper', hole.bumpers], ['pipe', hole.pipes], ['bridge', hole.bridges], ['jump', hole.ramps], ['slider', hole.sliders], ['door', hole.doors],
+    ['slope', [...(hole.hills ?? []), ...(hole.zones ?? []).filter((z) => z.kind === 'slope')]], ['ground', hole.zones?.filter((z) => z.kind === 'sand' || z.kind === 'ice')]]
+  if (has.some(([kind, list]) => list?.length && !(seen & USED[kind]))) return null
+  // In mixed holes, at least one route has to chain two gimmicks in a single shot.
+  const chain = fair.reduce((a, b) => (count(b.used) > count(a.used) ? b : a))
+  if (plan.combo && count(chain.used) < 2) return null
+  const safe = fair[0], fast = fair.reduce((a, b) => (b.seconds < a.seconds ? b : a))
+  const gamble = safe.seconds - fast.seconds > 0.25 && safe.chance - fast.chance > 0.1
+  const score = count(chain.used) + Math.min(fair.length, 4) * 0.3 + chain.chance + (gamble ? 0.4 : 0)
+  return { score, note: `${fair.length} fair routes, safest ${Math.round(safe.chance * 100)}%; best chain ${names(chain.used)} ${Math.round(chain.chance * 100)}%${gamble ? '; faster riskier route' : ''}` }
+}
+
+function search(style: Style) {
+  const kept: Kept[] = []
+  const until = Date.now() + Object.fromEntries(plan.styles)[style] * 1000
+  let tried = 0
+  // Carry on from seeds not used by earlier runs.
+  for (let seed = COURSE.length * 10_000; Date.now() < until; seed++) {
+    const hole = make(style, seed, plan.combo)
+    if (!hole) continue
+    tried++
+    const verdict = judge(hole, style)
+    if (verdict) kept.push({ hole, ...verdict })
+  }
+  kept.sort((a, b) => b.score - a.score)
+  const best: Kept[] = []
+  // One of each kind of layout first, then fill up with the next best.
+  const kind = ({ hole: h }: Kept) => [h.spinners.map((s) => s.arms), h.pads.length, h.walls.length].join('|')
+  for (const varied of [true, false])
+    for (const k of kept)
+      if (best.length < KEEP && !best.includes(k) && !(varied && best.some((b) => kind(b) === kind(k)))) best.push(k)
+  return { tried, passed: kept.length, best }
+}
+
+if (only) console.log(JSON.stringify(search(only)))
+else {
+  // Longest first, so the work packs evenly.
+  const styles = [...plan.styles].sort((a, b) => b[1] - a[1]).map(([style]) => style)
+  const found = {} as Record<Style, Kept[]>
+  const next = async () => {
+    for (let style = styles.shift(); style; style = styles.shift()) {
+      const out = await new Promise<string>((ok, fail) => execFile(process.execPath, [...process.execArgv, import.meta.filename, planName, style!], { maxBuffer: 1e8 }, (e, text) => (e ? fail(e) : ok(text))))
+      const r = JSON.parse(out) as ReturnType<typeof search>
+      found[style] = r.best
+      console.log(`${style}: kept ${r.best.length} of ${r.passed} good from ${r.tried} tried`)
+      for (const b of r.best) console.log(`   ${b.score.toFixed(2)} ${b.note}`)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, next))
+  const pack: Hole[] = COURSE.slice(HOLES.length)
+  const taken = new Set(COURSE.map((h) => h.name))
+  const before = pack.length
+  for (let s = 0; s < plan.sets; s++) {
+    const set = plan.styles.map(([style]) => found[style][s])
+    if (!set.every(Boolean)) { console.log('A style found nothing good enough, so this set was skipped.'); continue }
+    for (const { hole } of set) {
+      let name = hole.name
+      for (let i = 2; taken.has(name); i++) name = `${hole.name} ${i}`
+      taken.add(name)
+      pack.push({ ...hole, name })
+    }
+  }
+  // The game shows these on their own, so nobody has to hunt for them.
+  if (pack.length > before) writeFileSync(new URL('../src/sim/fresh.json', import.meta.url), JSON.stringify(pack.slice(before).map((h) => h.name), null, 2) + '\n')
+  const short = (_: string, x: unknown) => (typeof x === 'number' ? Math.round(x * 1e4) / 1e4 : x)
+  writeFileSync(new URL('../src/sim/pack.json', import.meta.url), JSON.stringify(pack, short).replaceAll('{"name"', '\n{"name"') + '\n')
+  console.log(`Added ${(pack.length - before) / SET} sets. Now run npm run shots.`)
+}

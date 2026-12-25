@@ -29,6 +29,11 @@ export const sound = {
   /** strength 0-1 */
   wall: (strength: number) => tone(260 + 320 * strength, 120, 0.09, 0.04 + 0.3 * strength, 'triangle'),
   boost: () => tone(200, 900, 0.25, 0.1, 'sawtooth'),
+  kick: () => tone(340, 880, 0.12, 0.28, 'square'),
+  pipe: () => { tone(620, 160, 0.16, 0.25); tone(180, 640, 0.14, 0.25, 'sine', 0.26) },
+  door: () => { tone(190, 130, 0.08, 0.25, 'triangle'); tone(150, 90, 0.09, 0.2, 'triangle', 0.13) },
+  jump: () => tone(260, 760, 0.28, 0.2),
+  splash: () => { tone(240, 60, 0.35, 0.3, 'sawtooth'); tone(700, 200, 0.2, 0.12, 'sine', 0.05) },
   sink: () => [0, 0.07, 0.12].forEach((d, i) => tone(420 - i * 90, 110, 0.1, 0.3 - i * 0.07, 'triangle', d)),
   ace: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.3, 0.16, 'triangle', 0.18 + i * 0.09)),
 }

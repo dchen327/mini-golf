@@ -1,19 +1,23 @@
-import { type Ball, type Hole, type Tuning, type Vec, type World, CUP_R, DT, launchSpeed, moving, newBall, newWorld, shoot, step } from '../sim/physics.ts'
-import type { AceMap } from '../sim/analyze.ts'
-import { HOLES } from '../sim/holes.ts'
+import { type Ball, type Hole, type Tuning, type Vec, type World, AIR_TIME, CUP_R, DT, launchSpeed, moving, newBall, newWorld, shoot, step } from '../sim/physics.ts'
+import { type RatedMap, loadShots, savedShots } from '../sim/shots.ts'
+import { COURSE } from '../sim/course.ts'
 import * as draw from './draw.ts'
 import { sound, unlockSound } from './sound.ts'
 
 export interface GameState {
   index: number
-  strokes: number
-  /** Best score per hole, 0 if not finished. */
+  /** Shots taken since the clock started. */
+  tries: number
+  /** The race clock, in tenths of a second. */
+  tenths: number
+  /** Best time per hole in tenths, 0 if not aced yet. */
   best: number[]
   done: boolean
   demo: boolean
   /** Aiming, or the ball is rolling. */
   busy: boolean
-  map: AceMap | null
+  aiming: boolean
+  map: RatedMap | null
 }
 
 interface Aim { angle: number; power: number }
@@ -25,9 +29,9 @@ const MOUSE_TRAVEL = 1.4
 const CONFETTI = ['#ffd23f', '#ef3d64', '#3da9fc', '#fff', '#b15cff']
 
 export class Game {
-  state: GameState = { index: 0, strokes: 0, best: HOLES.map(() => 0), done: false, demo: false, busy: false, map: null }
+  state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, demo: false, busy: false, aiming: false, map: null }
 
-  private hole: Hole = HOLES[0]
+  private hole: Hole = COURSE[0]
   private world: World
   private ball: Ball
   private prev: Vec
@@ -43,6 +47,8 @@ export class Game {
   private bits: Bit[] = []
   private sinkAge = 0
   private shake = 0
+  /** How far open each one-way door is, 0-1. */
+  private swing: number[] = []
   private onPad = false
   private demoAim: Aim | null = null
   private demoCount = 0
@@ -72,9 +78,11 @@ export class Game {
     window.addEventListener('resize', this.resize)
     this.resize()
     this.frame = requestAnimationFrame(this.tick)
+    void loadShots().catch(() => {})
   }
 
   destroy() {
+    this.showMap = false
     cancelAnimationFrame(this.frame)
     this.worker?.terminate()
     this.canvas.removeEventListener('pointerdown', this.down)
@@ -87,44 +95,51 @@ export class Game {
   // ---- Controls used by the interface ----
 
   load(index: number) {
-    this.hole = HOLES[index]
+    this.hole = COURSE[index]
     this.world = newWorld(this.hole, this.tuning)
-    this.ghost = null
-    this.ticks = 0
+    this.ghost = this.drag = null
+    this.bits = this.swing = []
     this.demoCount = 0
     this.set({ index })
     this.paintCourse()
-    this.retry()
-    this.refreshMap()
+    this.restart()
+    void this.refreshMap()
   }
 
-  /** Back to the tee, keeping the trail of the last tee shot. */
-  retry() {
+  /** Start the hole and its clock again, with moving parts in the same place every time. */
+  restart() {
+    this.ticks = 0
+    this.toTee()
+    this.recording = this.demoAim = null
+    this.set({ tries: 0, tenths: 0, done: false, demo: false })
+  }
+
+  /** Every shot is from the tee. The clock keeps running. */
+  private toTee() {
     this.ball = newBall(this.hole.tee)
     this.prev = this.hole.tee
-    this.drag = this.recording = this.demoAim = null
     this.streak = []
     this.sinkAge = 0
-    this.set({ strokes: 0, done: false, demo: false, busy: false })
+    this.set({ busy: !!this.drag })
   }
 
   setTuning(tuning: Tuning) {
     this.tuning = tuning
     this.world = newWorld(this.hole, tuning)
-    this.refreshMap()
+    void this.refreshMap()
   }
 
   setShowMap(on: boolean) {
     this.showMap = on
-    this.refreshMap()
+    void this.refreshMap()
   }
 
   /** Play a winning shot. Each press shows a different way in. */
   playAce() {
-    const ways = this.state.map?.ways.slice(0, 5)
+    const ways = this.state.map?.routes.slice(0, 3)
     if (!ways?.length) return
     unlockSound()
-    this.retry()
+    this.restart()
     this.demoAim = ways[this.demoCount++ % ways.length].best
     this.set({ demo: true, busy: true })
   }
@@ -134,18 +149,28 @@ export class Game {
     this.onChange(this.state)
   }
 
-  private refreshMap() {
+  /** Saved winning shots if there are any, otherwise work them out in the background. */
+  private async refreshMap() {
     this.worker?.terminate()
     this.worker = null
     this.mapLayer = null
     this.set({ map: null })
     if (!this.showMap) return
+    const { hole, tuning } = this
+    const saved = await savedShots(hole, tuning)
+    // The player may have moved on while the file loaded.
+    if (!this.showMap || hole !== this.hole || tuning !== this.tuning || this.worker || this.state.map) return
+    if (saved) {
+      this.set({ map: saved })
+      this.paintMap()
+      return
+    }
     this.worker = new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' })
-    this.worker.onmessage = (e: MessageEvent<AceMap>) => {
+    this.worker.onmessage = (e: MessageEvent<RatedMap>) => {
       this.set({ map: e.data })
       this.paintMap()
     }
-    this.worker.postMessage({ hole: this.hole, tuning: this.tuning })
+    this.worker.postMessage({ hole, tuning })
   }
 
   // ---- Aiming: pull back from anywhere, let go to shoot ----
@@ -164,7 +189,8 @@ export class Game {
 
   private down = (e: PointerEvent) => {
     unlockSound()
-    if (this.drag || this.state.demo || this.ball.sunk || moving(this.ball)) return
+    // You can start the next pull while the ball is still rolling.
+    if (this.drag || this.state.demo || this.ball.sunk) return
     this.canvas.setPointerCapture(e.pointerId)
     const p = { x: e.clientX, y: e.clientY }
     this.drag = { id: e.pointerId, from: p, to: p, travel: e.pointerType === 'mouse' ? MOUSE_TRAVEL : 1 }
@@ -178,20 +204,22 @@ export class Game {
     this.move(e)
     const aim = this.aim
     this.drag = null
+    if (moving(this.ball) || this.ball.sunk) return
     if (!aim) { this.set({ busy: false }); return }
-    this.set({ strokes: this.state.strokes + 1 })
+    this.set({ tries: this.state.tries + 1 })
     this.launch(aim)
   }
   private cancel = () => {
-    if (this.drag) this.set({ busy: false })
+    if (this.drag) this.set({ busy: moving(this.ball) })
     this.drag = null
   }
 
   private launch(aim: Aim) {
     const v = launchSpeed(aim.power, this.tuning)
+    this.ball.boosted = this.ball.age = this.ball.used = 0
     this.ball.vx = Math.cos(aim.angle) * v
     this.ball.vy = Math.sin(aim.angle) * v
-    if (this.state.strokes === 1 && !this.state.demo) {
+    if (!this.state.demo) {
       this.recording = [{ x: this.ball.x, y: this.ball.y }]
       this.ghost = { path: this.recording, aim }
     }
@@ -223,12 +251,29 @@ export class Game {
     }
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
+    const { air, tube, kicks } = b
     step(this.world, b, time, this.hit)
+    if (b.air > air) sound.jump()
+    if (b.kicks > kicks) { sound.kick(); navigator.vibrate?.(20) }
+    if (b.tube > tube) { sound.pipe(); this.streak = [] }
+    this.hole.doors?.forEach((d, i) => {
+      const ux = Math.cos(d.angle), uy = Math.sin(d.angle)
+      const past = (b.x - d.a.x) * ux + (b.y - d.a.y) * uy
+      const along = Math.abs((b.x - (d.a.x + d.b.x) / 2) * uy - (b.y - (d.a.y + d.b.y) / 2) * ux)
+      if (Math.abs(past) > 4 || along > Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) / 2 || b.vx * ux + b.vy * uy <= 0 || b.air > 0) return
+      if (!((this.swing[i] ?? 0) > 0.2)) sound.door()
+      this.swing[i] = 1
+    })
+    if (b.lost) {
+      sound.splash()
+      for (let i = 0; i < 24; i++) this.burst(b.x, b.y, 40, i % 2 ? '#fff' : '#8fd0ff', 1.3)
+    }
     this.ticks++
+    const { done, demo, tenths } = this.state
+    if (!done && !demo && Math.floor(this.ticks * DT * 10) !== tenths) this.set({ tenths: Math.floor(this.ticks * DT * 10) })
     const is = moving(b)
     if (is) {
-      this.drag = null
-      if (this.ticks % 4 === 0) {
+      if (this.ticks % 4 === 0 && b.tube <= 0) {
         this.streak.push({ x: b.x, y: b.y })
         if (this.streak.length > 14) this.streak.shift()
         this.recording?.push({ x: b.x, y: b.y })
@@ -239,8 +284,8 @@ export class Game {
     } else if (was) {
       this.recording = null
       if (b.sunk) this.sunk()
-      else if (this.state.demo) this.retry()
-      else this.set({ busy: false })
+      else if (this.state.demo) this.restart()
+      else this.toTee()
     }
   }
 
@@ -261,22 +306,23 @@ export class Game {
   private sunk() {
     sound.sink()
     navigator.vibrate?.(35)
-    const { strokes, best, index, demo } = this.state
+    const { tenths, best, index, demo } = this.state
     if (demo) {
-      window.setTimeout(() => { if (this.state.demo && this.ball.sunk) this.retry() }, 900)
+      window.setTimeout(() => { if (this.state.demo && this.ball.sunk) this.restart() }, 900)
       return
     }
-    if (strokes === 1) {
-      sound.ace()
-      for (let i = 0; i < 70; i++) this.burst(this.hole.cup.x, this.hole.cup.y, 60, CONFETTI[i % CONFETTI.length], 1.4)
-    }
-    this.set({ done: true, busy: false, best: best.map((s, i) => (i === index && (!s || strokes < s) ? strokes : s)) })
+    this.drag = null
+    sound.ace()
+    for (let i = 0; i < 70; i++) this.burst(this.hole.cup.x, this.hole.cup.y, 60, CONFETTI[i % CONFETTI.length], 1.4)
+    this.set({ done: true, busy: false, best: best.map((s, i) => (i === index && (!s || tenths < s) ? Math.max(1, tenths) : s)) })
   }
 
   private animate(dt: number) {
+    if (this.state.aiming !== !!this.drag) this.set({ aiming: !!this.drag })
     if (this.ball.sunk) this.sinkAge += dt
     if (!moving(this.ball)) this.streak.shift()
     this.shake *= Math.exp(-14 * dt)
+    this.swing = this.swing.map((s) => s * Math.exp(-7 * dt))
     for (const p of this.bits) {
       p.x += p.vx * dt
       p.y += p.vy * dt
@@ -333,12 +379,13 @@ export class Game {
     c.setTransform(this.scale, 0, 0, this.scale, this.origin.x + sx, this.origin.y + sy)
     c.lineCap = c.lineJoin = 'round'
 
+    draw.drawSlopes(c, hole, time)
     draw.drawPads(c, hole, time)
     draw.drawCup(c, hole.cup)
 
-    const aim = this.aim
+    const aim = moving(b) || b.sunk ? null : this.aim
     const pull = (this.maxPull * (this.canvas.width / this.canvas.clientWidth)) / this.scale
-    const onTee = state.strokes === 0 && !state.demo && !moving(b)
+    const onTee = !state.demo && !moving(b) && !b.sunk
     if (onTee && this.mapLayer) {
       c.save()
       c.setTransform(1, 0, 0, 1, 0, 0)
@@ -363,9 +410,13 @@ export class Game {
     if (b.sunk) {
       const k = Math.min(1, this.sinkAge / 0.22)
       if (k < 1) draw.drawBall(c, { x: b.x + (hole.cup.x - b.x) * k, y: b.y + (hole.cup.y - b.y) * k }, 1 - 0.5 * k)
-    } else draw.drawBall(c, at, 1)
+    } else if (b.tube <= 0 && b.air <= 0) draw.drawBall(c, at, draw.heightScale(hole, at))
 
     draw.drawSpinners(c, hole, time)
+    draw.drawSliders(c, hole, time)
+    draw.drawDoors(c, hole, time, this.swing)
+    // In the air the ball looks bigger and passes over everything.
+    if (b.air > 0) draw.drawBall(c, at, 1, Math.sin((Math.PI * b.air * this.tuning.pace) / AIR_TIME))
     const near = Math.hypot(b.x - hole.cup.x, b.y - hole.cup.y)
     draw.drawFlag(c, hole.cup, Math.max(0, Math.min(1, (CUP_R + 22 - near) / 14)), time)
 

@@ -8,7 +8,7 @@ const UP = -Math.PI / 2
  * bounces on the true ellipse: leave one focus, arrive at the other.
  * Angles in degrees, 0 = right, 90 = down.
  */
-function ellipse(c: Vec, rx: number, ry: number, from: number, to: number, steps = 64): Vec[] {
+export function ellipse(c: Vec, rx: number, ry: number, from: number, to: number, steps = 64): Vec[] {
   return Array.from({ length: steps + 1 }, (_, i) => {
     const a = ((from + ((to - from) * i) / steps) * Math.PI) / 180
     const nx = Math.cos(a) / rx, ny = Math.sin(a) / ry
@@ -46,7 +46,7 @@ export const HOLES: Hole[] = [
     cup: v(65, 24),
     outline: [v(20, 5), v(80, 5), v(95, 20), v(95, 55), v(76, 72), v(76, 98), v(95, 115), v(95, 165), v(5, 165), v(5, 115), v(24, 98), v(24, 72), v(5, 55), v(5, 20)],
     walls: [],
-    spinners: [{ c: v(50, 85), arms: 3, len: 21, r: 2, speed: -1.6, phase: 0 }],
+    spinners: [{ c: v(50, 85), arms: 3, len: 21, r: 2, speed: -1.2, phase: 0 }],
     pads: [],
   },
   {

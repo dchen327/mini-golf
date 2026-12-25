@@ -4,6 +4,13 @@ A hole-in-one game: picture the shot, take it, watch it come true.
 
 - `npm run dev` plays the prototype (add `-- --host` to open it on a phone on the same network)
 - `npm run analyze` lists every way into each hole and how forgiving it is (`npm run analyze -- 3` for one hole)
+- `npm run generate` makes holes that mix gimmicks and adds the best as new sets to `src/sim/pack.json` (about a minute)
+- `npm run generate -- new` does the same for the newer obstacles (bumpers, pipes, ramps, water, ice, hills and more)
+- `npm run generate -- ramps` makes ramp holes, and `-- terrain` mixes ramps with slopes, hills and dips
+- `npm run generate -- fields` makes holes from arrow fields, bridges, hills and gates, with no snap boosters
+- `npm run shots` saves every hole's winning shots so the game shows them at once (`npm run build` does this too)
+
+The menu at the top picks which holes to play: New (the latest batch, listed in `src/sim/fresh.json`), Favorites (every hole with a 👍, kept in `ratings.json`) or All.
 
 `src/sim` is the game without a screen: physics, holes and the shot analyser.
 `src/game` draws it and handles input. `src/App.tsx` is the buttons and the tuning panel.

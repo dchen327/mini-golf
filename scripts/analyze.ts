@@ -1,12 +1,12 @@
 // npm run analyze: print how many ways into each hole, and how forgiving they are.
 import { analyze } from '../src/sim/analyze.ts'
 import { DEFAULT_TUNING } from '../src/sim/physics.ts'
-import { HOLES } from '../src/sim/holes.ts'
+import { COURSE } from '../src/sim/course.ts'
 
 const deg = (r: number) => Math.round((r * 180) / Math.PI)
 // Pass hole numbers to check only those, so several can run side by side.
 const only = process.argv.slice(2).map(Number)
-for (const [i, hole] of HOLES.entries()) {
+for (const [i, hole] of COURSE.entries()) {
   if (only.length && !only.includes(i + 1)) continue
   const t = performance.now()
   const m = analyze(hole, DEFAULT_TUNING)
