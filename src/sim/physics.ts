@@ -9,6 +9,7 @@ export interface Wall {
   na?: Vec; nb?: Vec
   /** Balls that hit it at a slant slide along it instead of bouncing. */
   soft?: boolean
+  mirror?: boolean
 }
 export interface Spinner { c: Vec; arms: number; len: number; r: number; speed: number; phase: number }
 /** Runs along its angle: h long, w wide. Rails keep the ball on; without them it can roll off the side. */
@@ -50,7 +51,10 @@ export interface Turner { c: Vec; len: number; w: number; angle: number; period:
 /** Planks over water that are only shut for part of each `period`. */
 export interface Trap { c: Vec; w: number; h: number; angle: number; period: number; phase: number }
 /** A soft curved wall. A ball that meets it at a slant hugs it to the end without losing speed; a square hit still bounces. */
-export interface Curb { points: Vec[] }
+export interface Curb { points: Vec[]
+  /** Bounces instead, like a mirror: for ellipses, which send the ball from one focus to the other. */
+  mirror?: boolean
+}
 /** Floats on water. Any ball that touches it hops on again. */
 export interface Trampoline { c: Vec; r: number }
 export interface Hole {
@@ -108,7 +112,7 @@ const PAD_LIMIT = 0.6
 /** No shot can roll forever: grass drags harder after TIRED seconds, and the ball is parked at PARKED. */
 const TIRED = 7
 const PARKED = 10
-export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072, cannon: 262144, grind: 524288, turner: 1048576, trap: 2097152, trampoline: 4194304, curb: 8388608 }
+export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072, cannon: 262144, grind: 524288, turner: 1048576, trap: 2097152, trampoline: 4194304, curb: 8388608, mirror: 16777216 }
 const KICK = 230
 const MAX_KICKS = 10
 export const MOUTH = 5
@@ -389,13 +393,13 @@ export type OnHit = (impact: number, x: number, y: number) => void
 export const CURB_R = 2.4
 /** Hits up to about 50 degrees off the wall's line slide along it. */
 const HUG = 0.77
-export function curbWalls({ points }: Curb): Wall[] {
+export function curbWalls({ points, mirror }: Curb): Wall[] {
   const last = points.length - 1
   const normal = points.map((_, i) => {
     const p = points[Math.max(0, i - 1)], q = points[Math.min(last, i + 1)], l = Math.hypot(q.x - p.x, q.y - p.y)
     return { x: (p.y - q.y) / l, y: (q.x - p.x) / l }
   })
-  return points.slice(1).map((b, i) => ({ a: points[i], b, r: CURB_R, na: normal[i], nb: normal[i + 1], soft: true }))
+  return points.slice(1).map((b, i) => ({ a: points[i], b, r: CURB_R, na: normal[i], nb: normal[i + 1], ...(mirror ? { mirror } : { soft: true }) }))
 }
 /** Turn the ball to run along a soft wall at the speed it came in. False if it hit too squarely. */
 function hug(b: Ball, g: number, onHit?: OnHit) {
@@ -426,7 +430,7 @@ function walls(w: World, b: Ball, flying: boolean, steep: boolean, onHit?: OnHit
       nearest = 0
       if (wall.soft && hug(b, g, onHit)) continue
       const hit = bounce(b, g, w.tuning.bounceLoss, 0, 0)
-      if (hit) b.used |= wall.na ? USED.curve : wall.r ? USED.block : 0
+      if (hit) b.used |= wall.mirror ? USED.mirror : wall.na ? USED.curve : wall.r ? USED.block : 0
       if (hit) onHit?.(hit, b.x - n.x * BALL_R, b.y - n.y * BALL_R)
     } else if (g < nearest) nearest = g
   }

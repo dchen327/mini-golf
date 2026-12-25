@@ -141,19 +141,20 @@ function drawGround(c: Ctx, hole: Hole) {
     for (const w of sides) line(c, w.a, w.b, w.r * 2 + 0.6, '#8f5f33', 1.6)
     for (const w of sides) line(c, w.a, w.b, w.r * 2 + 0.6, CREAM)
   }
-  // Soft walls look like foam, with a stripe that runs the way you can ride.
-  for (const { points } of hole.curbs ?? []) {
+  // Soft walls look like foam, with dots along them. Bouncy curves are gold.
+  for (const { points, mirror } of hole.curbs ?? []) {
     const path = new Path2D(), low = new Path2D()
     points.forEach((p) => { path.lineTo(p.x, p.y); low.lineTo(p.x, p.y + 1.6) })
     c.save()
     c.lineWidth = CURB_R * 2
-    c.strokeStyle = '#0f7f86'
+    c.strokeStyle = mirror ? '#a8680c' : '#0f7f86'
     c.stroke(low)
-    c.strokeStyle = '#2cc7c9'
+    c.strokeStyle = mirror ? '#ffc52e' : '#2cc7c9'
     c.stroke(path)
-    c.setLineDash([0.1, 4.2])
-    c.lineWidth = 1.7
-    c.strokeStyle = '#d6fbf7'
+    // A solid shine on the bouncy ones.
+    if (!mirror) c.setLineDash([0.1, 4.2])
+    c.lineWidth = mirror ? 1.1 : 1.7
+    c.strokeStyle = mirror ? '#fff3c4' : '#d6fbf7'
     c.stroke(path)
     c.restore()
   }
