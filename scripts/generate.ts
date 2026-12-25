@@ -36,6 +36,10 @@ const PLANS: Record<string, { sets: number; combo: boolean; styles: [Style, numb
     sets: 1, combo: false,
     styles: [['signals', 55], ['slalom', 50], ['icebreaker', 50], ['gondola', 55], ['bobrun', 50], ['bunker', 50], ['glacier', 50], ['islandhop', 55], ['flipper', 50]],
   },
+  rivers: {
+    sets: 1, combo: false,
+    styles: [['curling', 50], ['delta', 50], ['punchbowl', 50], ['crosswinds', 50], ['iceisland', 50], ['beachhead', 50], ['skijump', 50], ['skater', 55], ['foothill', 50], ['expressway', 50]],
+  },
   ramps: { sets: 1, combo: false, styles: [['moat', 20], ['stunt', 40], ['leapfrog', 16], ['rocket', 14], ['hopscotch', 8]] },
 }
 /** What fair routes have to use in some styles. Holes with a jump or a lone pipe also need a way that skips it. */
@@ -44,9 +48,10 @@ const NEEDED: Partial<Record<Style, number>> = { switchyard: USED.bridge, railwa
 const CHOICE: Style[] = ['leapfrog', 'hopscotch', 'drawgate', 'moat', 'guard', 'dunes']
 /** Styles where the new thing and a way that skips it both have to be fair choices. */
 const EITHER: Partial<Record<Style, number>> = { toboggan: USED.chute, lightswitch: USED.button, trigger: USED.button, drawbridge: USED.button, sandbar: USED.sand, windmill: USED.mill, ferry: USED.ferry, snowslide: USED.jump,
-  slalom: USED.chute, icebreaker: USED.button, gondola: USED.chute, bobrun: USED.chute, bunker: USED.jump, islandhop: USED.chute, flipper: USED.button }
+  slalom: USED.chute, icebreaker: USED.button, gondola: USED.chute, bobrun: USED.chute, bunker: USED.jump, islandhop: USED.chute, flipper: USED.button,
+  curling: USED.chute, delta: USED.jump, punchbowl: USED.jump, crosswinds: USED.chute, iceisland: USED.jump, skijump: USED.jump, foothill: USED.chute, expressway: USED.chute }
 /** Styles with one on the left and one on the right, which both have to be fair choices. */
-const BOTH: Partial<Record<Style, number>> = { luge: USED.chute, signals: USED.button, glacier: USED.bridge }
+const BOTH: Partial<Record<Style, number>> = { luge: USED.chute, signals: USED.button, glacier: USED.bridge, beachhead: USED.bridge, skater: USED.bridge }
 const [planName = 'combo', only] = process.argv.slice(2) as [string?, Style?]
 const plan = PLANS[planName]
 const KEEP = Math.max(3, plan.sets)
