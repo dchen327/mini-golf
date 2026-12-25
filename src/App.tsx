@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Game, type GameState } from './game/Game.ts'
+import { isMuted, setMuted } from './game/sound.ts'
 import { COURSE, FRESH } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
 import { PRACTICE } from './sim/practice.ts'
@@ -51,7 +52,7 @@ function firstShelf(ratings: Ratings): { shelf: Shelf; list: number[]; start: nu
 }
 
 /** Go to a hole by number or name, or copy a link to this one. */
-function Picker({ list, spot, best, onGo, onClose, onLearn }: { list: number[]; spot: number; best: number[]; onGo: (spot: number) => void; onClose: () => void; onLearn?: () => void }) {
+function Picker({ list, spot, best, onGo, onClose }: { list: number[]; spot: number; best: number[]; onGo: (spot: number) => void; onClose: () => void }) {
   const [text, setText] = useState(''), [copied, setCopied] = useState(''), n = Number(text), good = Number.isInteger(n) && n >= 1 && n <= list.length
   const link = `https://mini-golf-zen.vercel.app/#${slug(COURSE[list[spot]].name)}`
   const copy = () => navigator.clipboard.writeText(link).then(() => setCopied('Link copied'), () => setCopied(link))
@@ -67,7 +68,6 @@ function Picker({ list, spot, best, onGo, onClose, onLearn }: { list: number[]; 
           {list.map((hole, i) => <option key={hole} value={i}>{i + 1}. {COURSE[hole].name}{best[hole] ? ` ★ ${(best[hole] / 10).toFixed(1)}s` : ''}</option>)}
         </select>
         <button type="button" className="text" onClick={() => void copy()}>{copied || 'Copy a link to this level'}</button>
-        {onLearn && <button type="button" className="text" onClick={onLearn}>Play the tutorial</button>}
       </form>
     </div>
   )
@@ -84,6 +84,20 @@ function Stars({ value, onRate }: { value?: Rating; onRate: (stars: Rating) => v
   )
 }
 
+function Settings({ onClose, onLearn }: { onClose: () => void; onLearn?: () => void }) {
+  const [quiet, setQuiet] = useState(isMuted)
+  return (
+    <div className="veil" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="card settings" role="dialog" aria-label="Settings" onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+        <button className="close" aria-label="Close" autoFocus onClick={onClose}>×</button>
+        <h1>Settings</h1>
+        <button className="plain" role="switch" aria-checked={!quiet} onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>Sound: {quiet ? 'off' : 'on'}</button>
+        {onLearn && <button onClick={onLearn}>Replay tutorial</button>}
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
@@ -93,6 +107,7 @@ export default function App() {
   const [first] = useState(() => firstShelf(ratings))
   const [{ shelf, list }, setShelf] = useState<{ shelf: Shelf; list: number[] }>(first)
   const [picking, setPicking] = useState(false)
+  const [setting, setSetting] = useState(false)
   const [asking, setAsking] = useState(() => TUTORIAL && !met())
 
   useEffect(() => {
@@ -132,7 +147,7 @@ export default function App() {
   }
   /** Remember that this player has seen the tutorial, or passed on it. */
   const taught = () => { setAsking(false); try { localStorage.setItem(TAUGHT, 'done') } catch { /* Private browsing: it asks again next time. */ } }
-  const learn = () => { taught(); setPicking(false); game.current?.practice(1) }
+  const learn = () => { taught(); setSetting(false); game.current?.practice(1) }
   const leave = () => { taught(); game.current?.load(index) }
   const lesson = state?.practice ?? 0
   const spot = Math.max(0, list.indexOf(index))
@@ -175,7 +190,8 @@ export default function App() {
           </div>
         </div>
       )}
-      {picking && state && !lesson && <Picker list={list} spot={spot} best={state.best} onClose={() => setPicking(false)} onLearn={TUTORIAL ? learn : undefined} onGo={(to) => { setPicking(false); go(to) }} />}
+      {picking && state && !lesson && <Picker list={list} spot={spot} best={state.best} onClose={() => setPicking(false)} onGo={(to) => { setPicking(false); go(to) }} />}
+      {setting && !lesson && <Settings onClose={() => setSetting(false)} onLearn={TUTORIAL ? learn : undefined} />}
       {state && !lesson && (
         <>
           <header>
@@ -216,6 +232,12 @@ export default function App() {
               {!PUBLIC && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
               <button className="plain" onClick={() => game.current?.setShowMap(!state.revealed)}>
                 {state.revealed ? 'Hide winning shots' : 'Reveal winning shots'}
+              </button>
+              <button className="gear" aria-label="Settings" onClick={() => setSetting(true)}>
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="2.2" />
+                  <path strokeWidth="3.4" d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3M4.8 4.8l2.1 2.1M17.1 17.1l2.1 2.1M19.2 4.8l-2.1 2.1M6.9 17.1l-2.1 2.1" />
+                </svg>
               </button>
             </footer>
           )}

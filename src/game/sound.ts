@@ -1,5 +1,12 @@
 // Small synthesised sounds, so there are no files to load.
 let ctx: AudioContext | null = null
+const MUTED = 'mini-golf-muted'
+let muted = (() => { try { return localStorage.getItem(MUTED) === 'yes' } catch { return false } })()
+export const isMuted = () => muted
+export function setMuted(on: boolean) {
+  muted = on
+  try { localStorage.setItem(MUTED, on ? 'yes' : 'no') } catch { /* Private browsing: it lasts until the page closes. */ }
+}
 
 /** Browsers only allow sound after a tap, so call this from one. */
 export function unlockSound() {
@@ -8,7 +15,7 @@ export function unlockSound() {
 }
 
 function tone(freq: number, to: number, length: number, volume: number, type: OscillatorType = 'sine', delay = 0) {
-  if (!ctx) return
+  if (!ctx || muted) return
   const t = ctx.currentTime + delay
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()
@@ -33,7 +40,8 @@ export const sound = {
   boom: () => { tone(150, 32, 0.45, 0.5, 'sawtooth'); tone(80, 28, 0.55, 0.5); tone(500, 1100, 0.5, 0.08, 'sine', 0.08) },
   pipe: () => { tone(620, 160, 0.16, 0.25); tone(180, 640, 0.14, 0.25, 'sine', 0.26) },
   portal: () => { tone(300, 1100, 0.18, 0.16); tone(1100, 420, 0.2, 0.12, 'sine', 0.1) },
-  smash: () => [2600, 3400, 1900, 2900].forEach((f, i) => tone(f, f * 0.6, 0.12 + i * 0.03, 0.1, 'square', i * 0.03)),
+  /** Glass, but muffled: a soft thump and a few gentle chimes. */
+  smash: () => { tone(230, 110, 0.12, 0.2, 'triangle'); [880, 1175, 700].forEach((f, i) => tone(f, f * 0.85, 0.16, 0.05, 'sine', 0.02 + i * 0.045)) },
   skip: () => { tone(520, 1150, 0.07, 0.2); tone(900, 1500, 0.06, 0.07, 'sine', 0.03) },
   crumble: () => { tone(210, 70, 0.14, 0.32, 'square'); tone(130, 50, 0.2, 0.25, 'triangle', 0.04) },
   thud: () => { tone(170, 70, 0.12, 0.35, 'triangle'); tone(420, 260, 0.06, 0.12, 'square') },

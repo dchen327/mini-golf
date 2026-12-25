@@ -35,6 +35,8 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- Keep sounds soft. The breaking glass was four square waves around 3,000 Hz and "too sharp", so it's now a low thump with quiet sine chimes. Avoid loud square waves above about 1,500 Hz.
+- The gear at the bottom right opens settings: sound on or off, and replay tutorial (hidden wherever `TUTORIAL` is off).
 - Tapping the level count opens a box to type a number, pick a name, or copy a link like `#crooked-subway`. Links work for every hole on the public site, even ones not in favorites. Numbers change when favorites change, links don't. Favorites has the same numbers in god mode and in public.
 - The tutorial (`src/sim/practice.ts`, two practice holes) is only in god mode until the user approves it. To make it public, set `TUTORIAL` to true in `src/App.tsx`.
 - Wild Showroom got 3 stars because the window, gold wall and cup were in one line. The `showroom` recipe now puts the window off to the side, or needs a bank first.

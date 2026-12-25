@@ -53,7 +53,10 @@ footer {
 }
 footer button { pointer-events: auto; }
 footer .plain { padding: 0 12px; font-size: 14px; }
-footer .plain:only-child { margin: 0 auto; }
+/* Without stars, centred on the screen rather than in the space beside the gear. */
+footer .plain:first-child { position: relative; left: 22px; margin: 0 auto; }
+footer .stars + .plain { max-width: 118px; padding: 0 6px; font-size: 13px; line-height: 1.2; }
+.gear { flex: none; display: grid; place-items: center; width: 44px; padding: 0; background: #1d2f63; color: #fff; }
 .stars { display: flex; justify-content: center; }
 .stars button { width: min(34px, 7.6vw); padding: 0; background: none; color: #1d2f6366; font-size: 26px; line-height: 1; }
 .stars .lit { color: #ffd23f; -webkit-text-stroke: 1px #1d2f63; }
@@ -74,6 +77,9 @@ footer .plain:only-child { margin: 0 auto; }
 .card select { width: 100%; margin-top: 12px; padding: 0 10px; font-size: 16px; }
 .card > button:not(.text, .close) { width: 100%; }
 .card :focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.settings h1 { margin-bottom: 14px; }
+.settings > button:not(.close) { margin-bottom: 10px; }
+.settings .plain { background: #4a63b8; }
 .close { position: absolute; right: 4px; top: 4px; width: 44px; padding: 0; background: none; color: #fff; font-size: 26px; }
 .text { background: none; color: #ffd23f; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .card .text { display: block; margin: 4px auto 0; }
