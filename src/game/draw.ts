@@ -137,64 +137,32 @@ function drawGround(c: Ctx, hole: Hole) {
   for (const h of hole.hills ?? []) drawHill(c, h)
 }
 
-/** Other looks for hills to compare: add ?hills=bold or ?hills=smooth to the address. */
-const LOOK = new URLSearchParams(location.search).get('hills')
-const BOLD = LOOK === 'bold'
-/** Colours from the outer layer to the middle. */
-const HILL = ['rgba(150,232,105,0.75)', 'rgba(200,246,130,0.85)', 'rgba(243,255,190,0.92)']
-const HOLLOW = ['rgba(48,150,72,0.75)', 'rgba(22,102,58,0.85)', 'rgba(6,52,40,0.92)']
-
-/** One continuous curve from rim to middle, like a ball under the turf or a bowl cut out of it. */
-function shadeRound(c: Ctx, at: Vec, r: number, up: boolean) {
-  const fill = (x: number, y: number, from: number, to: number, stops: [number, string][]) => {
-    const g = c.createRadialGradient(x, y, from, x, y, to)
-    for (const [f, color] of stops) g.addColorStop(f, color)
-    c.fillStyle = g
-    c.fillRect(at.x - r, at.y - r, r * 2, r * 2)
-  }
-  if (up) {
-    fill(at.x - r * 0.32, at.y - r * 0.36, 0, r * 1.42, [[0, 'rgba(250,255,190,0.85)'], [0.3, 'rgba(215,250,140,0.55)'], [0.58, 'rgba(120,215,90,0.1)'], [0.8, 'rgba(10,95,45,0.45)'], [1, 'rgba(0,60,35,0.75)']])
-    fill(at.x, at.y, r * 0.86, r, [[0, 'rgba(102,208,87,0)'], [1, 'rgba(102,208,87,0.45)']])
-  } else {
-    // The near wall is hidden from the light, the far wall catches it.
-    fill(at.x + r * 0.3, at.y + r * 0.34, 0, r * 1.44, [[0, 'rgba(4,50,38,0.72)'], [0.35, 'rgba(5,62,42,0.72)'], [0.7, 'rgba(4,70,42,0.62)'], [1, 'rgba(0,55,35,0.8)']])
-    const g = c.createLinearGradient(at.x - r * 0.1, at.y - r * 0.1, at.x + r * 0.75, at.y + r * 0.75)
-    g.addColorStop(0, 'rgba(190,245,130,0)')
-    g.addColorStop(1, 'rgba(205,250,145,0.85)')
-    c.fillStyle = g
-    c.fillRect(at.x - r, at.y - r, r * 2, r * 2)
-    fill(at.x, at.y, 0, r, [[0, 'rgba(3,40,32,0.75)'], [0.45, 'rgba(3,45,34,0.4)'], [0.85, 'rgba(3,45,34,0)']])
-  }
+/** How strongly a hill is lit or shaded from its middle (0) to its edge (1), the same all the way round. */
+function hillShade(t: number, up: boolean) {
+  const height = (f: number) => Math.cos((Math.PI * f) / 2) ** 2
+  return up
+    ? 0.78 * height(t * 0.92) - 0.46 * Math.max(0, Math.sin(Math.PI * t ** 1.7)) ** 1.3
+    : 0.3 * Math.sin(Math.PI * t ** 5) ** 2 - 0.8 * height(t)
 }
 
-/** A mound or a hollow, lit from the top left, with the grass checks curving over it. */
+/** A mound, brightest at the top, or a hollow, darkest at the bottom, with the grass checks curving over it. */
 function drawHill(c: Ctx, { c: at, r, push }: Hill) {
   const up = push > 0
-  const disc = (x: number, y: number, radius: number) => { c.beginPath(); c.arc(x, y, radius, 0, 7) }
-  if (up) {
-    // Shadow the mound throws on the grass, away from the light.
-    const g = c.createRadialGradient(at.x + 4, at.y + 5, r * 0.8, at.x + 4, at.y + 5, r * 1.12)
-    g.addColorStop(0, LOOK ? 'rgba(5,50,20,0.75)' : 'rgba(10,70,20,0.5)')
-    g.addColorStop(1, 'rgba(10,70,20,0)')
-    disc(at.x + 4, at.y + 5, r * 1.12)
-    c.fillStyle = g
-    c.fill()
-  }
   c.save()
-  disc(at.x, at.y, r)
+  c.beginPath()
+  c.arc(at.x, at.y, r, 0, 7)
   c.fillStyle = CHECKS[0]
   c.fill()
   c.clip()
-  // Checks swell towards you on a mound and shrink away in a hollow.
+  // Checks swell a little on a mound and shrink a little in a hollow.
   const bend = (x: number, y: number) => {
-    const dx = x - at.x, dy = y - at.y, d = Math.hypot(dx, dy)
-    if (d >= r || d === 0) return { x, y }
-    const to = (up ? Math.sin((d / r) * (Math.PI / 2)) : Math.asin(d / r) / (Math.PI / 2)) * r
-    return { x: at.x + (dx * to) / d, y: at.y + (dy * to) / d }
+    const dx = x - at.x, dy = y - at.y, t = Math.min(1, Math.hypot(dx, dy) / r)
+    const f = 1 + (up ? 0.3 : -0.3) * Math.cos((Math.PI * t) / 2) ** 2
+    return { x: at.x + dx * f, y: at.y + dy * f }
   }
   c.fillStyle = CHECKS[1]
-  for (let cy = Math.floor((at.y - r) / 10); cy <= (at.y + r) / 10; cy++)
-    for (let cx = Math.floor((at.x - r) / 10); cx <= (at.x + r) / 10; cx++) {
+  for (let cy = Math.floor((at.y - r) / 10) - 1; cy <= (at.y + r) / 10 + 1; cy++)
+    for (let cx = Math.floor((at.x - r) / 10) - 1; cx <= (at.x + r) / 10 + 1; cx++) {
       if (!((cx + cy) % 2)) continue
       c.beginPath()
       for (let k = 0; k < 40; k++) {
@@ -204,54 +172,13 @@ function drawHill(c: Ctx, { c: at, r, push }: Hill) {
       }
       c.fill()
     }
-  if (LOOK === 'smooth') {
-    shadeRound(c, at, r, up)
-    c.restore()
-    return
+  const g = c.createRadialGradient(at.x, at.y, 0, at.x, at.y, r)
+  for (let i = 0; i <= 40; i++) {
+    const v = hillShade(i / 40, up)
+    g.addColorStop(i / 40, `rgba(${v > 0 ? '250,255,185' : '0,58,38'},${Math.abs(v).toFixed(3)})`)
   }
-  // The side facing the light is bright: top left on a mound, bottom right in a hollow.
-  const k = (up ? 1 : -1) * r * 0.75
-  const light = c.createLinearGradient(at.x - k, at.y - k, at.x + k, at.y + k)
-  light.addColorStop(0, 'rgba(255,255,210,0.45)')
-  light.addColorStop(0.45, 'rgba(255,255,210,0)')
-  light.addColorStop(0.55, 'rgba(0,60,30,0)')
-  light.addColorStop(1, 'rgba(0,60,30,0.45)')
-  c.fillStyle = light
+  c.fillStyle = g
   c.fillRect(at.x - r, at.y - r, r * 2, r * 2)
-  // Stacked layers, each step brighter going up or darker going down.
-  for (const [i, f] of [1, 0.74, 0.48].entries()) {
-    const size = r * f
-    if (BOLD) {
-      disc(at.x, at.y, size)
-      c.fillStyle = (up ? HILL : HOLLOW)[i]
-      c.fill()
-    }
-    if (f < 1) {
-      // Each step throws a small shadow: outside it on a mound, inside it in a hollow.
-      c.save()
-      const ring = new Path2D()
-      if (up) ring.rect(at.x - r, at.y - r, r * 2, r * 2)
-      ring.arc(at.x, at.y, size, 0, Math.PI * 2)
-      c.clip(ring, 'evenodd')
-      const edge = c.createRadialGradient(at.x + 1.5, at.y + 2, size * 0.9, at.x + 1.5, at.y + 2, size * 1.1)
-      edge.addColorStop(0, up ? 'rgba(0,60,25,0.55)' : 'rgba(0,60,25,0)')
-      edge.addColorStop(1, up ? 'rgba(0,60,25,0)' : 'rgba(0,60,25,0.55)')
-      c.fillStyle = edge
-      c.fillRect(at.x - r, at.y - r, r * 2, r * 2)
-      c.restore()
-      disc(at.x, at.y, size)
-      c.fillStyle = up ? 'rgba(255,255,200,0.17)' : 'rgba(0,50,40,0.2)'
-      c.fill()
-    }
-    const rim = c.createLinearGradient(at.x - k * f, at.y - k * f, at.x + k * f, at.y + k * f)
-    rim.addColorStop(0, 'rgba(255,255,225,0.9)')
-    rim.addColorStop(0.5, 'rgba(160,230,130,0.35)')
-    rim.addColorStop(1, 'rgba(0,80,40,0.45)')
-    disc(at.x, at.y, size - 0.4)
-    c.lineWidth = BOLD ? 1.4 : 0.9
-    c.strokeStyle = rim
-    c.stroke()
-  }
   c.restore()
 }
 
@@ -499,7 +426,8 @@ export function drawGhost(c: Ctx, points: Vec[]) {
   c.setLineDash([])
 }
 
-export function drawAim(c: Ctx, ball: Vec, angle: number, power: number, pull: number) {
+/** `wins` turns the dots green: letting go now would sink it. */
+export function drawAim(c: Ctx, ball: Vec, angle: number, power: number, pull: number, wins = false) {
   const dx = Math.cos(angle), dy = Math.sin(angle)
   const hue = 300 + 50 * power
   const len = 4 + pull * power
@@ -523,8 +451,13 @@ export function drawAim(c: Ctx, ball: Vec, angle: number, power: number, pull: n
   for (let i = 0; i < 6; i++) {
     const d = 6 + i * (1.5 + 4 * power)
     c.beginPath()
-    c.arc(ball.x + dx * d, ball.y + dy * d, 0.9 - i * 0.08, 0, 7)
-    c.fillStyle = `rgba(255,255,255,${0.95 - i * 0.12})`
+    c.arc(ball.x + dx * d, ball.y + dy * d, wins ? 1.5 - i * 0.08 : 0.9 - i * 0.08, 0, 7)
+    c.fillStyle = wins ? WIN : `rgba(255,255,255,${0.95 - i * 0.12})`
+    if (wins) {
+      c.lineWidth = 0.9
+      c.strokeStyle = '#0d2450'
+      c.stroke()
+    }
     c.fill()
   }
 }
@@ -539,7 +472,9 @@ export function drawLastPull(c: Ctx, ball: Vec, angle: number, power: number, pu
   c.stroke()
 }
 
-const MAP_IN = 5, MAP_OUT = 62
+const WIN = '#3dff7c'
+/** Small enough to stay above the bottom of the screen. */
+const MAP_IN = 5, MAP_OUT = 50
 const mapRadius = (power: number) => MAP_IN + (MAP_OUT - MAP_IN) * power
 
 /** Every winning shot: direction from the ball is aim, distance out is power. */
@@ -562,11 +497,11 @@ export function drawAceMap(c: Ctx, tee: Vec, map: Omit<AceMap, 'ways'>) {
     }
 }
 
-export function drawMapCursor(c: Ctx, tee: Vec, angle: number, power: number) {
+export function drawMapCursor(c: Ctx, tee: Vec, angle: number, power: number, wins: boolean) {
   const r = mapRadius(power)
   c.beginPath()
   c.arc(tee.x + Math.cos(angle) * r, tee.y + Math.sin(angle) * r, 1.6, 0, 7)
   c.lineWidth = 0.8
-  c.strokeStyle = '#fff'
+  c.strokeStyle = wins ? WIN : '#fff'
   c.stroke()
 }

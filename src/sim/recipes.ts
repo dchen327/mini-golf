@@ -54,13 +54,13 @@ function zigzag(r: Rng): Draft {
     if (i % 2) left.push({ ...tooth, tip: 5 + reach })
     else right.push({ ...tooth, tip: 95 - reach })
   }
-  return { ...blank, tee: v(between(r, 18, 82), 152), cup: v(between(r, 22, 78), between(r, 18, 26)), outline: room(r, left, right) }
+  return { ...blank, tee: v(between(r, 18, 82), 147), cup: v(between(r, 22, 78), between(r, 18, 26)), outline: room(r, left, right) }
 }
 
 function propeller(r: Rng): Draft {
   const y = between(r, 72, 98)
   const spin = () => between(r, 1.3, 2.2) * pick(r, [-1, 1])
-  const tee = v(between(r, 25, 75), 151), cup = v(between(r, 22, 78), between(r, 20, 28))
+  const tee = v(between(r, 25, 75), 146), cup = v(between(r, 22, 78), between(r, 20, 28))
   const style = pick(r, ['gate', 'gate', 'gate', 'twin', 'stack'])
   if (style === 'twin') {
     // Two propellers side by side with a wall stub between and outside them.
@@ -90,7 +90,7 @@ function slingshot(r: Rng): Draft {
     walls.push({ a: v(px, py), b: v(px + 0.1, py), r: 2.5 })
   }
   return {
-    ...blank, walls, cup, tee: v(x, 151),
+    ...blank, walls, cup, tee: v(x, 146),
     outline: [...ellipse(v(50, cy), 45 - BALL_R, 45 - BALL_R, 180, 360, sides), v(95, 165), v(95 - lane, 165), ...ellipse(v(50, cy), inner - BALL_R, inner - BALL_R, 360, 180, Math.min(sides, 32)), v(5 + lane, end), v(5, end)],
     pads: [{ c: v(x, between(r, 96, 122)), w: 16, h: 22, angle: UP }],
   }
@@ -106,7 +106,7 @@ function pinball(r: Rng): Draft {
     const c = v(between(r, 25, 75), between(r, 35, 110)), a = pick(r, [0, 30, 60, 120, 150]) * (Math.PI / 180), l = between(r, 9, 17)
     return { a: v(c.x - Math.cos(a) * l, c.y - Math.sin(a) * l), b: v(c.x + Math.cos(a) * l, c.y + Math.sin(a) * l), r: 2.5 }
   })
-  const draft: Draft = { ...blank, tee: v(between(r, 22, 78), 151), cup: v(-99, -99), outline: room(r), walls, pads }
+  const draft: Draft = { ...blank, tee: v(between(r, 22, 78), 146), cup: v(-99, -99), outline: room(r), walls, pads }
   const aim = pads[0].c
   const angle = Math.atan2(aim.y - draft.tee.y, aim.x - draft.tee.x)
   let last: Vec | null = null
@@ -122,7 +122,7 @@ function pinball(r: Rng): Draft {
 function whisper(r: Rng): Draft {
   if (r() < 0.45) {
     // A curved back wall behind a shielded cup.
-    const cup = v(50, between(r, 32, 42)), tee = v(50, 152)
+    const cup = v(50, between(r, 32, 42)), tee = v(50, 147)
     const c = (tee.y - cup.y) / 2, mid = (tee.y + cup.y) / 2, ry = mid - 8, rx = Math.sqrt(ry * ry - c * c)
     const edge = (Math.acos(Math.min(1, 43 / rx)) * 180) / Math.PI
     const arc = ellipse(v(50, mid), rx, ry, 180 + edge, 360 - edge)
@@ -149,7 +149,7 @@ function whisper(r: Rng): Draft {
 
 /** Fences with several gaps, one straight line through. Spot it, hit it. */
 function sprint(r: Rng): Draft {
-  const tee = v(between(r, 20, 80), 151), cup = v(between(r, 20, 80), between(r, 20, 34))
+  const tee = v(between(r, 20, 80), 146), cup = v(between(r, 20, 80), between(r, 20, 34))
   const walls: Wall[] = []
   for (const y of pick(r, [[between(r, 65, 105)], [between(r, 58, 78), between(r, 98, 118)]])) {
     const line = tee.x + ((cup.x - tee.x) * (tee.y - y)) / (tee.y - cup.y)
@@ -179,7 +179,7 @@ function fence(y: number, gaps: { x: number; half: number }[] = []): Wall[] {
 }
 const rad = (deg: number) => (deg * Math.PI) / 180
 const DOWN = Math.PI / 2
-const teeAt = (r: Rng) => v(between(r, 22, 78), 152)
+const teeAt = (r: Rng) => v(between(r, 22, 78), 147)
 const cupAt = (r: Rng) => v(between(r, 22, 78), between(r, 20, 30))
 
 const middle = (o: { a: Vec; b: Vec }) => v((o.a.x + o.b.x) / 2, (o.a.y + o.b.y) / 2)
@@ -224,7 +224,7 @@ function pipes(r: Rng): Draft {
     const aim = i === direct ? cup.x : 2 * wall - cup.x
     return { from: v(i ? between(r, 66, 84) : between(r, 16, 34), y + between(r, 12, 26)), to, angle: Math.atan2(cup.y - to.y, aim - to.x) + between(r, -0.04, 0.04) }
   })
-  return { ...blank, tee: v(between(r, 40, 60), 152), cup, outline: room(r), walls: fence(y), pipes: list }
+  return { ...blank, tee: v(between(r, 40, 60), 147), cup, outline: room(r), walls: fence(y), pipes: list }
 }
 
 /** A side slope bends every shot, so aim off to one side. */
@@ -258,7 +258,7 @@ function orbit(r: Rng): Draft {
 function splash(r: Rng): Draft {
   const wide = between(r, 24, 40), y = between(r, 68, 82), x = between(r, 26, 74)
   const lean = between(r, -0.35, 0.35), ramp = v(x, y + wide / 2 + 12)
-  const tee = v(Math.max(18, Math.min(82, x - Math.tan(lean) * 40 + between(r, -14, 14))), 152)
+  const tee = v(Math.max(18, Math.min(82, x - Math.tan(lean) * 40 + between(r, -14, 14))), 147)
   const walls: Wall[] = r() < 0.5 ? [{ a: v(x - 14, y - wide / 2 - 9), b: v(x + 14, y - wide / 2 - 9), r: 2.5 }] : []
   return { ...blank, tee, cup: v(between(r, 20, 80), between(r, 18, 28)), outline: room(r), walls, zones: [{ kind: 'water', c: v(50, y), w: 90, h: wide, angle: UP, push: 0 }], ramps: [{ c: ramp, w: 20, h: 13, angle: UP + lean }] }
 }
@@ -282,7 +282,7 @@ function frostbite(r: Rng): Draft {
   const zones: Zone[] = [{ kind: 'ice', c: v(50, y), w: 90, h: between(r, 50, 64), angle: UP, push: 0 }]
   // Sand short of the cup on one side of it.
   zones.push({ kind: 'sand', c: v(cup.x + between(r, -8, 8), cup.y + 24), w: between(r, 26, 40), h: 14, angle: UP, push: 0 })
-  return { ...blank, tee: v(left ? between(r, 18, 40) : between(r, 60, 82), 152), cup, outline: room(r, left ? [tooth] : [], left ? [] : [tooth]), zones }
+  return { ...blank, tee: v(left ? between(r, 18, 40) : between(r, 60, 82), 147), cup, outline: room(r, left ? [tooth] : [], left ? [] : [tooth]), zones }
 }
 
 /** The cup sits in a box you can only enter through its one-way doors. */
@@ -338,7 +338,7 @@ function stunt(r: Rng): Draft {
   const bars = scatter(r, [], pick(r, [2, 3]), 0, 62)
   const block = v(between(r, 25, 75), between(r, 30, 62)), l = between(r, 7, 12)
   const h: Draft = {
-    ...blank, tee: v(x + between(r, -14, 14), 152), cup: v(0, 0), outline: room(r), bumpers: bars,
+    ...blank, tee: v(x + between(r, -14, 14), 147), cup: v(0, 0), outline: room(r), bumpers: bars,
     walls: [...fence(y), { a: v(block.x - l, block.y), b: v(block.x + l, block.y), r: 2.5 }],
     ramps: [{ c: v(x, y + 13), w: 22, h: 13, angle: UP + rad(between(r, -20, 20)) }],
   }
@@ -349,7 +349,7 @@ function stunt(r: Rng): Draft {
 function rocket(r: Rng): Draft {
   const x = between(r, 30, 70), wide = between(r, 34, 46), ramp = v(x, between(r, 92, 98))
   const h: Draft = {
-    ...blank, tee: v(x + between(r, -18, 18), 153), cup: v(0, 0), outline: room(r),
+    ...blank, tee: v(x + between(r, -18, 18), 148), cup: v(0, 0), outline: room(r),
     ramps: [{ c: ramp, w: 24, h: 12, angle: UP + rad(between(r, -12, 12)) }],
     zones: [arrows(x, 124, 38, 32, UP, between(r, 180, 300)), lake(ramp.y - 10 - wide / 2, wide)],
   }
@@ -373,7 +373,7 @@ function island(r: Rng): Draft {
   const shore = low + between(r, 18, 28), x = cup.x + between(r, -22, 22), ramp = v(Math.max(20, Math.min(80, x)), shore + 11)
   const water = (l: number, t: number, right: number, b: number): Zone => ({ kind: 'water', c: v((l + right) / 2, (t + b) / 2), w: right - l, h: b - t, angle: UP, push: 0 })
   return {
-    ...blank, tee: v(ramp.x + between(r, -14, 14), 152), cup, outline: room(r),
+    ...blank, tee: v(ramp.x + between(r, -14, 14), 147), cup, outline: room(r),
     zones: [water(5, 5, 95, top), water(5, top, cup.x - w, low), water(cup.x + w, top, 95, low), water(5, low, 95, shore),
       { kind: 'sand', c: v(cup.x, (top + low) / 2), w: w * 2, h: low - top, angle: UP, push: 0 }],
     ramps: [{ c: ramp, w: 20, h: 13, angle: Math.atan2(cup.y - ramp.y, cup.x - ramp.x) }],
@@ -387,7 +387,7 @@ function hopscotch(r: Rng): Draft {
   const lean = Math.atan2(second.y - first.y, second.x - first.x)
   const river = (y: number, h: number): Zone => ({ kind: 'water', c: v(50, y), w: 90, h, angle: UP, push: 0 })
   const h: Draft = {
-    ...blank, tee: v(x1 - Math.cos(lean) * 22, 153), cup: v(0, 0), outline: room(r),
+    ...blank, tee: v(x1 - Math.cos(lean) * 22, 148), cup: v(0, 0), outline: room(r),
     zones: [river(112, 18), river(second.y - 19, 16)],
     ramps: [{ c: first, w: 20, h: 12, angle: lean }, { c: second, w: 26, h: 13, angle: UP + rad(between(r, -16, 16)) }],
   }
@@ -401,7 +401,7 @@ function landslide(r: Rng): Draft {
   const x = between(r, 28, 72), shore = between(r, 104, 112), wide = between(r, 14, 20)
   const top = shore - wide - between(r, 0, 6), deep = between(r, 36, 50)
   const h: Draft = {
-    ...blank, tee: v(x + between(r, -16, 16), 153), cup: v(0, 0), outline: room(r),
+    ...blank, tee: v(x + between(r, -16, 16), 148), cup: v(0, 0), outline: room(r),
     ramps: [{ c: v(x, shore + 11), w: 20, h: 12, angle: UP + rad(between(r, -20, 20)) }],
     zones: [{ kind: 'water', c: v(50, shore - wide / 2), w: 90, h: wide, angle: UP, push: 0 },
       { kind: 'slope', c: v(50, top - deep / 2), w: deep, h: 90, angle: pick(r, [0, Math.PI]), push: between(r, 130, 210) }],
@@ -415,7 +415,7 @@ function comet(r: Rng): Draft {
   const y = between(r, 60, 72), side = pick(r, [-1, 1])
   const dip = v(50 - side * between(r, 6, 16), between(r, 112, 118)), ramp = v(50 + side * between(r, 8, 24), y + 14)
   const h: Draft = {
-    ...blank, tee: v(50 + side * between(r, -28, 28), 154), cup: v(0, 0), outline: room(r), walls: fence(y),
+    ...blank, tee: v(50 + side * between(r, -28, 28), 149), cup: v(0, 0), outline: room(r), walls: fence(y),
     hills: [{ c: dip, r: between(r, 22, 26), push: -between(r, 190, 280) }],
     ramps: [{ c: ramp, w: 24, h: 13, angle: UP + rad(side * between(r, 0, 30)) }],
   }
@@ -427,7 +427,7 @@ function summit(r: Rng): Draft {
   const cup = v(between(r, 34, 66), between(r, 42, 52)), hill = between(r, 22, 27), low = cup.y + hill + between(r, 3, 8), wide = between(r, 16, 24)
   const ramp = v(cup.x + between(r, -20, 20), low + wide + 11)
   return {
-    ...blank, tee: v(ramp.x + between(r, -14, 14), 153), cup, outline: room(r),
+    ...blank, tee: v(ramp.x + between(r, -14, 14), 148), cup, outline: room(r),
     hills: [{ c: cup, r: hill, push: between(r, 120, 180) }],
     zones: [{ kind: 'water', c: v(50, low + wide / 2), w: 90, h: wide, angle: UP, push: 0 }],
     ramps: [{ c: ramp, w: 20, h: 12, angle: Math.atan2(cup.y - ramp.y, cup.x - ramp.x) + between(r, -0.15, 0.15) }],
@@ -467,7 +467,7 @@ function moguls(r: Rng): Draft {
 function drawgate(r: Rng): Draft {
   const y = between(r, 82, 94), flip = r() < 0.5, x = flip ? between(r, 28, 36) : between(r, 64, 72), half = between(r, 15, 18), l = between(r, 7, 9)
   return {
-    ...blank, tee: v(between(r, 40, 60), 152), cup: cupAt(r), outline: room(r), walls: fence(y, [{ x, half: half + 2.5 }]),
+    ...blank, tee: v(between(r, 40, 60), 147), cup: cupAt(r), outline: room(r), walls: fence(y, [{ x, half: half + 2.5 }]),
     sliders: [{ a: v(x - l, y), b: v(x + l, y), r: 2.5, move: v(half - l - 2.9, 0), period: between(r, 2, 2.8), phase: between(r, 0, 6) }],
     ramps: [{ c: v(100 - x + between(r, -5, 5), y + 14), w: 18, h: 12, angle: UP + rad(between(r, -20, 20)) }],
   }
@@ -477,7 +477,7 @@ function drawgate(r: Rng): Draft {
 function waterslide(r: Rng): Draft {
   const y = between(r, 94, 104), x = between(r, 28, 72), dir = pick(r, [0, Math.PI])
   const h: Draft = {
-    ...blank, tee: v(between(r, 35, 65), 153), cup: v(0, 0), outline: room(r), walls: fence(y),
+    ...blank, tee: v(between(r, 35, 65), 148), cup: v(0, 0), outline: room(r), walls: fence(y),
     pipes: [{ from: v(100 - x, y + 20), to: v(x, y - 13), angle: UP + rad(between(r, -35, 35)) }],
     zones: [arrows(50, y - 48, 90, 44, dir, between(r, 130, 210))],
   }
@@ -499,7 +499,7 @@ function windtunnel(r: Rng): Draft {
 function icejump(r: Rng): Draft {
   const y = between(r, 92, 102), x = between(r, 28, 72), l = between(r, 9, 14), block = v(between(r, 30, 70), between(r, 40, 58))
   const h: Draft = {
-    ...blank, tee: v(x + between(r, -14, 14), 153), cup: v(0, 0), outline: room(r),
+    ...blank, tee: v(x + between(r, -14, 14), 148), cup: v(0, 0), outline: room(r),
     walls: [...fence(y), { a: v(block.x - l, block.y), b: v(block.x + l, block.y), r: 2.5 }],
     ramps: [{ c: v(x, y + 14), w: 20, h: 13, angle: UP + rad(between(r, -20, 20)) }],
     zones: [{ kind: 'ice', c: v(50, y - 40), w: 90, h: 50, angle: UP, push: 0 }],
@@ -562,7 +562,7 @@ function moat(r: Rng): Draft {
   const water = (l: number, t: number, right: number, b: number): Zone => ({ kind: 'water', c: v((l + right) / 2, (t + b) / 2), w: right - l, h: b - t, angle: UP, push: 0 })
   const side = pick(r, [-1, 1]), x = cup.x - side * between(r, 6, 14)
   return {
-    ...blank, tee: v(between(r, 25, 75), 152), cup, outline: room(r),
+    ...blank, tee: v(between(r, 25, 75), 147), cup, outline: room(r),
     zones: [water(cup.x - w - out, top - out, cup.x + w + out, top), water(cup.x - w - out, low, cup.x + w + out, low + out), water(cup.x - w - out, top, cup.x - w, low), water(cup.x + w, top, cup.x + w + out, low)],
     bridges: [bridge(cup.x + side * between(r, 8, 14), low + out / 2, out, between(r, 11, 14))],
     ramps: [{ c: v(x, low + out + 11), w: 18, h: 12, angle: Math.atan2(-low - out - 11 + cup.y, cup.x - x) }],
@@ -585,7 +585,7 @@ function lakepipe(r: Rng): Draft {
   const x = between(r, 26, 74), wide = between(r, 16, 24), y = between(r, 46, 54), low = 118
   const from = v(Math.max(15, Math.min(85, x + between(r, -16, 16))), y + 17)
   const h: Draft = {
-    ...blank, tee: v(x + between(r, -14, 14), 154), cup: v(0, 0), outline: room(r), walls: fence(y), zones: [lake(low - wide / 2, wide)],
+    ...blank, tee: v(x + between(r, -14, 14), 149), cup: v(0, 0), outline: room(r), walls: fence(y), zones: [lake(low - wide / 2, wide)],
     ramps: [{ c: v(x, low + 11), w: 20, h: 12, angle: Math.atan2(from.y - low - 11, from.x - x) }],
     pipes: [{ from, to: v(100 - from.x, y - 12), angle: UP + rad(between(r, -60, 60)) }],
   }
@@ -596,7 +596,7 @@ function lakepipe(r: Rng): Draft {
 function guard(r: Rng): Draft {
   const y = between(r, 88, 96), wide = between(r, 16, 22), side = pick(r, [-1, 1]), x = 50 + side * between(r, 16, 24), len = between(r, 11, 14)
   return {
-    ...blank, tee: v(between(r, 40, 60), 153), cup: cupAt(r), outline: room(r), zones: [lake(y, wide)], bridges: [bridge(x, y, wide, between(r, 15, 19))],
+    ...blank, tee: v(between(r, 40, 60), 148), cup: cupAt(r), outline: room(r), zones: [lake(y, wide)], bridges: [bridge(x, y, wide, between(r, 15, 19))],
     spinners: [{ c: v(x + between(r, -5, 5), y - wide / 2 - len - 6), arms: 2, len, r: 2, speed: between(r, 1.2, 1.7) * pick(r, [-1, 1]), phase: 0 }],
     ramps: [{ c: v(50 - side * between(r, 16, 28), y + wide / 2 + 11), w: 18, h: 12, angle: UP + rad(between(r, -20, 20)) }],
   }
@@ -667,7 +667,7 @@ function walled(x: number, y: number, over: number, w: number, tilt: number) {
 function switchyard(r: Rng): Draft {
   const y = between(r, 82, 92), wide = between(r, 20, 28), side = pick(r, [-1, 1]), x = 50 + side * between(r, 14, 22)
   const h: Draft = {
-    ...blank, tee: v(between(r, 35, 65), 152), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
+    ...blank, tee: v(between(r, 35, 65), 147), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)],
     bridges: [walled(x, y, wide, between(r, 12, 15), rad(-side * between(r, 18, 38))), bridge(50 - side * between(r, 22, 32), y, wide, between(r, 10, 12))],
     walls: r() < 0.6 ? [{ a: v(50 - 9, y - wide / 2 - 18), b: v(50 + 9, y - wide / 2 - 18), r: 2.5 }] : [],
   }

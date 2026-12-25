@@ -21,7 +21,7 @@ export const HOLES: Hole[] = [
   {
     // Tee and cup are the two foci of the curved left wall.
     name: 'The Whisper',
-    tee: v(50, 148.7),
+    tee: v(50, 143.7),
     cup: v(50, 21.3),
     outline: [...ellipse(v(50, 85), 43, 77, 90, 270), v(78, 5), v(95, 22), v(95, 148), v(78, 165)],
     walls: [
@@ -33,7 +33,7 @@ export const HOLES: Hole[] = [
   },
   {
     name: 'Zigzag',
-    tee: v(70, 152),
+    tee: v(70, 147),
     cup: v(30, 24),
     outline: [v(28, 5), v(72, 5), v(95, 28), v(95, 42), v(44, 68), v(95, 94), v(95, 165), v(5, 165), v(5, 138), v(56, 112), v(5, 86), v(5, 28)],
     walls: [],
@@ -42,7 +42,7 @@ export const HOLES: Hole[] = [
   },
   {
     name: 'Windmill',
-    tee: v(65, 150),
+    tee: v(65, 145),
     cup: v(65, 24),
     outline: [v(20, 5), v(80, 5), v(95, 20), v(95, 55), v(76, 72), v(76, 98), v(95, 115), v(95, 165), v(5, 165), v(5, 115), v(24, 98), v(24, 72), v(5, 55), v(5, 20)],
     walls: [],
@@ -52,7 +52,7 @@ export const HOLES: Hole[] = [
   {
     // Through the slot, or over the top off the curved back wall.
     name: 'Two Ways',
-    tee: v(50, 152),
+    tee: v(50, 147),
     cup: v(50, 34),
     outline: [...ellipse(v(50, 93), 61, 85, 224, 316), v(92.4, 165), v(7.6, 165)],
     walls: [
@@ -64,7 +64,7 @@ export const HOLES: Hole[] = [
   },
   {
     name: 'Slingshot',
-    tee: v(83, 150),
+    tee: v(83, 145),
     cup: v(17, 97),
     outline: [...ellipse(v(50, 50), 42.2, 42.2, 180, 360), v(95, 165), v(71, 165), ...ellipse(v(50, 50), 18.2, 18.2, 360, 180, 32), v(29, 122), v(5, 122)],
     walls: [],

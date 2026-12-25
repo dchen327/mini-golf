@@ -336,9 +336,13 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
 
   if (flying) return
   const strike = (g: number, wx: number, wy: number, loss = tuning.bounceLoss) => {
+    const x = b.x, y = b.y
     const hit = bounce(b, g, loss, wx, wy)
     b.clear = 0
     if (hit) onHit?.(hit, b.x - n.x * BALL_R, b.y - n.y * BALL_R)
+    // Nothing can squeeze the ball through a wall.
+    for (const k of w.fixed)
+      if (crosses(x, y, b.x, b.y, k) || gap(b, k.a.x, k.a.y, k.b.x, k.b.y, k.r) < -0.7 * BALL_R) { b.x = x; b.y = y; break }
     return hit
   }
   for (const p of hole.bumpers ?? []) {
@@ -375,6 +379,12 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
       strike(g, -s.speed * (b.y - s.c.y), s.speed * (b.x - s.c.x))
     }
   }
+}
+
+/** Whether a move from one point to another passes through a wall's middle line. */
+function crosses(x0: number, y0: number, x1: number, y1: number, { a, b }: Wall) {
+  const side = (px: number, py: number, qx: number, qy: number, x: number, y: number) => (qx - px) * (y - py) - (qy - py) * (x - px) > 0
+  return side(a.x, a.y, b.x, b.y, x0, y0) !== side(a.x, a.y, b.x, b.y, x1, y1) && side(x0, y0, x1, y1, a.x, a.y) !== side(x0, y0, x1, y1, b.x, b.y)
 }
 
 export interface ShotResult { sunk: boolean; bounces: number; time: number; ball: Ball }

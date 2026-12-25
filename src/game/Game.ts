@@ -1,4 +1,4 @@
-import { type Ball, type Hole, type Tuning, type Vec, type World, AIR_TIME, CUP_R, DT, launchSpeed, moving, newBall, newWorld, step } from '../sim/physics.ts'
+import { type Ball, type Hole, type Tuning, type Vec, type World, AIR_TIME, CUP_R, DT, launchSpeed, moving, newBall, newWorld, shoot, step } from '../sim/physics.ts'
 import { type RatedMap, loadShots, savedShots } from '../sim/shots.ts'
 import { COURSE } from '../sim/course.ts'
 import * as draw from './draw.ts'
@@ -354,12 +354,14 @@ export class Game {
     const aim = moving(b) || b.sunk ? null : this.aim
     const pull = (this.maxPull * (this.canvas.width / this.canvas.clientWidth)) / this.scale
     const onTee = !moving(b) && !b.sunk
+    // Tried at this very moment, so it's also right for holes with moving parts.
+    const wins = !!aim && !!this.mapLayer && shoot(this.world, hole.tee, aim.angle, aim.power, this.ticks * DT).sunk
     if (onTee && this.mapLayer) {
       c.save()
       c.setTransform(1, 0, 0, 1, 0, 0)
       c.drawImage(this.mapLayer, 0, 0)
       c.restore()
-      if (aim) draw.drawMapCursor(c, hole.tee, aim.angle, aim.power)
+      if (aim) draw.drawMapCursor(c, hole.tee, aim.angle, aim.power, wins)
     }
     if (onTee && this.ghost) {
       draw.drawGhost(c, this.ghost.path)
@@ -374,7 +376,7 @@ export class Game {
       c.fill()
     }
     draw.drawStreak(c, this.streak)
-    if (aim) draw.drawAim(c, at, aim.angle, aim.power, pull)
+    if (aim) draw.drawAim(c, at, aim.angle, aim.power, pull, wins)
     if (b.sunk) {
       const k = Math.min(1, this.sinkAge / 0.22)
       if (k < 1) draw.drawBall(c, { x: b.x + (hole.cup.x - b.x) * k, y: b.y + (hole.cup.y - b.y) * k }, 1 - 0.5 * k)
