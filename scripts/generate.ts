@@ -45,6 +45,7 @@ const PLANS: Record<string, { sets: number; combo: boolean; styles: [Style, numb
     styles: [['cannonade', 25], ['broadside', 40], ['howitzer', 40], ['glissade', 40], ['doublejump', 50], ['duet', 30], ['patchwork', 25], ['sandbank', 25], ['harbor', 40], ['icebound', 40], ['craters', 25], ['trident', 25], ['sidehill', 25], ['serpentine', 40]],
   },
   prototypes: { sets: 1, combo: false, styles: [['drawspan', 45], ['turntable', 45], ['trapdoors', 45], ['coaster', 25], ['crossover', 25], ['trampolines', 25], ['wallride', 30]] },
+  mixtape: { sets: 1, combo: false, styles: [['millpond', 50], ['ricochet', 50], ['pogo', 50], ['toll', 50], ['pipeline', 40], ['crossbreeze', 40], ['flyover', 40], ['toboggans', 40]] },
   echoes: { sets: 1, combo: false, styles: [['radar', 45], ['mirage', 25], ['megaphone', 25], ['amphitheatre', 25]] },
   ramps: { sets: 1, combo: false, styles: [['moat', 20], ['stunt', 40], ['leapfrog', 16], ['rocket', 14], ['hopscotch', 8]] },
 }
@@ -57,7 +58,8 @@ const EITHER: Partial<Record<Style, number>> = { toboggan: USED.chute, lightswit
   slalom: USED.chute, icebreaker: USED.button, gondola: USED.chute, bobrun: USED.chute, bunker: USED.jump, islandhop: USED.chute, flipper: USED.button,
   curling: USED.chute, delta: USED.jump, punchbowl: USED.jump, crosswinds: USED.chute, iceisland: USED.jump, skijump: USED.jump, foothill: USED.chute, expressway: USED.chute,
   cannonade: USED.cannon, broadside: USED.cannon, howitzer: USED.cannon, glissade: USED.chute, doublejump: USED.jump, patchwork: USED.jump, sandbank: USED.jump, harbor: USED.ferry, icebound: USED.jump, craters: USED.chute, trident: USED.jump, serpentine: USED.chute,
-  coaster: USED.grind, drawspan: USED.turner, turntable: USED.turner, trampolines: USED.trampoline, wallride: USED.curb }
+  coaster: USED.grind, drawspan: USED.turner, turntable: USED.turner, trampolines: USED.trampoline, wallride: USED.curb,
+  pipeline: USED.pipe, millpond: USED.mill, ricochet: USED.cannon, crossbreeze: USED.grind, pogo: USED.trampoline, flyover: USED.jump, toll: USED.curb, toboggans: USED.chute }
 /** Styles with one on the left and one on the right, which both have to be fair choices. */
 const BOTH: Partial<Record<Style, number>> = { luge: USED.chute, signals: USED.button, glacier: USED.bridge, beachhead: USED.bridge, skater: USED.bridge, duet: USED.bridge, sidehill: USED.bridge, mirage: USED.mirror, megaphone: USED.mirror, amphitheatre: USED.mirror, radar: USED.mirror, crossover: USED.grind, trapdoors: USED.trap }
 const [planName = 'combo', only] = process.argv.slice(2) as [string?, Style?]
@@ -98,7 +100,7 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
     if (!round.length || round[0].chance < 0.6 || round.some((x) => !x.bounces && x.chance > 0.85)) return null
   }
   const quick = quickShare(hole)
-  if (quick < 0.002 || quick > 0.07) return null
+  if (quick < 0.002 || quick > (planName === 'mixtape' ? 0.035 : 0.07)) return null
   const m = sketch(hole, DEFAULT_TUNING, loopTime(hole) ? 5 : 1, GRID)
   const fair = rateRoutes(hole, DEFAULT_TUNING, m.ways, hole.ramps || hole.pipes ? 14 : 8).filter((r) => r.chance >= FAIR)
   if (!fair.length || (hole.spinners.some((s) => s.arms > 2) && fair[0].chance < 0.7)) return null
@@ -120,10 +122,12 @@ function judge(hole: Hole, style: Style): Omit<Kept, 'hole'> | null {
   if (either) {
     const best = (list: typeof fair) => Math.max(0, ...list.map((r) => r.chance))
     const using = fair.filter((r) => r.used & either)
+    // The plain way can't be the easy one, or nobody tries the other.
+    if (planName === 'mixtape' && (best(using) < 0.75 || best(fair.filter((r) => !(r.used & either))) > Math.min(0.82, best(using)))) return null
     if (best(using) < 0.65 || best(fair.filter((r) => !(r.used & either))) < 0.6) return null
   }
   // Both have to have a shot you'd really try, not one that needs a string of bounces.
-  if (planName === 'prototypes' || hole.cannons) {
+  if (planName === 'prototypes' || planName === 'mixtape' || hole.cannons) {
     const kind = either ?? BOTH[style] ?? 0, plain = fair.filter((r) => r.bounces <= 2 && r.chance >= 0.65)
     if (!plain.some((r) => r.used & kind) || (either && !plain.some((r) => !(r.used & kind)))) return null
     // Nor may one way in make up nearly all the shots that win.

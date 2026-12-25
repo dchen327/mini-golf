@@ -1,0 +1,31 @@
+# Running notes
+
+What's going on right now, so nothing depends on anyone's memory. Update this with every push. How levels get made is in [levels.md](levels.md).
+
+## Now
+
+- 25 December 2026: first round of fixes to the new-obstacle batch, waiting for new ratings.
+- Next batch is being generated with `npm run generate -- mixtape`: older obstacles (windmill, pipe, bumper, magnet, sliding block, slope, moving bridge), each paired with a newer one.
+
+## Decisions
+
+- Public site: favorites only (4 stars or more), newest round first. Once a cannon hole gets 4 stars, the best one goes first and another goes among the favorites.
+- Both cannons load when the ball gets near the base (`LOAD`), with no black circle.
+- With winning shots showing, a nearly right pull snaps to the closest winner, and letting go plays the shot that was on screen. Normal play never snaps.
+- Trapdoors wobble gently before they open.
+- Dizzy Clockwork's fixed bridge looks easy but only works off the back wall. That's loved, so leave it alone.
+
+## Tried and dropped
+
+- Swift Opera House: everything went in, and it repeated the other ellipse holes. No different layout worked.
+- Swift Loose Cannon: its bridge needed too many bounces.
+- Cheeky Half Pipe: the bridge was no use, so every win was the rail.
+- River current and conveyor belts: the same as arrow slopes.
+- Sticky wall past a turning bridge: an ellipse from the pivot to the cup worked far better.
+
+## Traps for whoever tests
+
+- `USED.spinner` is set when a ball passes through the blades' circle, not only when it's hit. To find real hits, look for a bounce inside the circle.
+- Test a jump and a bridge apart. "Doesn't use the pads" can mean a long jump, not the bridge.
+- A turning bridge or propeller shot has to be judged at the moment it works best (`rateRoutes` does this).
+- Browser tests must block `/api/ratings`, or they save fake ratings.

@@ -27,6 +27,8 @@ export interface GameState {
 interface Aim { angle: number; power: number }
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; color: string; size: number }
 
+/** How far off a pull can be and still snap to a winning shot, when those are showing. */
+const SNAP = { angle: Math.PI / 60, power: 0.05 }
 const DEAD_ZONE = 14
 /** A mouse or trackpad must travel this much further than a finger for the same shot. */
 const MOUSE_TRAVEL = 1.4
@@ -64,6 +66,8 @@ export class Game {
   private origin = { x: 0, y: 0 }
   private course = document.createElement('canvas')
   private mapLayer: HTMLCanvasElement | null = null
+  /** The pull as last drawn. */
+  private seen: Aim | null = null
   /** Winning paths to show in a review. */
   private paths: Vec[][] = []
   private worker: Worker | null = null
@@ -190,6 +194,30 @@ export class Game {
     return { angle: Math.atan2(dy, dx), power: Math.min(1, (len - DEAD_ZONE) / (this.maxPull - DEAD_ZONE) + 0.02) }
   }
 
+  /**
+   * With the winning shots showing, a pull that's nearly right snaps to the closest one.
+   * Tried at this very moment, so it's also right for holes with moving parts.
+   */
+  private snap(aim: Aim): { aim: Aim; wins: boolean } {
+    const { map } = this.state
+    if (!map || !this.mapLayer) return { aim, wins: false }
+    const sinks = (a: Aim) => shoot(this.world, this.hole.tee, a.angle, a.power, this.ticks * DT).sunk
+    if (sinks(aim)) return { aim, wins: true }
+    const { angles, powers, wins } = map, near: { aim: Aim; off: number }[] = []
+    const i0 = Math.round((aim.angle / (Math.PI * 2)) * angles), j0 = Math.round(aim.power * powers) - 1
+    const wide = Math.ceil((SNAP.angle / (Math.PI * 2)) * angles), deep = Math.ceil(SNAP.power * powers)
+    for (let i = i0 - wide; i <= i0 + wide; i++) for (let j = Math.max(0, j0 - deep); j <= Math.min(powers - 1, j0 + deep); j++) {
+      if (!wins[((i + angles) % angles) * powers + j]) continue
+      const a = { angle: (i / angles) * Math.PI * 2, power: (j + 1) / powers }
+      const off = Math.hypot((a.angle - aim.angle) / SNAP.angle, (a.power - aim.power) / SNAP.power)
+      if (off < 1) near.push({ aim: a, off })
+    }
+    near.sort((a, b) => a.off - b.off)
+    // Only a few, to keep phones smooth.
+    for (const n of near.slice(0, 6)) if (sinks(n.aim)) return { aim: n.aim, wins: true }
+    return { aim, wins: false }
+  }
+
   private down = (e: PointerEvent) => {
     unlockSound()
     // You can start the next pull while the ball is still rolling.
@@ -205,8 +233,15 @@ export class Game {
   private up = (e: PointerEvent) => {
     if (this.drag?.id !== e.pointerId) return
     this.move(e)
-    const aim = this.aim
+    let aim = this.aim
     this.drag = null
+    // Lifting a finger nudges it a little. With winning shots showing, play the shot that was on screen.
+    if (aim && this.mapLayer) {
+      const seen = this.seen
+      if (seen && Math.abs(Math.sin((aim.angle - seen.angle) / 2)) < 0.04 && Math.abs(aim.power - seen.power) < 0.06) aim = seen
+      aim = this.snap(aim).aim
+    }
+    this.seen = null
     if (moving(this.ball) || this.ball.sunk) return
     if (!aim) { this.set({ busy: false }); return }
     this.set({ tries: this.state.tries + 1 })
@@ -408,11 +443,10 @@ export class Game {
     draw.drawTargets(c, hole, time, b, this.tuning.pace)
     draw.drawCup(c, hole.cup)
 
-    const aim = moving(b) || b.sunk ? null : this.aim
+    this.seen = moving(b) || b.sunk ? null : this.aim
+    const { aim, wins } = this.seen ? this.snap(this.seen) : { aim: null, wins: false }
     const pull = (this.maxPull * (this.canvas.width / this.canvas.clientWidth)) / this.scale
     const onTee = !moving(b) && !b.sunk
-    // Tried at this very moment, so it's also right for holes with moving parts.
-    const wins = !!aim && !!this.mapLayer && shoot(this.world, hole.tee, aim.angle, aim.power, this.ticks * DT).sunk
     if (onTee && this.mapLayer) {
       c.save()
       c.setTransform(1, 0, 0, 1, 0, 0)

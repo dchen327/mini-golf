@@ -33,7 +33,10 @@ export interface Slider { a: Vec; b: Vec; r: number; move: Vec; period: number; 
 /** A door that only opens to balls heading along `angle`. */
 export interface Door { a: Vec; b: Vec; angle: number }
 /** An ice slide with walls down both sides. Crosses water. */
-export interface Chute { points: Vec[]; w: number }
+export interface Chute { points: Vec[]; w: number
+  /** Its sides are soft, so the ball rides them and leaves the way the slide points. */
+  soft?: boolean
+}
 /** Set off by rolling over it, or by bouncing off it if it's a target running from `c` to `to`. Every shot starts with it off. */
 export interface Button { c: Vec; r: number; to?: Vec }
 /** A wall that slides by `move` once its button is pressed. */
@@ -116,6 +119,8 @@ export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 
 const KICK = 230
 const MAX_KICKS = 10
 export const MOUTH = 5
+/** Rolling this near the middle of a cannon loads it: anywhere up against its base. */
+export const LOAD = 8.5
 const TUBE_TIME = 0.3
 /** Seconds in the air after a ramp, so faster means further. */
 export const AIR_TIME = 0.32
@@ -257,7 +262,7 @@ export function rails(o: Bridge): Wall[] {
 }
 
 /** Both sides of a chute. Normals are shared between pieces, so it bounces like a true curve. */
-export function chuteWalls({ points, w }: Chute): Wall[] {
+export function chuteWalls({ points, w, soft }: Chute): Wall[] {
   const last = points.length - 1
   const normal = points.map((_, i) => {
     const p = points[Math.max(0, i - 1)], q = points[Math.min(last, i + 1)], l = Math.hypot(q.x - p.x, q.y - p.y)
@@ -265,7 +270,7 @@ export function chuteWalls({ points, w }: Chute): Wall[] {
   })
   return [-1, 1].flatMap((side) => {
     const d = side * (w / 2 + RAIL), at = points.map((p, i) => ({ x: p.x + normal[i].x * d, y: p.y + normal[i].y * d }))
-    return at.slice(1).map((b, i) => ({ a: at[i], b, r: RAIL, na: normal[i], nb: normal[i + 1] }))
+    return at.slice(1).map((b, i) => ({ a: at[i], b, r: RAIL, na: normal[i], nb: normal[i + 1], ...(soft && { soft }) }))
   })
 }
 
@@ -465,7 +470,7 @@ function room(w: World, b: Ball) {
   h.chutes?.forEach(({ points, w: wide }) => { for (let i = 1; i < points.length; i++) bar({ a: points[i - 1], b: points[i], r: wide / 2 }) })
   h.hills?.forEach((o) => disc(o.c, o.r))
   h.magnets?.forEach((o) => disc(o.c, o.r))
-  h.cannons?.forEach((o) => disc(o.c, MOUTH))
+  h.cannons?.forEach((o) => disc(o.c, LOAD))
   h.grinds?.forEach((o) => disc(o.points[0], CATCH))
   h.trampolines?.forEach((o) => disc(o.c, o.r))
   h.turners?.forEach((o) => disc(o.c, Math.hypot(o.len, o.w / 2 + RAIL) + RAIL + BALL_R))
@@ -608,7 +613,7 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
           return
         }
       for (const [i, o] of hole.cannons?.entries() ?? [])
-        if (Math.hypot(b.x - o.c.x, b.y - o.c.y) < MOUTH) {
+        if (Math.hypot(b.x - o.c.x, b.y - o.c.y) < LOAD) {
           b.x = o.c.x
           b.y = o.c.y
           b.gun = i + 1

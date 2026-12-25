@@ -139,7 +139,7 @@ function drawGround(c: Ctx, hole: Hole) {
     c.restore()
     const sides = chuteWalls(o)
     for (const w of sides) line(c, w.a, w.b, w.r * 2 + 0.6, '#8f5f33', 1.6)
-    for (const w of sides) line(c, w.a, w.b, w.r * 2 + 0.6, CREAM)
+    for (const w of sides) line(c, w.a, w.b, w.r * 2 + 0.6, o.soft ? '#2cc7c9' : CREAM)
   }
   // Soft walls look like foam, with dots along them. Bouncy curves are gold.
   for (const { points, mirror } of hole.curbs ?? []) {
@@ -811,11 +811,6 @@ export function drawCannons(c: Ctx, hole: Hole, time: number, gun: number, fuse:
       c.ellipse(12.4, 0, 1.2, 4, 0, 0, 7)
       c.fillStyle = '#0c1230'
       c.fill()
-      // The way in: an open hatch on top.
-      c.beginPath()
-      c.arc(-1.6, 0, 3.4, 0, 7)
-      c.fillStyle = loaded ? '#fff' : '#0c1230'
-      c.fill()
       if (loaded) for (let k = 0; k < 5; k++) {
         const a = k * 1.26 + time * 25
         line(c, { x: -8, y: 0 }, { x: -8 + Math.cos(a) * 3, y: Math.sin(a) * 3 }, 0.9, k % 2 ? '#ffd23f' : '#ff7a2f')
@@ -830,13 +825,15 @@ export function drawDecks(c: Ctx, hole: Hole, time: number, squash: number[]) {
     const k = trapTime(o, time), soon = SHUT - k
     // How far it hangs open, 0-1. It drops fast and swings back up a little before it can hold a ball.
     const open = k < SHUT ? 0 : Math.min(1, (k - SHUT) * o.period / 0.12, (1 - k) * o.period / 0.3)
-    const shake = soon > 0 && soon * o.period < 0.7 ? Math.sin(time * 70) * 0.5 : 0
+    const warn = soon > 0 && soon * o.period < 0.7
+    // A slow wobble that builds up gently.
+    const shake = warn ? Math.sin(time * 20) * 0.22 * (1 - (soon * o.period) / 0.7) : 0
     turned(c, o, () => {
       // Posts on the banks show where the doors are, even while they're open.
       for (const x of [-1, 1]) for (const y of [-1, 1]) {
         c.beginPath()
         c.arc((x * o.h) / 2, y * (o.w / 2 + 1.2), 1.7, 0, 7)
-        c.fillStyle = shake ? '#ffb03a' : open > 0 ? '#ef4a5f' : '#fbe6bd'
+        c.fillStyle = warn ? '#ffb03a' : open > 0 ? '#ef4a5f' : '#fbe6bd'
         c.fill()
       }
       const long = (o.h / 2) * (1 - 0.82 * open)
@@ -846,7 +843,7 @@ export function drawDecks(c: Ctx, hole: Hole, time: number, squash: number[]) {
         c.fillRect(x, -o.w / 2 + shake, long, o.w)
         c.fillStyle = 'rgba(110,60,20,0.55)'
         for (let i = 1; i < 4; i++) c.fillRect(x + (long * i) / 4 - 0.3, -o.w / 2 + shake, 0.6, o.w)
-        c.strokeStyle = shake ? '#ffb03a' : '#8a4f1d'
+        c.strokeStyle = warn ? '#ffb03a' : '#8a4f1d'
         c.lineWidth = 0.9
         c.strokeRect(x, -o.w / 2 + shake, long, o.w)
       }

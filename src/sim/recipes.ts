@@ -1370,6 +1370,81 @@ function whispers(kind: 'bridges' | 'jump' | 'slide' | 'blades') {
 }
 const [mirage, megaphone, amphitheatre, radar] = [whispers('bridges'), whispers('jump'), whispers('slide'), whispers('blades')]
 
+/** A lake with a tilted walled bridge on side `s`, shared by the mixed holes below. */
+const plainWay = (r: Rng, s: number, y: number, wide: number) => walled(50 + s * between(r, 20, 32), y, wide, between(r, 10, 14), rad(between(r, -26, 26)))
+/** A soft wall that takes a ball heading up at `x` and carries it over to the other side. */
+function carry(r: Rng, x: number, s: number, top: number) {
+  const big = between(r, 18, 28), c = v(x - s * (big - between(r, 4, 10)), top - between(r, 12, 24)), span = between(r, 100, 190)
+  return s < 0 ? arc(c, big, 172, 172 + span) : arc(c, big, 8, 8 - span)
+}
+
+/** Drop into a pipe under the lake and shoot out into a soft wall. */
+function pipeline(r: Rng): Draft {
+  const y = between(r, 88, 98), wide = between(r, 22, 30), s = pick(r, [-1, 1]), top = y - wide / 2, to = v(50 + s * between(r, -4, 24), top - between(r, 8, 11))
+  const h: Draft = {
+    ...blank, tee: v(between(r, 36, 64), 149), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)], bridges: [plainWay(r, -s, y, wide)],
+    pipes: [{ from: v(50 + s * between(r, 14, 32), y + wide / 2 + between(r, 10, 15)), to, angle: UP + rad(s * between(r, -10, 25)) }], curbs: [carry(r, to.x, s, top - 6)],
+  }
+  return above(cupAfter(r, h, h.pipes![0].from, USED.pipe | USED.curb), top - 9)
+}
+/** Time the sails, then ride a soft wall round. Or squeeze through the slit. */
+function millpond(r: Rng): Draft {
+  const y = between(r, 104, 112), s = pick(r, [-1, 1]), half = between(r, 9, 11), x = 50 + s * between(r, 8, 18), deep = between(r, 24, 28)
+  const h: Draft = {
+    ...blank, tee: v(between(r, 35, 65), 149), cup: v(0, 0), outline: room(r), mills: [{ c: v(x, y), half, deep, len: between(r, 17, 20), arms: 4, speed: between(r, 0.6, 0.85) * pick(r, [-1, 1]), phase: 0 }],
+    walls: fence(y - deep / 2, [{ x, half: half + MILL_SIDE - 1 }, slit(r, 50 - s * between(r, 28, 34))]), curbs: [carry(r, x, s, y - deep - 4)],
+  }
+  return above(cupAfter(r, h, v(x, y), USED.mill | USED.curb), y - deep - 8)
+}
+/** A cannon over the lake into a bumper that kicks the ball to the cup. */
+function ricochet(r: Rng): Draft {
+  const y = between(r, 82, 92), wide = between(r, 24, 32), s = pick(r, [-1, 1]), top = y - wide / 2, c = v(50 + s * between(r, 16, 30), y + wide / 2 + between(r, 14, 18)), o = cannon(c, v(50 + s * between(r, -14, 24), top - between(r, 12, 22)))
+  const far = o.reach + between(r, 14, 26), at = v(c.x + Math.cos(o.angle) * far, c.y + Math.sin(o.angle) * far), a = rad(between(r, 15, 60) * pick(r, [-1, 1])), l = between(r, 8, 11)
+  const h: Draft = {
+    ...blank, tee: v(between(r, 36, 64), 149), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)], cannons: [o], bridges: [plainWay(r, -s, y, wide)],
+    bumpers: [{ a: v(at.x - Math.cos(a) * l, at.y - Math.sin(a) * l), b: v(at.x + Math.cos(a) * l, at.y + Math.sin(a) * l), r: 2.8 }],
+  }
+  return above(cupAfter(r, h, c, USED.cannon | USED.bumper), top - 9)
+}
+/** A rail that lets go on a windy slope, so power sets how far you drift. */
+function crossbreeze(r: Rng): Draft {
+  const y = between(r, 88, 98), wide = between(r, 24, 32), s = pick(r, [-1, 1]), low = y + wide / 2, top = y - wide / 2, a = v(50 + s * between(r, 14, 30), low + between(r, 9, 13)), deep = between(r, 26, 36)
+  const h: Draft = {
+    ...blank, tee: v(between(r, 34, 66), 149), cup: v(0, 0), outline: room(r), zones: [lake(y, wide), arrows(50, top - 20 - deep / 2, 90, deep, pick(r, [0, Math.PI]), between(r, 90, 160))],
+    grinds: [grind(a, UP + rad(s * between(r, -20, 20)), v(50 + s * between(r, -20, 20), top - 11), UP + rad(between(r, -35, 35)), r() < 0.5 ? pick(r, [-1, 1]) * between(r, 7, 10) : 0)], bridges: [plainWay(r, -s, y, wide)],
+  }
+  return above(cupAfter(r, h, a, USED.grind | USED.slope), top - 12)
+}
+/** Hop across on a lily pad past a hill, or catch the bridge that sails to and fro. */
+function pogo(r: Rng): Draft {
+  const h = trampolines(r), b = h.bridges![0], z = h.zones![0], c = v(between(r, 25, 75), z.c.y - z.h / 2 - between(r, 24, 34))
+  const g: Draft = { ...h, hills: [{ c, r: between(r, 15, 21), push: between(r, 120, 220) }], cup: v(0, 0), bridges: [{ ...bridge(b.c.x, z.c.y, z.h, between(r, 15, 18)), move: v(between(r, 6, 10), 0), period: between(r, 5, 7), phase: 0 }] }
+  return above(cupAfter(r, g, h.ramps![0].c, USED.jump | USED.trampoline), z.c.y - z.h / 2 - 9)
+}
+/** Jump the lake and let a magnet swing the ball round, or bend it off the bridge. */
+function flyover(r: Rng): Draft {
+  const y = between(r, 90, 98), wide = between(r, 20, 28), s = pick(r, [-1, 1]), top = y - wide / 2, x = 50 + s * between(r, 12, 28)
+  const h: Draft = {
+    ...blank, tee: v(between(r, 36, 64), 149), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)], bridges: [plainWay(r, -s, y, wide)],
+    ramps: [{ c: v(x, y + wide / 2 + 11), w: 19, h: 12, angle: UP + rad(between(r, -16, 16)) }], magnets: [{ c: v(50 + s * between(r, -12, 14), top - between(r, 26, 38)), r: between(r, 28, 36), push: between(r, 260, 420) }],
+  }
+  return above(cupAfter(r, h, h.ramps![0].c, USED.jump | USED.magnet), top - 9)
+}
+/** A soft wall whose way in is guarded by a sliding block, so time it. */
+function toll(r: Rng): Draft {
+  const h = wallride(r), z = h.zones![0], b = h.bridges![0], y = z.c.y - z.h / 2 - 11, l = between(r, 7, 10)
+  return { ...h, sliders: [{ a: v(b.c.x - l, y), b: v(b.c.x + l, y), r: 2.5, move: v(between(r, 9, 14), 0), period: between(r, 3.6, 5), phase: 0 }] }
+}
+/** A sticky ice slide that throws the ball across to a turning bridge over a second river. */
+function toboggans(r: Rng): Draft {
+  const y = between(r, 92, 100), wide = between(r, 24, 34), s = pick(r, [-1, 1]), low = y + wide / 2, top = y - wide / 2, a = v(50 + s * between(r, 16, 30), low + between(r, 6, 9)), b = v(a.x - s * between(r, 8, 26), top - between(r, 6, 10)), c = v(between(r, 26, 74), between(r, 34, 54)), l = between(r, 9, 13), k = rad(between(r, -50, 50))
+  const h: Draft = {
+    ...blank, tee: v(between(r, 36, 64), 149), cup: v(0, 0), outline: room(r), zones: [lake(y, wide)], bridges: [plainWay(r, -s, y, wide)], chutes: [{ ...slide(a, UP, b, UP - rad(s * between(r, 10, 70)), between(r, 13, 16)), soft: true }],
+    bumpers: [{ a: v(c.x - Math.cos(k) * l, c.y - Math.sin(k) * l), b: v(c.x + Math.cos(k) * l, c.y + Math.sin(k) * l), r: 2.8 }],
+  }
+  return above(cupAfter(r, h, v(a.x, a.y - 2), USED.chute | USED.bumper), top - 12)
+}
+
 /** Drop extra gimmicks into the free space of a hole. */
 function addExtras(r: Rng, h: Draft): Draft {
   const spinners = [...h.spinners], pads = [...h.pads], walls = [...h.walls]
@@ -1401,7 +1476,7 @@ function addExtras(r: Rng, h: Draft): Draft {
   return { ...h, spinners, pads, walls }
 }
 
-export const RECIPES = { zigzag, propeller, slingshot, pinball, whisper, sprint, bumpers, pipes, sidewind, volcano, orbit, splash, shutters, frostbite, mousetrap, funfair, stunt, rocket, leapfrog, island, hopscotch, landslide, comet, summit, rapids, crossing, moguls, drawgate, waterslide, windtunnel, icejump, chute, pass, chimney, roundabout, climb, moat, carousel, lakepipe, guard, detour, kickback, dunes, switchyard, railway, viaduct, toboggan, luge, lightswitch, trigger, drawbridge, sandbar, windmill, compass, ferry, snowslide, signals, slalom, icebreaker, gondola, bobrun, bunker, glacier, islandhop, flipper, curling, delta, punchbowl, crosswinds, iceisland, beachhead, skijump, skater, foothill, expressway, cannonade, broadside, howitzer, glissade, doublejump, duet, patchwork, sandbank, harbor, icebound, craters, trident, sidehill, serpentine, coaster, crossover, drawspan, turntable, trapdoors, trampolines, wallride, mirage, megaphone, amphitheatre, radar }
+export const RECIPES = { zigzag, propeller, slingshot, pinball, whisper, sprint, bumpers, pipes, sidewind, volcano, orbit, splash, shutters, frostbite, mousetrap, funfair, stunt, rocket, leapfrog, island, hopscotch, landslide, comet, summit, rapids, crossing, moguls, drawgate, waterslide, windtunnel, icejump, chute, pass, chimney, roundabout, climb, moat, carousel, lakepipe, guard, detour, kickback, dunes, switchyard, railway, viaduct, toboggan, luge, lightswitch, trigger, drawbridge, sandbar, windmill, compass, ferry, snowslide, signals, slalom, icebreaker, gondola, bobrun, bunker, glacier, islandhop, flipper, curling, delta, punchbowl, crosswinds, iceisland, beachhead, skijump, skater, foothill, expressway, cannonade, broadside, howitzer, glissade, doublejump, duet, patchwork, sandbank, harbor, icebound, craters, trident, sidehill, serpentine, coaster, crossover, drawspan, turntable, trapdoors, trampolines, wallride, mirage, megaphone, amphitheatre, radar, pipeline, millpond, ricochet, crossbreeze, pogo, flyover, toll, toboggans }
 export type Style = keyof typeof RECIPES
 
 const FIRST = ['Crooked', 'Lucky', 'Sneaky', 'Wild', 'Sleepy', 'Dizzy', 'Hidden', 'Golden', 'Bouncy', 'Sly', 'Brave', 'Tipsy', 'Swift', 'Quiet', 'Cheeky', 'Grand']
@@ -1505,6 +1580,14 @@ const LAST: Record<Style, string[]> = {
   megaphone: ['Megaphone', 'Echo Jump', 'Sonar'],
   amphitheatre: ['Amphitheatre', 'Opera House', 'Concert Hall'],
   radar: ['Radar', 'Observatory', 'Echo Chamber'],
+  pipeline: ['Pipeline', 'Surf Break', 'Tube Ride'],
+  millpond: ['Mill Pond', 'Millrace', 'Old Mill'],
+  ricochet: ['Ricochet', 'Clay Pigeon', 'Fireworks'],
+  crossbreeze: ['Crossbreeze', 'Zipline', 'Cable Car'],
+  pogo: ['Pogo', 'Frog Pond', 'Leap of Faith'],
+  flyover: ['Flyover', 'Moon Landing', 'Gravity Well'],
+  toll: ['Toll Road', 'Guardhouse', 'Border Patrol'],
+  toboggans: ['Snowball', 'Sled Run', 'Cool Runnings'],
   sprint: ['Dash', 'Sprint', 'Arrow', 'Keyhole', 'Express'],
 }
 
@@ -1551,7 +1634,7 @@ export function make(style: Style, seed: number, combo = false): Hole | null {
     h = addExtras(r, h)
   }
   // These come with their own two ways across.
-  if (!h.grinds && !h.turners && !h.traps && !h.trampolines) h = openUp(h, () => ({ x: between(r, 14, 86), half: between(r, 7.5, 9) }))
+  if (!h.grinds && !h.turners && !h.traps && !h.trampolines && !['pipeline', 'millpond', 'ricochet', 'flyover', 'toll', 'toboggans'].includes(style)) h = openUp(h, () => ({ x: between(r, 14, 86), half: between(r, 7.5, 9) }))
   if (r() < 0.5) h = mirrored(h)
   // Three or more blades come round quickly, so keep them slow enough to time.
   h = { ...h, spinners: h.spinners.map((s) => (s.arms > 2 ? { ...s, speed: Math.sign(s.speed) * Math.min(Math.abs(s.speed), 1.3) } : s)) }

@@ -1,0 +1,52 @@
+# How levels get made
+
+Nobody edits levels by hand. Code makes many layouts, throws out the bad ones, and ratings steer the next batch.
+
+## What a good hole is
+
+- The fun is picturing a shot (aim, power, timing) and then seeing it work. Every hole is a race to find the hole in one.
+- At least two routes a player would really try, on different sides or through different things. Each needs a shot with two bounces at most.
+- The interesting route must be worth it. If a plain bridge is easier than the cannon beside it, nobody looks at the cannon.
+- No easy straight shot, and never water or a wall with a jump as the only way past.
+- Every piece must matter. If removing it changes nothing, remove it.
+- Looking hard but being forgiving is great (ellipses, sticky walls). Looking easy but needing a trick is great too.
+- Getting on to a rail, cannon or sticky wall isn't enough. Power has to matter as well.
+- Moving parts reward timing. A ball that gets through cleanly should have a good chance, and hitting a blade should never be the plan. Slower is usually better.
+- No near copies. A new hole needs its own idea, not just a new shape for an old one.
+
+## Targets
+
+"Chance" is how often a decent player sinks a shot they picked (`rateRoutes` in `src/sim/analyze.ts`).
+
+| What | Aim for |
+| --- | --- |
+| Interesting route | 80% or more |
+| Plain route | 60 to 75%, and clearly below the interesting one |
+| Share of all shots that go in | About 0.5 to 2.5%. Over 3% tends to feel too easy |
+| Balls that cross a turning bridge | Most of them should go in |
+| Bounces | Two at most on each main route |
+
+## Steps
+
+1. Write or pick a recipe in `src/sim/recipes.ts`. It draws one random layout of a style.
+2. `npm run generate -- <plan> <style>` tries layouts for that style and prints the best as JSON. `judge` in `scripts/generate.ts` holds the rules above.
+3. Look at pictures of the best ones, and pick by hand for variety.
+4. Add them to `src/sim/pack.json`, and their names to `src/sim/fresh.json` so they show under New.
+5. `npm run shots` works out the winning shots. After a change to `physics.ts` it replays samples of every hole and redoes only the ones that play differently (about 40 seconds). A change to `analyze.ts`, or `npm run shots -- all`, redoes everything (about 5 minutes). Don't touch `pack.json` while it runs.
+6. Check that:
+   - older holes still play exactly the same,
+   - no ball escapes or gets stuck,
+   - both routes really win in a browser, and the revealed shots look right.
+7. Push `main`. Both sites update: the full game, and the public one with only favorites.
+
+## Fixing a hole after feedback
+
+- Keep the part people like fixed, and search only the part they don't.
+- Test each part alone first (just the bridge, say). It's much faster than testing whole layouts.
+- If nothing works, drop the hole.
+- Raise its number in `REWORKED` in `src/ratings.ts`, so it asks for a new rating.
+
+## After a round of ratings
+
+- `npm run ratings` prints them. Copy new ones to `ratings.json`.
+- Four stars or more makes a favorite. Add each round to the top of `ROUNDS` in `src/ratings.ts`, so returning players see it first.
