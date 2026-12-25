@@ -70,6 +70,10 @@ export interface Pane { a: Vec; b: Vec; r: number
   brick?: boolean }
 /** A spinning floor, turning at `spin` radians a second. The ball keeps its speed and curves the same way it turns: more the longer it's on. Holds the ball up over water. */
 export interface Disc { c: Vec; r: number; spin: number }
+/** A walled plank over water on a pivot in the middle. The end nearest the tee starts down, so it's uphill until the ball passes the middle and tips it. `angle` is the way across. */
+export interface Seesaw { c: Vec; w: number; h: number; angle: number; push: number }
+/** A heavy ball on a chain from a post at `c`, swinging `swing` either side of `angle`. Only the ball at the end hits anything. */
+export interface Wrecker { c: Vec; len: number; r: number; angle: number; swing: number; period: number; phase: number }
 export interface Hole {
   name: string
   tee: Vec
@@ -101,6 +105,8 @@ export interface Hole {
   portals?: Portal[]
   panes?: Pane[]
   discs?: Disc[]
+  seesaws?: Seesaw[]
+  wreckers?: Wrecker[]
 }
 
 export interface Tuning {
@@ -128,7 +134,9 @@ const PAD_LIMIT = 0.6
 /** No shot can roll forever: grass drags harder after TIRED seconds, and the ball is parked at PARKED. */
 const TIRED = 7
 const PARKED = 10
-export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072, cannon: 262144, grind: 524288, turner: 1048576, trap: 2097152, trampoline: 4194304, curb: 8388608, mirror: 16777216, portal: 33554432, pane: 67108864, skip: 134217728, disc: 268435456, brick: 536870912, gap: 1073741824 }
+export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 32, jump: 64, slope: 128, ground: 256, slider: 512, door: 1024, bridge: 2048, chute: 4096, button: 8192, mill: 16384, magnet: 32768, ferry: 65536, sand: 131072, cannon: 262144, grind: 524288, turner: 1048576, trap: 2097152, trampoline: 4194304, curb: 8388608, mirror: 16777216, portal: 33554432, pane: 67108864, skip: 134217728, disc: 268435456, brick: 536870912, gap: 1073741824,
+  // The last bit is the sign, so this one is negative. A wrecking ball counts as a slider: both are blocks to time your way past.
+  seesaw: -2147483648 }
 const KICK = 230
 const MAX_KICKS = 10
 /** Square-on speed that breaks glass, and the share of its speed the ball keeps. */
@@ -140,6 +148,10 @@ const SKIP_KEEP = 0.85
 const SKIP_AIR = 0.1
 /** A solid ball rolling on a spinning floor turns at 2/7 of its rate, wherever it is and however fast it goes. */
 const ROLL_TURN = 2 / 7
+/** Seconds a seesaw takes to tip from one end to the other, and how much harder it pushes once it has. */
+const TIP_TIME = 0.12
+const TIP_KICK = 2
+export const POST_R = 3
 export const MOUTH = 5
 /** Rolling this near the middle of a cannon loads it: anywhere up against its base. */
 export const LOAD = 8.5
@@ -212,11 +224,13 @@ export interface Ball {
   warped: boolean
   /** Panes smashed this shot. */
   broken: boolean[]
+  /** How each seesaw leans: -1 with the near end down, 1 with the far end down. */
+  tilts: number[]
 }
 const NONE: number[] = []
 const WHOLE: boolean[] = []
 export function newBall(p: Vec): Ball {
-  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, fly: 0, gun: 0, kicks: 0, pressed: NONE, lost: false, clear: 0, free: 0, wait: 0, grip: 1, ride: 0, along: 0, warped: false, broken: WHOLE }
+  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, fly: 0, gun: 0, kicks: 0, pressed: NONE, lost: false, clear: 0, free: 0, wait: 0, grip: 1, ride: 0, along: 0, warped: false, broken: WHOLE, tilts: NONE }
 }
 export function moving(b: Ball) { return !b.sunk && !b.lost && (b.vx !== 0 || b.vy !== 0) }
 
@@ -224,9 +238,9 @@ export function moving(b: Ball) { return !b.sunk && !b.lost && (b.vx !== 0 || b.
 type Ready<T> = T & { cos: number; sin: number }
 const ready = <T extends { angle: number }>(list: T[] = []): Ready<T>[] => list.map((o) => ({ ...o, cos: Math.cos(o.angle), sin: Math.sin(o.angle) }))
 
-export interface World { hole: Hole; pads: Ready<Pad>[]; zones: Ready<Zone>[]; ramps: Ready<Ramp>[]; bridges: Ready<Bridge>[]; traps: Ready<Trap>[]; fixed: Wall[]; tuning: Tuning; decel: number; drag: number }
+export interface World { hole: Hole; pads: Ready<Pad>[]; zones: Ready<Zone>[]; ramps: Ready<Ramp>[]; seesaws: Ready<Seesaw>[]; bridges: Ready<Bridge>[]; traps: Ready<Trap>[]; fixed: Wall[]; tuning: Tuning; decel: number; drag: number }
 export function newWorld(hole: Hole, tuning: Tuning): World {
-  return { hole, pads: ready(hole.pads), zones: ready(hole.zones), ramps: ready(hole.ramps), bridges: ready(hole.bridges), traps: ready(hole.traps), fixed: [...loopWalls(hole.outline), ...hole.walls, ...(hole.bridges ?? []).flatMap(rails),
+  return { hole, pads: ready(hole.pads), zones: ready(hole.zones), ramps: ready(hole.ramps), seesaws: ready(hole.seesaws), bridges: ready(hole.bridges), traps: ready(hole.traps), fixed: [...loopWalls(hole.outline), ...hole.walls, ...(hole.bridges ?? []).flatMap(rails), ...(hole.seesaws ?? []).flatMap((o) => rails({ ...o, rails: true })), ...(hole.wreckers ?? []).map((o) => ({ a: o.c, b: o.c, r: POST_R })),
     ...(hole.chutes ?? []).flatMap(chuteWalls), ...(hole.mills ?? []).flatMap(millWalls), ...(hole.magnets ?? []).map((m) => ({ a: m.c, b: m.c, r: MAGNET_R })), ...(hole.curbs ?? []).flatMap(curbWalls)], tuning, ...friction(tuning) }
 }
 
@@ -249,6 +263,14 @@ function turnerSpeed(o: Turner, time: number) {
 function onTurner(b: Ball, o: Turner, time: number) {
   const a = turnerAngle(o, time), c = Math.cos(a), s = Math.sin(a), dx = b.x - o.c.x, dy = b.y - o.c.y
   return Math.abs(dx * c + dy * s) < o.len && Math.abs(dy * c - dx * s) < o.w / 2
+}
+
+export function wreckerAngle(o: Wrecker, time: number) {
+  return o.angle + o.swing * Math.sin((time / o.period) * Math.PI * 2 + o.phase)
+}
+export function wreckerAt(o: Wrecker, time: number): Vec {
+  const a = wreckerAngle(o, time)
+  return { x: o.c.x + Math.cos(a) * o.len, y: o.c.y + Math.sin(a) * o.len }
 }
 
 /** How far from a rail's mouth a ball is caught, if it's heading within about 50 degrees of the rail's way. */
@@ -494,6 +516,8 @@ function room(w: World, b: Ball) {
     if (d < 0 && (z.kind === 'sand' || z.kind === 'ice')) { b.grip *= GRIP[z.kind]; seen(-d) } else seen(d)
   }
   w.ramps.forEach(rect)
+  w.seesaws.forEach(rect)
+  h.wreckers?.forEach((o) => disc(o.c, o.len + o.r + BALL_R))
   h.chutes?.forEach(({ points, w: wide }) => { for (let i = 1; i < points.length; i++) bar({ a: points[i - 1], b: points[i], r: wide / 2 }) })
   h.hills?.forEach((o) => disc(o.c, o.r))
   h.magnets?.forEach((o) => disc(o.c, o.r))
@@ -600,6 +624,18 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
       if (sliding) { grip = GRIP.ice; b.used |= USED.chute }
       const hop = hole.trampolines?.some((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.r)
       if (hop) { b.air = b.fly = AIR_TIME / tuning.pace; b.used |= USED.trampoline }
+      let onSaw = false
+      for (const [i, o] of w.seesaws.entries()) {
+        if (!within(b, o)) continue
+        onSaw = true
+        const past = (b.x - o.c.x) * o.cos + (b.y - o.c.y) * o.sin > 0, was = b.tilts[i] ?? -1
+        const tilt = Math.max(-1, Math.min(1, was + ((past ? 2 : -2) * tuning.pace * DT) / TIP_TIME))
+        if (tilt !== was) { b.tilts = [...b.tilts]; b.tilts[i] = tilt }
+        const f = tilt * o.push * (tilt > 0 ? TIP_KICK : 1)
+        px += o.cos * f
+        py += o.sin * f
+        b.used |= USED.seesaw
+      }
       const onDisc = hole.discs?.find((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.r)
       if (onDisc) {
         const a = onDisc.spin * ROLL_TURN * tuning.pace * DT, c = Math.cos(a), s = Math.sin(a), vx = b.vx
@@ -614,7 +650,7 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
         if (over) { b.used |= over.period ? USED.bridge | USED.ferry : USED.bridge; continue }
         if (z.kind === 'water' && w.traps.some((o) => trapTime(o, time) < SHUT && within(b, o))) { b.used |= USED.trap; continue }
         if (z.kind === 'water' && hole.turners?.some((o) => onTurner(b, o, time))) { b.used |= USED.turner; continue }
-        if (z.kind === 'water' && onDisc) continue
+        if (z.kind === 'water' && (onDisc || onSaw)) continue
         // Shallows can lie across deeper water, and only count once.
         if (z.kind === 'water' && b.air > 0) continue
         if (z.kind === 'water' && speed >= SKIP_SPEED * tuning.pace && (z.skip || w.zones.some((q) => q.skip && within(b, q)))) {
@@ -799,6 +835,14 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
     const g = gap(b, s.a.x + s.move.x * k, s.a.y + s.move.y * k, s.b.x + s.move.x * k, s.b.y + s.move.y * k, s.r)
     if (g < BALL_R * 2) b.used |= USED.slider
     if (g < 0) strike(g, s.move.x * speed, s.move.y * speed)
+  }
+  if (b.age <= PARKED) for (const o of hole.wreckers ?? []) {
+    const dx = b.x - o.c.x, dy = b.y - o.c.y, off = Math.atan2(dy, dx) - o.angle, lean = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))
+    if (lean < o.swing + 0.2 && Math.abs(Math.hypot(dx, dy) - o.len) < o.r + BALL_R) b.used |= USED.slider
+    const at = wreckerAt(o, time), g = gap(b, at.x, at.y, at.x, at.y, o.r)
+    if (g >= 0) continue
+    const turn = o.swing * ((Math.PI * 2) / o.period) * Math.cos((time / o.period) * Math.PI * 2 + o.phase)
+    strike(g, -turn * (at.y - o.c.y), turn * (at.x - o.c.x))
   }
   if (b.age <= PARKED) for (const o of hole.turners ?? []) {
     const a = turnerAngle(o, time), x = Math.cos(a), y = Math.sin(a), turn = turnerSpeed(o, time)

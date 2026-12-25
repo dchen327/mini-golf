@@ -50,6 +50,7 @@ Nobody edits levels by hand. Code makes many layouts, throws out the bad ones, a
 
 ## After a round of ratings
 
+- What stars mean: 5 is loved, so make more like it. 4 is pretty good, so keep it. 3 or below needs work, so fix or drop it.
 - A rated hole with no comment is liked as it is. Take it out of `fresh.json` and don't ask for a replay.
 - Clear stars only on holes that were changed because of a comment.
 - `npm run ratings` prints them. Copy new ones to `ratings.json`.

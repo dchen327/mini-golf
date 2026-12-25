@@ -1,5 +1,5 @@
 // Canvas drawing. Everything here is in course units; Game sets the transform.
-import { type Pane, type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
+import { type Wrecker, POST_R, wreckerAt, type Pane, type Hill, type Hole, type Vec, type Zone, BALL_R, CUP_R, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
 import { type AceMap, angleAt, powerAt } from '../sim/analyze.ts'
 
 export const COURSE_W = 100
@@ -115,10 +115,7 @@ function drawGround(c: Ctx, hole: Hole) {
       const x = (((i * 0.618) % 1) - 0.5) * z.h, y = (((i * 0.7549) % 1) - 0.5) * z.w
       if (z.kind === 'sand') { c.fillStyle = '#d9b562'; c.fillRect(x, y, 1, 1) }
       if (z.kind === 'ice' && i % 3 === 0) line(c, { x: x - 2.5, y: y - 2.5 }, { x: x + 2.5, y: y + 2.5 }, 0.7, '#fff')
-      // Rings, like a stone has just skipped across.
-      if (z.skip) {
-        if (i % 9 === 0) for (const r of [1.6, 3.4, 5.4]) { c.beginPath(); c.ellipse(x, y, r * 0.6, r, 0, 0, 7); c.lineWidth = 0.7; c.strokeStyle = `rgba(255,255,255,${0.75 - r * 0.1})`; c.stroke() }
-      } else if (z.kind === 'water' && i % 3 === 0) line(c, { x, y: y - 3 }, { x, y: y + 3 }, 0.9, 'rgba(255,255,255,0.45)')
+      if (z.kind === 'water' && !z.skip && i % 3 === 0) line(c, { x, y: y - 3 }, { x, y: y + 3 }, 0.9, 'rgba(255,255,255,0.45)')
     }
     c.restore()
     if (z.skip) for (const side of [-1, 1]) line(c, { x: -z.h / 2 + 0.6, y: (side * z.w) / 2 }, { x: z.h / 2 - 0.6, y: (side * z.w) / 2 }, 1.2, 'rgba(255,255,255,0.75)')
@@ -377,6 +374,109 @@ export function drawPads(c: Ctx, hole: Hole, time: number) {
     }
     c.restore()
   }
+}
+
+/** Rings spread across shallows one after another, the way a stone skips, to show a ball can too. */
+export function drawRipples(c: Ctx, hole: Hole, time: number) {
+  for (const z of hole.zones ?? []) if (z.skip) turned(c, z, () => {
+    c.beginPath()
+    c.rect(-z.h / 2, -z.w / 2, z.h, z.w)
+    c.clip()
+    const count = Math.max(3, Math.round(z.h / 10)), big = Math.min(z.w * 0.46, 9)
+    for (let k = 0; k < count; k++) {
+      const x = ((k + 0.5) / count - 0.5) * z.h, y = (k % 2 ? 1 : -1) * z.w * 0.13, beat = time * 0.55 - k * 0.2
+      for (let ring = 0; ring < 3; ring++) {
+        const f = (((beat + ring / 3) % 1) + 1) % 1
+        c.beginPath()
+        c.arc(x, y, 1 + f * big, 0, 7)
+        c.lineWidth = 1.1 - 0.4 * f
+        c.strokeStyle = `rgba(255,255,255,${0.95 * (1 - f)})`
+        c.stroke()
+      }
+      c.beginPath()
+      c.arc(x, y, 0.9, 0, 7)
+      c.fillStyle = '#fff'
+      c.fill()
+    }
+  })
+}
+
+/** Planks that rock on a barrel. The raised end is drawn bigger, and arrows point downhill. */
+export function drawSeesaws(c: Ctx, hole: Hole, b: Ball) {
+  hole.seesaws?.forEach((o, i) => {
+    const t = b.tilts[i] ?? -1, half = o.h / 2, wide = (x: number) => (o.w / 2 + RAIL * 2) * (1 - (x / half) * t * 0.1)
+    turned(c, o, () => {
+      // The barrel it rocks on, sticking out of the water each side.
+      c.beginPath()
+      c.roundRect(-3, -o.w / 2 - 6, 6, o.w + 12, 2.5)
+      c.fillStyle = '#5c3414'
+      c.fill()
+      c.fillStyle = '#8a5a2b'
+      c.fillRect(-1.6, -o.w / 2 - 5.4, 1.8, o.w + 10.8)
+      const shape = (dy: number, fill: string) => {
+        c.beginPath()
+        c.moveTo(-half, -wide(-half) + dy); c.lineTo(half, -wide(half) + dy); c.lineTo(half, wide(half) + dy); c.lineTo(-half, wide(-half) + dy)
+        c.closePath()
+        c.fillStyle = fill
+        c.fill()
+      }
+      shape(2.2, 'rgba(8,40,90,0.4)')
+      shape(0, '#d99a3a')
+      const planks = Math.round(o.h / 3.4), step = o.h / planks
+      for (let k = 0; k < planks; k++) {
+        const x = -half + k * step, y = wide(x + step / 2) - RAIL * 2
+        c.fillStyle = k % 2 ? '#f4c565' : '#fbd884'
+        c.fillRect(x, -y, step - 0.4, y * 2)
+      }
+      // Darker towards the low end.
+      const shade = c.createLinearGradient(-half, 0, half, 0), dark = `rgba(90,45,0,${0.42 * Math.abs(t)})`
+      shade.addColorStop(0, t < 0 ? dark : 'rgba(255,255,255,0.18)')
+      shade.addColorStop(1, t < 0 ? 'rgba(255,255,255,0.18)' : dark)
+      shape(0, '')
+      c.fillStyle = shade
+      c.fill()
+      for (const side of [-1, 1]) line(c, { x: -half, y: side * (wide(-half) - RAIL) }, { x: half, y: side * (wide(half) - RAIL) }, RAIL * 2, '#e8593a')
+      for (const x of [-half * 0.58, half * 0.58]) {
+        const s = Math.sign(t) || 1, big = 2.6
+        line(c, { x: x - s * big * 0.5, y: -big }, { x: x + s * big * 0.5, y: 0 }, 1.4, '#a8561c')
+        line(c, { x: x - s * big * 0.5, y: big }, { x: x + s * big * 0.5, y: 0 }, 1.4, '#a8561c')
+      }
+      line(c, { x: 0, y: -o.w / 2 }, { x: 0, y: o.w / 2 }, 1.2, '#a8561c')
+    })
+  })
+}
+
+/** The path a wrecking ball swings along, under everything. */
+export function drawSwings(c: Ctx, hole: Hole) {
+  for (const o of hole.wreckers ?? []) {
+    c.beginPath()
+    c.arc(o.c.x, o.c.y, o.len, o.angle - o.swing, o.angle + o.swing)
+    c.lineWidth = o.r * 2
+    c.strokeStyle = 'rgba(20,70,20,0.16)'
+    c.stroke()
+    c.setLineDash([0.1, 3])
+    c.lineWidth = 1.2
+    c.strokeStyle = 'rgba(255,255,255,0.7)'
+    c.stroke()
+    c.setLineDash([])
+  }
+}
+
+/** Over the ball: a post, a chain, and a heavy iron ball. */
+export function drawWreckers(c: Ctx, hole: Hole, time: number) {
+  hole.wreckers?.forEach((o: Wrecker) => {
+    const at = wreckerAt(o, time), dx = (at.x - o.c.x) / o.len, dy = (at.y - o.c.y) / o.len
+    const disc = (p: Vec, r: number, fill: string) => { c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fillStyle = fill; c.fill() }
+    line(c, { x: o.c.x + 1, y: o.c.y + 3 }, { x: at.x + 1, y: at.y + 3 }, 1.2, 'rgba(20,70,20,0.28)')
+    disc({ x: at.x + 1.4, y: at.y + 3 }, o.r, 'rgba(20,70,20,0.32)')
+    for (let d = POST_R; d < o.len - o.r; d += 2.6) line(c, { x: o.c.x + dx * d, y: o.c.y + dy * d }, { x: o.c.x + dx * (d + 1.3), y: o.c.y + dy * (d + 1.3) }, 1.7, '#59606e')
+    disc(at, o.r, '#23272f')
+    disc({ x: at.x - o.r * 0.08, y: at.y - o.r * 0.1 }, o.r * 0.84, '#3d4450')
+    disc({ x: at.x - o.r * 0.32, y: at.y - o.r * 0.36 }, o.r * 0.26, 'rgba(255,255,255,0.55)')
+    disc({ x: o.c.x + 0.6, y: o.c.y + 1.8 }, POST_R, 'rgba(20,70,20,0.35)')
+    disc(o.c, POST_R, '#f2a516')
+    disc(o.c, POST_R * 0.5, '#23272f')
+  })
 }
 
 export function drawSpinners(c: Ctx, hole: Hole, time: number) {

@@ -3,7 +3,7 @@
 // Its cup goes on the path of a real shot, and that shot has to be forgiving
 // before any time is spent on a plain way beside it.
 import { analyze, loopTime, rateRoutes, sketch, type Route } from '../src/sim/analyze.ts'
-import { type Hole, type Vec, type Wall, DEFAULT_TUNING as T, MILL_SIDE, USED, newWorld, shoot } from '../src/sim/physics.ts'
+import { type Hole, type Vec, type Wall, type Wrecker, wreckerAt, DEFAULT_TUNING as T, MILL_SIDE, USED, newWorld, shoot } from '../src/sim/physics.ts'
 import { type Draft, type Rng, UP, arc, arrows, between, blank, bridge, cannon, carry, echo, fence, grind, ice, lake, pick, rad, rng, room, slide, spin, tidy, v, walled } from '../src/sim/recipes.ts'
 
 /** `at`: what the interesting shot aims for first. `must`: everything it has to use. `kind`: what makes it the interesting way. */
@@ -188,8 +188,16 @@ const throughFence = (build: (r: Rng, y: number, x: number, half: number) => Par
   const y = between(r, 88, 104), x = 50 + s * between(r, 8, 26), half = deep ? between(r, 9, 11) : between(r, 11, 15), hole = deep ? half + MILL_SIDE - 1 : half, line = y - deep / 2
   return { h: { ...build(r, y, x, half), walls: fence(line, [{ x, half: hole }]) }, at: v(x, y), bit, exit: v(x, y - deep - 4), dir: Math.atan2(y - tee.y, x - tee.x), low: y - deep - 12, plain: wall(line, x, hole, s), gate: { y: line, s: -s } }
 }
+/** Hangs so the ball swings through `at`, across a lane heading `dir`, with its post off to the side. */
+function wrecker(r: Rng, at: Vec, dir: number): Wrecker {
+  const len = between(r, 22, 30), back = dir + pick(r, [-1, 1]) * rad(between(r, 28, 65)), c = step(at, back, len)
+  return { c, len, r: between(r, 5.2, 6.6), angle: back + Math.PI, swing: rad(between(r, 34, 55)), period: between(r, 3.4, 4.8), phase: 0 }
+}
 const step = (p: Vec, a: number, d: number) => v(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d)
 const ACROSS: Record<string, Across> = {
+  seesaw: overLake((r, s, w, tee) => { const c = v(50 + s * between(r, 6, 26), w.y), dir = UP + rad(between(r, -20, 20)); void tee; return { h: { seesaws: [{ c, w: between(r, 14, 17), h: w.wide / Math.cos(dir - UP) + 9, angle: dir, push: between(r, 260, 420) }] }, at: step(c, dir, -w.wide / 2 - 4), bit: U.seesaw, exit: step(c, dir, w.wide / 2 + 5), dir } }),
+  /** A gap in the fence with a wrecking ball swinging across just behind it. */
+  crane: (r, s, tee) => { const y = between(r, 96, 108), x = 50 + s * between(r, 4, 20), half = between(r, 10, 14), dir = Math.atan2(y - tee.y, x - tee.x); return { h: { walls: fence(y, [{ x, half }]), wreckers: [wrecker(r, v(x + between(r, -3, 3), y - between(r, 15, 19)), dir)] }, at: v(x, y), bit: U.slider, exit: v(x, y - 24), dir, low: y - 26, plain: wall(y, x, half, s), gate: { y, s: -s } } },
 /** Shallows across a deep lake: the right line isn't enough without the speed to skip all the way. */
   skip: (r, s, tee) => { const w = river(r, s, 90, 100, 28, 40), x = 50 + s * between(r, 4, 24), c = v(x, w.y); return { h: { zones: [w.zone, { ...w.zone, c, w: between(r, 17, 26), skip: true }] }, at: c, bit: U.skip, exit: v(x, w.top - 6), dir: Math.atan2(w.y - tee.y, x - tee.x), low: w.top - 9, plain: w.plain, gate: w.gate } },
   carousel: overLake((r, s, w, tee) => { const big = w.wide / 2 + between(r, 5, 9), c = v(50 + s * between(r, 8, 20), w.y), spin = pick(r, [-1, 1]) * between(r, 7, 12), dir = Math.atan2(w.y - tee.y, c.x - tee.x) + Math.sign(spin) * 0.35; return { h: { discs: [{ c, r: big, spin }] }, at: c, bit: U.disc, exit: step(c, dir, big + 4), dir } }),
@@ -224,12 +232,13 @@ const FINISH: Record<string, (r: Rng, w: Way) => { h: Partial<Draft>; bit: numbe
   glide: (r, w) => { const deep = between(r, 26, 36), y = Math.min(w.exit.y - 6, w.gate.y - 24) - deep / 2; return { h: { zones: [ice(y, deep)], hills: [{ c: v(between(r, 28, 72), y + between(r, -10, 6)), r: between(r, 14, 19), push: between(r, 60, 120) }] }, bit: U.slope } },
   goalie: (r, w) => { const c = step(w.exit, w.dir, between(r, 18, 32)), l = between(r, 7, 10); return { h: { sliders: [{ a: v(c.x - l, c.y), b: v(c.x + l, c.y), r: 2.5, move: v(between(r, 9, 14), 0), period: between(r, 3.8, 5), phase: 0 }] }, bit: U.slider } },
   blades: (r, w) => { const c = step(w.exit, w.dir, between(r, 24, 34)); return { h: { spinners: [{ c, arms: 2, len: between(r, 11, 15), r: 2, speed: between(r, 0.8, 1.3) * pick(r, [-1, 1]), phase: 0 }] }, bit: U.spinner } },
+  wrecker: (r, w) => ({ h: { wreckers: [wrecker(r, step(w.exit, w.dir, between(r, 14, 34)), w.dir)] }, bit: U.slider }),
   record: (r, w) => { const big = between(r, 14, 20), c = step(step(w.exit, w.dir, between(r, 20, 34)), w.dir + Math.PI / 2, between(r, -10, 10)); return { h: { discs: [{ c, r: big, spin: pick(r, [-1, 1]) * between(r, 7, 12) }] }, bit: U.disc } },
   bricks: (r, w) => { const c = step(w.exit, w.dir, between(r, 16, 40)); return { h: { panes: [{ ...bar(c, between(r, 7, 13), rad(between(r, -60, 60))), r: 2, brick: true }] }, bit: U.brick | U.gap } },
   ring: (r, w) => { const a = step(w.exit, w.dir, between(r, 18, 30)), b = v(between(r, 20, 80), between(r, 26, 66)); return { h: { portals: [{ a, b, r: between(r, 7, 8.5) }] }, bit: U.portal } },
 }
 /** Pairs that already have a hole, or don't make sense. */
-const DONE = ['jump+magnet', 'jump+hollow', 'portal+wind', 'portal+ring', 'pipe+wind', 'rail+magnet', 'rail+wind', 'rail+glide', 'slide+mirror', 'pads+hill', 'trap+goalie', 'window+hill', 'window+mirror', 'door+curl', 'mill+hollow', 'bricks+bricks', 'window+bricks', 'door+record', 'door+bricks']
+const DONE = ['jump+magnet', 'jump+hollow', 'portal+wind', 'portal+ring', 'pipe+wind', 'rail+magnet', 'rail+wind', 'rail+glide', 'slide+mirror', 'pads+hill', 'trap+goalie', 'window+hill', 'window+mirror', 'door+curl', 'mill+hollow', 'bricks+bricks', 'window+bricks', 'door+record', 'door+bricks', 'door+wrecker', 'crane+wrecker', 'crane+goalie']
 export const PAIRS = Object.keys(ACROSS).flatMap((a) => Object.keys(FINISH).map((f) => `${a}+${f}`)).filter((k) => !DONE.includes(k))
 
 /** One way across and one finish. */
@@ -244,12 +253,22 @@ function without(hole: Hole, extra: Partial<Draft>): Hole {
 }
 /** Does this shot touch a propeller's blades? Winning by being swatted isn't the plan. */
 function swatted(hole: Hole, r: Route) {
-  if (!hole.spinners.length) return false
+  if (!hole.spinners.length && !hole.wreckers) return false
   let bounces = 0, hit = false
-  shoot(newWorld(hole, T), hole.tee, r.best.angle, r.best.power, r.start + loopTime(hole), (b) => { if (b.bounces > bounces) { bounces = b.bounces; if (hole.spinners.some((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.len + o.r + 4)) hit = true } })
+  shoot(newWorld(hole, T), hole.tee, r.best.angle, r.best.power, r.start + loopTime(hole), (b) => { if (b.bounces > bounces) { bounces = b.bounces; if (hole.spinners.some((o) => Math.hypot(b.x - o.c.x, b.y - o.c.y) < o.len + o.r + 4) || hole.wreckers?.some((o) => { const p = wreckerAt(o, r.start + loopTime(hole) + b.age); return Math.hypot(b.x - p.x, b.y - p.y) < o.r + 5 })) hit = true } })
   return hit
 }
 type Kind = keyof typeof IDEAS
+/** Would this shot go in without the finishing piece? A wrecking ball only has to be in the way for a good part of its swing. */
+function needless(hole: Hole, extra: Partial<Draft>, r: { best: { angle: number; power: number }; start: number }) {
+  if (extra.wreckers) return blocked(hole, r) < 3
+  return shoot(newWorld(without(hole, extra), T), hole.tee, r.best.angle, r.best.power, r.start + loopTime(hole)).sunk
+}
+/** Out of twelve moments to play a shot, how many are ruined by whatever is moving. */
+function blocked(hole: Hole, r: { best: { angle: number; power: number } }) {
+  const w = newWorld(hole, T), loop = loopTime(hole)
+  return Array.from({ length: 12 }, (_, k) => shoot(w, hole.tee, r.best.angle, r.best.power, (loop * k) / 12)).filter((x) => !x.sunk).length
+}
 
 /** How often a decent player sinks one particular shot. */
 const chance = (hole: Hole, angle: number, power: number) => rateRoutes(hole, T, [{ cells: 9, angle: 0, power: 0, bounces: 0, best: { angle, power }, odds: 1 }], 1)[0]
@@ -272,7 +291,8 @@ function place(r: Rng, idea: Idea): { hole: Hole; route: Route } | null {
     shoot(world, h.tee, angle, power, loop * r(), (b) => { if (!spots.length && (b.used & must) === must && b.air <= 0 && b.tube <= 0 && !b.ride && b.bounces <= 3 && b.y < idea.low && Math.hypot(b.vx, b.vy) < slow) spots.push(v(b.x, b.y)) })
     if (!spots.length || !tidy({ ...h, cup: spots[0] })) continue
     const hole = { ...h, name: '', cup: spots[0] }, route = chance(hole, angle, power)
-    if (idea.extra && shoot(newWorld(without(hole, idea.extra), T), h.tee, angle, power, route.start + loop).sunk) continue
+    if (idea.extra && needless(hole, idea.extra, { best: { angle, power }, start: route.start })) continue
+    if (hole.wreckers && blocked(hole, { best: { angle, power } }) < 3) continue
     if ((route.used & must) === must && !swatted(hole, route) && (!best || route.chance > best.route.chance)) best = { hole, route }
   }
   return best && best.route.chance >= 0.68 ? best : null
@@ -291,7 +311,7 @@ export function crowded(h: Draft) {
   type Span = [number, number]
   const box = (o: { c: Vec; w: number; h: number; angle: number; move?: Vec }): Span => { const e = (Math.abs(Math.cos(o.angle)) * o.h + Math.abs(Math.sin(o.angle)) * o.w) / 2 + Math.abs(o.move?.x ?? 0); return [o.c.x - e, o.c.x + e] }
   const wide = (points: Vec[], pad: number): Span => [Math.min(...points.map((p) => p.x)) - pad, Math.max(...points.map((p) => p.x)) + pad]
-  const others = [...[...(h.traps ?? []), ...(h.zones ?? []).filter((z) => z.skip)].map(box), ...(h.turners ?? []).map((o): Span => { const e = Math.sin(o.swing ?? 1.5) * o.len + o.w / 2 + 2; return [o.c.x - e, o.c.x + e] }), ...(h.chutes ?? []).map((o) => wide(o.points, o.w / 2))]
+  const others = [...[...(h.traps ?? []), ...(h.seesaws ?? []), ...(h.zones ?? []).filter((z) => z.skip)].map(box), ...(h.turners ?? []).map((o): Span => { const e = Math.sin(o.swing ?? 1.5) * o.len + o.w / 2 + 2; return [o.c.x - e, o.c.x + e] }), ...(h.chutes ?? []).map((o) => wide(o.points, o.w / 2))]
   const spots = [...(h.portals ?? []).flatMap((o) => [{ c: o.a, r: o.r }, { c: o.b, r: o.r }]), ...(h.pipes ?? []).flatMap((o) => [{ c: o.from, r: 6 }, { c: o.to, r: 7 }]), ...(h.ramps ?? []).map((o) => ({ c: o.c, r: 10 })), ...(h.cannons ?? []).map((o) => ({ c: o.c, r: 8 })), ...(h.discs ?? [])]
   return (h.bridges ?? []).some((b) => {
     const [l, r] = box(b), reach = b.h / 2 + 1
@@ -304,7 +324,7 @@ export function crowded(h: Draft) {
 
 export interface Found { hole: Hole; special: number; plain: number; share: number; note: string }
 /** Things that change where the ball is heading. */
-const BENDS = U.pad | U.bumper | U.pipe | U.jump | U.slope | U.chute | U.magnet | U.cannon | U.grind | U.turner | U.trampoline | U.curb | U.mirror | U.slider | U.mill | U.trap | U.disc
+const BENDS = U.pad | U.bumper | U.pipe | U.jump | U.slope | U.chute | U.magnet | U.cannon | U.grind | U.turner | U.trampoline | U.curb | U.mirror | U.slider | U.mill | U.trap | U.disc | U.seesaw
 /** Hold a finished hole to the targets in docs/levels.md. */
 function judge(hole: Hole, { kind, must, extra }: Idea, fine: boolean): Omit<Found, 'hole'> | string {
   const loop = loopTime(hole)
@@ -320,10 +340,10 @@ function judge(hole: Hole, { kind, must, extra }: Idea, fine: boolean): Omit<Fou
   const whole = special.filter((r) => (r.used & must) === must && r.bounces <= 2 && !swatted(hole, r))
   if (kind && most(whole) < 0.74) return 'spare part'
   if (extra) {
-    const less = newWorld(without(hole, extra), T), star = whole.reduce((x, y) => (y.chance > x.chance ? y : x))
-    if (shoot(less, hole.tee, star.best.angle, star.best.power, star.start + loop).sunk) return 'spare part'
+    const star = whole.reduce((x, y) => (y.chance > x.chance ? y : x))
+    if (needless(hole, extra, star) || (hole.wreckers && blocked(hole, star) < 3)) return 'spare part'
     // Nor should a simpler shot get in without the finishing piece.
-    if (special.some((r) => r.bounces <= 1 && r.chance > 0.6 && shoot(less, hole.tee, r.best.angle, r.best.power, r.start + loop).sunk)) return 'finish skipped'
+    if (special.some((r) => r.bounces <= 1 && r.chance > 0.6 && needless(hole, extra, r))) return 'finish skipped'
   }
   if (b < 0.58) return 'plain'
   if (kind && (most(others) > 0.82 || most(others) > a + 0.03)) return 'plain easy'
@@ -344,7 +364,7 @@ function judge(hole: Hole, { kind, must, extra }: Idea, fine: boolean): Omit<Fou
 /** The hole without its interesting way. */
 function bare(hole: Hole, kind: number): Hole {
   return {
-    ...hole, portals: undefined, cannons: undefined, ramps: undefined, trampolines: undefined, pipes: undefined, grinds: undefined, chutes: undefined, turners: undefined, traps: undefined,
+    ...hole, portals: undefined, cannons: undefined, ramps: undefined, trampolines: undefined, pipes: undefined, grinds: undefined, chutes: undefined, seesaws: undefined, turners: undefined, traps: undefined,
     ...(kind === U.disc && { discs: undefined }), ...(kind === U.skip && { zones: hole.zones?.filter((z) => !z.skip) }),
     ...((kind === U.pane || kind === U.gap) && { panes: undefined, walls: [...hole.walls, ...(hole.panes ?? []).map((o) => ({ a: o.a, b: o.b, r: o.r }))] }),
   }
@@ -358,7 +378,7 @@ function plainWorks(hole: Hole, kind: number) {
 /** Take the lake or fence away, and see where shots with a bounce or two would cross it. */
 function crossings(hole: Hole, { kind, gate }: Idea): Hit[] {
   if (!gate) return []
-  const open: Hole = { ...bare(hole, 0), panes: undefined, walls: [], mills: undefined, doors: undefined, bridges: undefined, traps: undefined, zones: hole.zones?.filter((z) => z.kind !== 'water') }, w = newWorld(open, T)
+  const open: Hole = { ...bare(hole, 0), panes: undefined, walls: [], mills: undefined, wreckers: undefined, doors: undefined, bridges: undefined, traps: undefined, zones: hole.zones?.filter((z) => z.kind !== 'water') }, w = newWorld(open, T)
   if (!kind) return []
   return rated(open, 2, 16).filter((r) => r.bounces >= 1 && r.bounces <= 2 && r.chance >= 0.62).flatMap((r) => {
     let was: Vec = hole.tee, hit: Hit | null = null

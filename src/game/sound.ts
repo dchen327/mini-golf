@@ -36,6 +36,7 @@ export const sound = {
   smash: () => [2600, 3400, 1900, 2900].forEach((f, i) => tone(f, f * 0.6, 0.12 + i * 0.03, 0.1, 'square', i * 0.03)),
   skip: () => { tone(520, 1150, 0.07, 0.2); tone(900, 1500, 0.06, 0.07, 'sine', 0.03) },
   crumble: () => { tone(210, 70, 0.14, 0.32, 'square'); tone(130, 50, 0.2, 0.25, 'triangle', 0.04) },
+  thud: () => { tone(170, 70, 0.12, 0.35, 'triangle'); tone(420, 260, 0.06, 0.12, 'square') },
   door: () => { tone(190, 130, 0.08, 0.25, 'triangle'); tone(150, 90, 0.09, 0.2, 'triangle', 0.13) },
   jump: () => tone(260, 760, 0.28, 0.2),
   boing: () => { tone(180, 620, 0.16, 0.3, 'triangle'); tone(620, 300, 0.18, 0.15, 'sine', 0.12) },

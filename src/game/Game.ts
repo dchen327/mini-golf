@@ -282,7 +282,7 @@ export class Game {
     const time = this.ticks * DT
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
-    const { air, tube, kicks, pressed, gun, ride, warped, broken } = b
+    const { air, tube, kicks, pressed, gun, ride, warped, broken, tilts } = b
     step(this.world, b, time, this.hit)
     if (gun && !b.gun) this.fire(gun - 1, time)
     else if (b.air > air) {
@@ -312,6 +312,7 @@ export class Game {
       this.shake = 1.2
       for (let i = 0; i < 26; i++) this.burst(b.x, b.y, 60, i % 3 ? '#d8f4ff' : '#fff', 1.3)
     }
+    if (b.tilts.some((t, i) => Math.abs(t) === 1 && Math.abs(tilts[i] ?? -1) < 1)) { sound.thud(); navigator.vibrate?.(20) }
     if (b.ride > ride) { sound.clank(); navigator.vibrate?.(15) }
     if (b.ride && this.ticks % 5 === 0) { sound.grind(); this.burst(b.x, b.y, 34, this.ticks % 10 ? '#ffd23f' : '#fff', 1.1) }
     if (b.pressed !== pressed) { sound.button(); navigator.vibrate?.(20) }
@@ -453,9 +454,12 @@ export class Game {
     c.lineCap = c.lineJoin = 'round'
 
     draw.drawSlopes(c, hole, time)
+    draw.drawRipples(c, hole, time)
     draw.drawDiscs(c, hole, time)
     draw.drawMovers(c, hole, b, time)
     draw.drawDecks(c, hole, time, this.squash)
+    draw.drawSeesaws(c, hole, b)
+    draw.drawSwings(c, hole)
     draw.drawMagnets(c, hole, time)
     draw.drawPads(c, hole, time)
     draw.drawTargets(c, hole, time, b, this.tuning.pace)
@@ -491,6 +495,7 @@ export class Game {
 
     draw.drawPanes(c, hole, b)
     draw.drawSpinners(c, hole, time)
+    draw.drawWreckers(c, hole, time)
     draw.drawSliders(c, hole, time)
     draw.drawDoors(c, hole, time, this.swing)
     draw.drawGates(c, hole, b)

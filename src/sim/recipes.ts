@@ -1,6 +1,6 @@
 // Each recipe turns random numbers into a hole of one style. Most results are
 // poor; scripts/generate.ts scores them and keeps the best.
-import { CANNON_RANGE, CURB_R, curbWalls, type Cannon, type Rail, type Turner, CATCH, type Bumper, type Chute, type Gate, MAGNET_R, MILL_SIDE, chuteWalls, millWalls, type Hole, type Pipe, type Slider, type Spinner, type Vec, type Wall, type Zone, BALL_R, CUP_R, MOUTH, USED, DEFAULT_TUNING, newWorld, shoot } from './physics.ts'
+import { POST_R, wreckerAt, CANNON_RANGE, CURB_R, curbWalls, type Cannon, type Rail, type Turner, CATCH, type Bumper, type Chute, type Gate, MAGNET_R, MILL_SIDE, chuteWalls, millWalls, type Hole, type Pipe, type Slider, type Spinner, type Vec, type Wall, type Zone, BALL_R, CUP_R, MOUTH, USED, DEFAULT_TUNING, newWorld, shoot } from './physics.ts'
 import { ellipse } from './holes.ts'
 
 export type Rng = () => number
@@ -1684,6 +1684,15 @@ export function tidy(h: Draft) {
     if (!points.every((p) => inside(p) && toWall(p, loops) > 4) || [a, b].some((p) => wet(p) || toWall(p, all) < CATCH + 2 || apart(p, h.cup) < 14) || apart(a, h.tee) < 13) return false
     if ((h.grinds ?? []).some((o) => o.points !== points && (apart(o.points[0], a) < 20 || apart(o.points[o.points.length - 1], b) < 14))) return false
   }
+  // A wrecking ball never pins the ball against anything, and its post stands clear.
+  for (const o of h.wreckers ?? []) {
+    if (!inside(o.c) || toWall(o.c, all) < POST_R + 2 * BALL_R + 1 || apart(o.c, h.cup) < POST_R + CUP_R + 7 || (h.discs ?? []).some((q) => apart(o.c, q.c) < POST_R + q.r + 5) || spots.some((q) => apart(o.c, q.c) < POST_R + q.r + 6)) return false
+    for (let k = 0; k < 12; k++) {
+      const p = wreckerAt(o, (o.period * k) / 12)
+      if (!inside(p) || toWall(p, all) < o.r + 2 * BALL_R + 0.5 || apart(p, h.tee) < o.r + 12 || apart(p, h.cup) < o.r + CUP_R + 3 || spots.some((q) => apart(p, q.c) < o.r + q.r + 5)) return false
+    }
+  }
+  if (!(h.seesaws ?? []).every((o) => inside(o.c) && toWall(v(o.c.x, o.c.y + o.h / 2), loops) > o.w / 2 + 4 && toWall(v(o.c.x, o.c.y - o.h / 2), loops) > o.w / 2 + 4)) return false
   // A ball has to fit past a curved wall, or it can get wedged against the edge.
   if ((h.curbs ?? []).some((o) => o.points.some((p) => toWall(p, loops) < CURB_R + 2 * BALL_R + 1))) return false
   for (const o of h.turners ?? []) if (!inside(o.c) || toWall(o.c, all) < o.len + 3 || [h.tee, h.cup].some((p) => apart(p, o.c) < o.len + 11)) return false
