@@ -5,6 +5,8 @@ import { DEFAULT_TUNING } from './sim/physics.ts'
 import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
+/** The first holes on the public site, easiest first, so new players learn one thing at a time: bouncing off walls, a slope, then water. */
+const STARTERS = ['Wild Switchback', 'Brave Bobsled', 'Crooked Switchyard']
 /** Turns text into a scrambled number. */
 function scramble(text: string) {
   let n = 7
@@ -20,7 +22,10 @@ function holesIn(shelf: Shelf, ratings: Ratings) {
   if (!PUBLIC) return favorites
   // The list itself decides the order: the same for everyone, and reshuffled whenever a favorite is added or removed.
   const deal = scramble(favorites.map((i) => COURSE[i].name).join())
-  const place = new Map(favorites.map((i) => [i, scramble(deal + COURSE[i].name)]))
+  const place = new Map(favorites.map((i) => {
+    const start = STARTERS.indexOf(COURSE[i].name)
+    return [i, start < 0 ? scramble(deal + COURSE[i].name) : start - STARTERS.length]
+  }))
   return favorites.sort((a, b) => place.get(a)! - place.get(b)!)
 }
 

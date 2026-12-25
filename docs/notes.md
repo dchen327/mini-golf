@@ -19,7 +19,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Decisions
 
-- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). No hole is pinned first. Swift Bombardier, the other cannon, is shuffled in.
+- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). The first three never move (`STARTERS` in `src/App.tsx`): Wild Switchback, Brave Bobsled and Crooked Switchyard. New players asked for simple holes with no odd mechanics to learn on. Swift Bombardier, the other cannon, is shuffled in.
 - Both cannons load when the ball gets near the base (`LOAD`), with no black circle.
 - With winning shots showing, a nearly right pull snaps to the closest winner, and letting go plays the shot that was on screen. Normal play never snaps.
 - Trapdoors wobble gently before they open.
@@ -35,6 +35,8 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Lessons
 
+- The reveal only shows shots that also have a blue patch in the winning shots circle (`clearPatches`). Sleepy Music Box used to reveal one too tiny to draw.
+- For a second or two during a deploy, the page can ask for a file that was just replaced (404). A small script in `index.html` reloads the page a few times when that happens.
 - The reveal used to hide any shot that left the tee within 6 degrees of yours, even if it split off later (Cheeky Skimmer's bricks). Now shots that start alike still count as different if they use different obstacles and spend a quarter of the way apart (`split` in `src/sim/review.ts`).
 - `npm run build` also runs `npm run shots`. After a change to `analyze.ts` that takes about 3 minutes, so don't start a second copy.
 - A wrecking ball has to block a shot for at least a quarter of its swing, or it's only decoration. The search checks 12 moments.

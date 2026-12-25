@@ -390,12 +390,13 @@ export function drawRipples(c: Ctx, hole: Hole, time: number) {
         c.beginPath()
         c.arc(x, y, 1 + f * big, 0, 7)
         c.lineWidth = 1.1 - 0.4 * f
-        c.strokeStyle = `rgba(255,255,255,${0.95 * (1 - f)})`
+        // Fades in softly, then away.
+        c.strokeStyle = `rgba(255,255,255,${0.7 * Math.min(1, f / 0.25) * (1 - f)})`
         c.stroke()
       }
       c.beginPath()
       c.arc(x, y, 0.9, 0, 7)
-      c.fillStyle = '#fff'
+      c.fillStyle = 'rgba(255,255,255,0.6)'
       c.fill()
     }
   })

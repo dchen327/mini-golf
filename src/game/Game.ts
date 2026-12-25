@@ -148,7 +148,9 @@ export class Game {
     const { hole, tuning } = this
     const saved = await savedShots(hole, tuning)
     if (!saved || hole !== this.hole || !this.state.review) return
-    this.paths = easiest(hole, tuning, saved.routes, this.ghost ?? [], this.ball.used).map((p) => p.path)
+    // Only shots with a patch on the winning shots circle: the rest are too small to aim for.
+    const shown = draw.clearPatches(saved), seen = saved.routes.filter(({ best }) => shown[Math.round((best.angle / (Math.PI * 2)) * saved.angles) % saved.angles * saved.powers + Math.round(best.power * saved.powers) - 1])
+    this.paths = easiest(hole, tuning, seen, this.ghost ?? [], this.ball.used).map((p) => p.path)
   }
 
   private set(change: Partial<GameState>) {
