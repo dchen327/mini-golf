@@ -374,6 +374,7 @@ export class Game {
     }
     draw.drawStreak(c, this.streak)
     if (aim) draw.drawAim(c, at, aim.angle, aim.power, pull, wins)
+    if (aim && this.mapLayer) draw.drawMapDot(c, hole.tee, aim.angle, aim.power, wins)
     if (b.sunk) {
       const k = Math.min(1, this.sinkAge / 0.22)
       if (k < 1) draw.drawBall(c, { x: b.x + (hole.cup.x - b.x) * k, y: b.y + (hole.cup.y - b.y) * k }, 1 - 0.5 * k)

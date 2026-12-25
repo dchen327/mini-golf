@@ -486,3 +486,15 @@ export function drawAceMap(c: Ctx, tee: Vec, map: Omit<AceMap, 'ways'>) {
       c.fill()
     }
 }
+
+/** Where the current pull lands on the map: on yellow it goes in, and the dot turns green. */
+export function drawMapDot(c: Ctx, tee: Vec, angle: number, power: number, wins: boolean) {
+  const r = mapRadius(power)
+  c.beginPath()
+  c.arc(tee.x + Math.cos(angle) * r, tee.y + Math.sin(angle) * r, 1.3, 0, 7)
+  c.lineWidth = 0.9
+  c.strokeStyle = '#0d2450'
+  c.stroke()
+  c.fillStyle = wins ? WIN : '#fff'
+  c.fill()
+}
