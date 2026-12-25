@@ -428,11 +428,6 @@ export class Game {
       c.fillStyle = `rgba(255,255,255,${0.22 + 0.12 * pulse})`
       c.fill()
     }
-    if (this.state.review) {
-      draw.drawPaths(c, this.paths)
-      if (this.ghost) draw.drawGhost(c, this.ghost, true)
-      draw.drawBall(c, hole.tee, 1)
-    }
     draw.drawStreak(c, this.streak)
     if (aim) draw.drawAim(c, at, aim.angle, aim.power, pull, wins)
     if (aim && this.mapLayer) draw.drawMapDot(c, hole.tee, aim.angle, aim.power, wins)
@@ -448,6 +443,12 @@ export class Game {
     draw.drawMills(c, hole, time)
     draw.drawCannons(c, hole, time, b.gun, b.tube, this.recoil)
     draw.drawGrinds(c, hole, time)
+    // Over everything, so rails and cannons don't hide them.
+    if (this.state.review) {
+      draw.drawPaths(c, this.paths)
+      if (this.ghost) draw.drawGhost(c, this.ghost, true)
+      draw.drawBall(c, hole.tee, 1)
+    }
     if (b.ride) draw.drawBall(c, at, 1.08, 0.12)
     // In the air the ball looks bigger and passes over everything.
     if (b.air > 0) draw.drawBall(c, at, 1, Math.sin((Math.PI * b.air) / b.fly) * (b.fly > 0.5 ? 1.5 : 1))

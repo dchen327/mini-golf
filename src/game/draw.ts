@@ -920,13 +920,5 @@ export function drawGrinds(c: Ctx, hole: Hole, time: number) {
     c.stroke(path)
     c.setLineDash([])
     c.lineDashOffset = 0
-    const [p, q] = points
-    turned(c, { c: p, angle: Math.atan2(q.y - p.y, q.x - p.x) }, () => {
-      // An open mouth, as wide as the catch.
-      for (const side of [-1, 1]) {
-        line(c, { x: -4.5, y: side * 6 }, { x: 3, y: side * 1.6 }, 2.6, '#5b2a86', 0.8)
-        line(c, { x: -4.5, y: side * 6 }, { x: 3, y: side * 1.6 }, 1.6, '#ffd23f')
-      }
-    })
   }
 }
