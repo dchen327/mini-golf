@@ -30,6 +30,7 @@ The first 10 holes with records, ponds and bricks (25 December 2026) got eight 5
 - **Nothing funnels everything in.** A gold ellipse round the hole made every shot go in.
 - **Easy to see counts, not just easy to hit.** Tipsy Tractor Beam's pipe had far more winning shots than its bridge, but the bridge still felt easier, because a pipe and a magnet are harder to picture.
 - **A windmill needs more than waiting for a gap.** Timing it alone is boring (Hidden Mill Hill, dropped).
+- **The fancy way can't be a sure thing.** If nearly every shot into the cannon wins, nobody tries the bridge (Grand Loop Shot). Aimed straight at the cannon, only about 1 power in 5 should win, and never full power. `direct.ts` in the test tools shows which powers win.
 - It feels zen. Decorations drift slowly, and there are few moving parts.
 - Lots of empty grass. Nothing overlaps, and the cup is easy to spot.
 
