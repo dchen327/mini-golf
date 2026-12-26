@@ -1233,17 +1233,70 @@ export function drawDecks(c: Ctx, hole: Hole, time: number, squash: number[]) {
 /** Pool balls 1 to 8, in their usual colours. */
 const POOL = ['#f7c52b', '#2563d9', '#e23b3b', '#7a3fc0', '#f2802b', '#1f8f4d', '#9b2f3f', '#1b1d28']
 const BEACH = ['#ff5f6d', '#fff', '#ffd23f', '#fff', '#3da9fc', '#fff']
-/** Pool balls and beach balls. They turn as they roll. */
-export function drawLoose(c: Ctx, hole: Hole, b: Ball) {
+type V3 = [number, number, number]
+/** Which way a ball is turned: where its number points, with z towards the player, and which way is down for that number. */
+export interface Turn { face: V3; down: V3 }
+export const UPRIGHT: Turn = { face: [0, 0, 1], down: [0, 1, 0] }
+/** Turn a ball of size r the way it does when it rolls this far, so its top goes over and under in the direction it's heading. */
+export function roll({ face, down }: Turn, dx: number, dy: number, r: number): Turn {
+  const d = Math.hypot(dx, dy)
+  if (d < 1e-7) return { face, down }
+  const x = dx / d, y = dy / d, cos = Math.cos(d / r), sin = Math.sin(d / r)
+  const spin = ([a, b, c]: V3): V3 => {
+    const along = a * x + b * y, more = along * cos + c * sin - along
+    return [a + x * more, b + y * more, c * cos - along * sin]
+  }
+  return { face: spin(face), down: spin(down) }
+}
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+/** Pool balls and beach balls, turned the way they have rolled. */
+export function drawLoose(c: Ctx, hole: Hole, b: Ball, turns: Turn[]) {
   hole.balls?.forEach((o, i) => {
     const at = b.loose[i], x = at?.x ?? o.c.x, y = at?.y ?? o.c.y, light = o.weight < 0.5
     if (at?.gone) return
     const disc = (px: number, py: number, r: number, fill: string) => { c.beginPath(); c.arc(px, py, r, 0, 7); c.fillStyle = fill; c.fill() }
+    const { face, down } = turns[i] ?? UPRIGHT
     disc(x + 0.8, y + 1.5, o.r, 'rgba(15,70,20,0.35)')
-    const turn = (x - o.c.x + (y - o.c.y)) / o.r
+    /** Draw on a round patch of the ball around `n`, as wide as `size`. Units inside are the ball's radius. */
+    const patch = (n: V3, size: number, inside: () => void) => {
+      if (n[2] < 0.03) return
+      const right = cross(down, n), out = Math.sqrt(1 - size * size)
+      c.save()
+      c.transform(right[0] * o.r, right[1] * o.r, down[0] * o.r, down[1] * o.r, x + n[0] * out * o.r, y + n[1] * out * o.r)
+      inside()
+      c.restore()
+    }
+    const back: V3 = [-face[0], -face[1], -face[2]]
     if (light) {
-      BEACH.forEach((color, k) => { c.beginPath(); c.moveTo(x, y); c.arc(x, y, o.r, turn + (k * Math.PI) / 3, turn + ((k + 1) * Math.PI) / 3); c.closePath(); c.fillStyle = color; c.fill() })
-      disc(x, y, o.r * 0.17, '#fff')
+      disc(x, y, o.r, '#fff')
+      c.save()
+      c.beginPath()
+      c.arc(x, y, o.r, 0, 7)
+      c.clip()
+      // Coloured strips from pole to pole, in small tiles. A tile over the edge only counts up to the edge.
+      const right = cross(down, face)
+      BEACH.forEach((color, k) => {
+        if (color === '#fff') return
+        c.beginPath()
+        for (let q = 0; q < 10; q++) for (let e = 0; e < 3; e++) {
+          const tile = [[q, e], [q + 1, e], [q + 1, e + 1], [q, e + 1]].map(([row, part]) => {
+            const a = (row / 10) * Math.PI, turn = ((k + part / 3) * Math.PI) / 3, u = Math.cos(turn) * Math.sin(a), v = Math.sin(turn) * Math.sin(a), w = Math.cos(a)
+            return [0, 1, 2].map((d) => right[d] * u + down[d] * v + face[d] * w) as V3
+          })
+          if (tile.every((n) => n[2] <= 0)) continue
+          tile.forEach((n, m) => {
+            const f = n[2] < 0 ? 1 / Math.max(0.01, Math.hypot(n[0], n[1])) : 1
+            if (m) c.lineTo(x + n[0] * f * o.r, y + n[1] * f * o.r)
+            else c.moveTo(x + n[0] * f * o.r, y + n[1] * f * o.r)
+          })
+          c.closePath()
+        }
+        c.fillStyle = color
+        c.fill()
+      })
+      for (const n of [face, back]) patch(n, 0.17, () => disc(0, 0, 0.17, '#fff'))
+      c.restore()
       c.beginPath()
       c.arc(x, y, o.r, 0, 7)
       c.lineWidth = 0.5
@@ -1252,16 +1305,17 @@ export function drawLoose(c: Ctx, hole: Hole, b: Ball) {
       disc(x - o.r * 0.35, y - o.r * 0.4, o.r * 0.18, 'rgba(255,255,255,0.65)')
     } else {
       disc(x, y, o.r, POOL[(o.n ?? 8) - 1])
-      disc(x, y, o.r * 0.55, '#fff')
-      c.save()
-      c.translate(x, y)
-      c.rotate(turn)
-      c.fillStyle = '#1b1d28'
-      c.font = `800 ${o.r * 0.95}px sans-serif`
-      c.textAlign = 'center'
-      c.textBaseline = 'middle'
-      c.fillText(`${o.n ?? 8}`, 0, 0.1)
-      c.restore()
+      // Like on real ones, the number is on both sides.
+      for (const n of [face, back]) patch(n, 0.55, () => {
+        disc(0, 0, 0.55, '#fff')
+        c.fillStyle = '#1b1d28'
+        // Tiny font sizes get rounded, so write it big and shrink it.
+        c.scale(0.05, 0.05)
+        c.font = '800 19px sans-serif'
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        c.fillText(`${o.n ?? 8}`, 0, 1)
+      })
       disc(x - o.r * 0.42, y - o.r * 0.5, o.r * 0.17, 'rgba(255,255,255,0.6)')
     }
   })

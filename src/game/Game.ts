@@ -75,6 +75,8 @@ export class Game {
   private recoil: number[] = []
   /** The same for trampolines. */
   private squash: number[] = []
+  /** Which way each pool or beach ball has rolled round. */
+  private turns: draw.Turn[] = []
   private onPad = false
 
   private scale = 1
@@ -165,6 +167,7 @@ export class Game {
     this.prev = this.hole.tee
     this.slip = { x: 0, y: 0 }
     this.streak = []
+    this.turns = []
     this.sinkAge = 0
     this.set({ busy: !!this.drag })
   }
@@ -319,7 +322,7 @@ export class Game {
     const time = this.now
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
-    const { air, tube, kicks, pressed, gun, ride, warped, broken, tilts, r, split, id } = b, others = b.twins.filter(moving), speeds = b.loose.map((o) => Math.hypot(o.vx, o.vy)), sunken = b.loose.map((o) => o.gone)
+    const { air, tube, kicks, pressed, gun, ride, warped, broken, tilts, r, split, id } = b, others = b.twins.filter(moving), speeds = b.loose.map((o) => Math.hypot(o.vx, o.vy)), sunken = b.loose.map((o) => o.gone), spots = b.loose.map((o) => ({ x: o.x, y: o.y }))
     const speed = Math.hypot(b.vx, b.vy)
     step(this.world, b, time, this.hit)
     this.slip.x *= SLIP
@@ -364,6 +367,8 @@ export class Game {
     if (b.pressed !== pressed) { sound.button(); navigator.vibrate?.(20) }
     if (b.kicks > kicks) { sound.kick(); navigator.vibrate?.(20) }
     b.loose.forEach((o, i) => {
+      const from = spots[i] ?? this.hole.balls![i].c
+      this.turns[i] = draw.roll(this.turns[i] ?? draw.UPRIGHT, o.x - from.x, o.y - from.y, o.r)
       const before = speeds[i] ?? 0, now = Math.hypot(o.vx, o.vy)
       if (now > before + 4) { sound.knock(this.hole.balls![i].weight < 0.5); navigator.vibrate?.(12) }
       if (o.gone && !sunken[i]) { sound.splash(); for (let k = 0; k < 14; k++) this.burst(o.x, o.y, 34, k % 2 ? '#fff' : '#8fd0ff', 1.2) }
@@ -543,7 +548,7 @@ export class Game {
     draw.drawTargets(c, hole, time, b, this.tuning.pace)
     draw.drawPortals(c, hole, time)
     draw.drawCup(c, hole.cup)
-    draw.drawLoose(c, hole, b)
+    draw.drawLoose(c, hole, b, this.turns)
 
     this.seen = moving(b) || b.sunk ? null : this.aim
     const { aim, wins } = this.seen ? this.snap(this.seen) : { aim: null, wins: false }
