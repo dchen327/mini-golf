@@ -5,9 +5,9 @@ Nobody edits levels by hand. Code makes many layouts, throws out the bad ones, a
 ## What a good hole is
 
 - The fun is picturing a shot (aim, power, timing) and then seeing it work. Every hole is a race to find the hole in one.
-- At least two routes a player would really try, on different sides or through different things. Each needs a shot with two bounces at most.
+- Either two routes a player would really try, on different sides or through different things, or **one gimmick with several ways to win** (different banks, sides or powers). Both kinds are fine, so mix them. Each needs a shot with two bounces at most.
 - The interesting route must be worth it. If a plain bridge is easier than the cannon beside it, nobody looks at the cannon.
-- No easy straight shot, and never water or a wall with a jump as the only way past.
+- No easy straight shot, and never a single narrow jump as the only way past.
 - Every piece must matter. If removing it changes nothing, remove it.
 - Looking hard but being forgiving is great (ellipses, sticky walls). Looking easy but needing a trick is great too.
 - Getting on to a rail, cannon or sticky wall isn't enough. Power has to matter as well.
@@ -46,7 +46,8 @@ The user asked for no lean toward any obstacle, new or old. So each way across a
 - **Color has to mean something, or be the same.** Rainbow baskets on the Ferris wheel and pink and blue balls from the prism made the user look for a rule that wasn't there.
 - **Getting on can't be the whole puzzle.** The Ferris wheel took any shot and let it off the same way every time, so nothing was left to picture.
 - **It has to be recognizable from straight above.**
-- **One way is fine sometimes.** An experiment from 25 December 2026: the gimmick is the only way across. It still has to be forgiving, with power or timing that matters. Search with `!` after the pair: `npm run blend -- 'seesaw+record!' 60`.
+- **One gimmick is enough.** After the first few, the user said levels with just one gimmick are fine if it can be won in several ways. It has to be forgiving, with power or timing that matters. Search with `!` after the pair: `npm run blend -- 'seesaw+record!' 60`.
+- **Don't chain gimmicks that each need the right power.** Wild Circus Trick was a ramp, then a trampoline, then a portal, with 37 winning shots at one power, beside an easier bridge ("awful"). With only trampolines it has three good ways and about 250 winning shots.
 - For anything that moves, look at how long the opening lasts. Under half a second is luck. About a second feels fair, and turning slower is the easiest way to get there.
 
 ## Targets
