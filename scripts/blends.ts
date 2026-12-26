@@ -497,13 +497,16 @@ const LEVELS = [128, 116, 104, 92, 80, 68, 56]
 /** Is one gimmick enough here? It needs two really different good shots, with power and timing that matter. */
 function judgeSolo(hole: Hole, bit: number, free: boolean, moves: boolean, fine: boolean): Omit<Found, 'hole'> | string {
   const loop = loopTime(hole), w = newWorld(hole, T)
+  // A quick look before all the slow work: does aiming at the flag do it?
+  const flag = Math.atan2(hole.cup.y - hole.tee.y, hole.cup.x - hole.tee.x)
+  for (const off of [-0.02, 0, 0.02]) for (let k = 0; k < (loop ? 4 : 1); k++) { let n = 0; for (let p = 0.24; p <= 1; p += 0.04) if (shoot(w, hole.tee, flag + off, p, (loop * k) / 4).sunk) n++; if (n > 1) return 'aim at the flag' }
   const routes = rateRoutes(hole, T, (fine ? analyze(hole, T, loop ? 5 : 1) : sketch(hole, T, loop ? 3 : 1, { angles: 360, powers: 25 })).ways, 14)
   const nice = routes.filter((r) => r.bounces <= 2 && r.chance >= (fine ? 0.75 : 0.68))
   if (nice.length < 2) return 'few ways'
   const good = nice.filter((r) => (!bit || r.used & bit) && !swatted(hole, r))
   if (good.length < 2) return 'gimmick not used'
   if (routes.some((r) => !r.bounces && r.chance > 0.5 && !(r.used & BENDS))) return 'straight'
-  if (bit && routes.some((r) => !(r.used & bit) && r.bounces <= 2 && r.chance > (free ? 0.6 : 0.5))) return 'way round'
+  if (bit && routes.some((r) => !(r.used & bit) && r.bounces <= 2 && r.chance > (free ? (r.bounces ? 0.74 : 0.45) : 0.5))) return 'way round'
   // Where each shot first gets to a few heights on its way up. Coming back off the wall behind the tee along the same line isn't another way.
   const lane = (r: Route) => {
     const at: number[] = LEVELS.map(() => NaN); let off = 0
@@ -553,7 +556,10 @@ function solo(kind: string, until: number, start: number) {
     const r = rng(seed), s = pick(r, [-1, 1]), tee = teeNear(r), free = FREE[kind]?.(r)
     let h: Draft, idea: Idea
     if (free) {
-      h = { ...blank, tee, cup: v(0, 0), outline: room(r), ...free.h, ...(!free.moves && r() < 0.6 && { walls: [hood(r, between(r, 30, 70), between(r, 58, 92), between(r, 9, 16))] }) }
+      // Mostly behind a fence with one gap, so nobody can aim at the flag. Otherwise a wall or two stands around.
+      const foot = Math.max(...[...(free.h.magnets ?? []).map((o) => o.c.y + 8), ...(free.h.hills ?? []).map((o) => o.c.y + o.r * 0.5), ...(free.h.spinners ?? []).map((o) => o.c.y + o.len), ...(free.h.discs ?? []).map((o) => o.c.y + o.r), ...(free.h.bumpers ?? []).map((o) => Math.max(o.a.y, o.b.y)), ...(free.h.prisms ?? []).map((o) => o.c.y + 7), ...(free.h.balls ?? []).map((o) => o.c.y + o.r), ...(free.h.zones ?? []).map((o) => o.c.y + o.h / 2), ...(free.h.curbs ?? []).flatMap((o) => o.points.map((q) => q.y)), ...(free.h.wreckers ?? []).map((o) => o.c.y + o.len)]) + between(r, 9, 13)
+      const gate = r() < 0.7 && foot < 128 ? fence(foot, [{ x: Math.max(20, Math.min(80, free.at.x + between(r, -18, 18))), half: between(r, 9, 15) }]) : Array.from({ length: pick(r, [1, 2]) }, (_, i) => hood(r, between(r, 26, 74), between(r, 44, 74) + i * 26, between(r, 9, 17)))
+      h = { ...blank, tee, cup: v(0, 0), outline: room(r), ...free.h, walls: gate }
       idea = { h, at: free.at, must: free.bit, kind: free.bit, low: 66, plain: () => ({}) }
     } else {
       const w = ACROSS[kind](r, s, tee), both = r() < 0.5 ? twice(r, w.h) : w.h
