@@ -7,7 +7,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 - 25 December 2026: 16 holes are in New, shuffled, with the reworked Lucky Cannon Echo first.
 - 14 of the 18 record, pond and brick holes are rated and are now favorites: 4 stars for Grand Jukebox, Golden Skipping Stone and Hidden Chimney, 5 for the rest.
 - The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21, 31, 61, 71 and 81 are used. Add `-f pairs=skip+hill,carousel+wind` to search only some.
-- The public site has 181 favorites, updated on 25 December 2026. Crooked Subway is the user's favorite so far, but no longer has a fixed spot.
+- The public site has 203 favorites, updated on 25 December 2026. Crooked Subway is the user's favorite so far, but no longer has a fixed spot.
 - Never found a good layout for `stargate`, `cannonball`, `asteroid`, `crater`, `pinballpipe`, `echoes`, `snake`, `icebreaker` or `skatepark`, nor most grid pairs with a propeller or bumper finish.
 - Grid pairs left out because an easy shot skips the finish: jump with bumper, goalie, mirror or curl; trapdoor with bumper, ice or mirror; turning bridge with hollow, mirror or ice; portal with magnet, hollow or ice; windmill with mirror or ice. One-way doors act like plain gaps, so none were used.
 - The computer now gives Linux 12 processors (8 GB of memory). `npm run hunt` and `npm run shots` use them all; a full `shots` check takes about 40 seconds.
