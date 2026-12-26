@@ -236,8 +236,6 @@ const ACROSS: Record<string, Across> = {
     const big = between(r, 15, 19), w = river(r, s, 90, 100, 2 * big - 6.1, 2 * big - 6), c = v(50 + s * between(r, 14, 21), w.y), out = UP + rad(between(r, -24, 24))
     return { h: { zones: [w.zone], wheels: [{ c, r: big, baskets: 4, period: pick(r, [-1, 1]) * between(r, 7.5, 9), out }] }, at: v(c.x, c.y + big), bit: U.wheel, exit: step(c, out, big + 6), dir: out, low: w.top - 9, plain: w.plain, gate: w.gate }
   },
-  /** Hit the near end of the row, and the far end sends the ball on. */
-  cradle: overLake((r, s, w) => { const big = 3.4, a = v(50 + s * between(r, 16, 30), w.low + between(r, 6, 11)), dir = UP + rad(between(r, -24, 24)), b = step(a, dir, Math.ceil((w.wide + 13) / Math.cos(dir - UP) / (big * 2)) * big * 2); return { h: { cradles: [{ a, b, r: big }] }, at: a, bit: U.cradle, exit: step(b, dir, 8), dir } }),
   /** Too big for the hole in the fence, until a mushroom shrinks it. */
   burrow: (r, s, tee) => {
     const y = between(r, 88, 104), x = 50 + s * between(r, 4, 28), k = between(r, 0.4, 0.72), c = v(tee.x + (x - tee.x) * k + between(r, -4, 4), tee.y + (y - tee.y) * k)
@@ -251,7 +249,7 @@ const ACROSS: Record<string, Across> = {
   /** A gap to aim through, with a hoop turning behind it. */
   hoop: (r, s, tee) => {
     const y = between(r, 106, 116), x = 50 + s * between(r, 2, 20), half = between(r, 9, 13), big = between(r, 14, 17), dir = Math.atan2(y - tee.y, x - tee.x), c = step(step(v(x, y), dir, big + between(r, 10, 20)), dir + Math.PI / 2, pick(r, [-1, 1]) * between(r, 0.3, 0.75) * big)
-    return { h: { walls: fence(y, [{ x, half }]), hoops: [{ c, r: big, gap: Math.PI / 2, period: pick(r, [-1, 1]) * between(r, 8, 10), phase: between(r, 0, Math.PI * 2) }] }, at: v(x, y), bit: U.hoop, exit: v(c.x, c.y - big - 6), dir, low: y - 12, plain: wall(y, x, half, s), gate: { y, s: -s } }
+    return { h: { walls: fence(y, [{ x, half }]), hoops: [{ c, r: big, gap: Math.PI / 2, period: pick(r, [-1, 1]) * between(r, 8, 10), phase: between(r, 0, Math.PI * 2), sticky: true }] }, at: v(x, y), bit: U.hoop, exit: v(c.x, c.y - big - 6), dir, low: y - 12, plain: wall(y, x, half, s), gate: { y, s: -s } }
   },
   /** A propeller turning just behind a gap. */
   propeller: (r, s, tee) => {
@@ -297,7 +295,7 @@ const FINISH: Record<string, (r: Rng, w: Way) => { h: Partial<Draft>; bit: numbe
   /** A record with dishes riding on it. The ball has to curve through between them. */
   susan: (r, w) => { const big = between(r, 17, 21), c = step(step(w.exit, w.dir, between(r, 24, 34)), w.dir + Math.PI / 2, between(r, -9, 9)); return { h: { discs: [{ c, r: big, spin: pick(r, [-1, 1]) * between(r, 5, 6.5), dishes: { count: 3, at: big * 0.62, r: between(r, 4.2, 5) } }] }, bit: U.disc } },
   /** The gap has to come round to meet the ball. It loops round the inside and out again. */
-  hoop: (r, w) => { const big = between(r, 13, 15), c = step(step(w.exit, w.dir, between(r, 27, 36)), w.dir + Math.PI / 2, pick(r, [-1, 1]) * between(r, 0.3, 0.75) * big); return { h: { hoops: [{ c, r: big, gap: Math.PI / 2, period: pick(r, [-1, 1]) * between(r, 8, 10), phase: between(r, 0, Math.PI * 2) }] }, bit: U.hoop } },
+  hoop: (r, w) => { const big = between(r, 13, 15), c = step(step(w.exit, w.dir, between(r, 27, 36)), w.dir + Math.PI / 2, pick(r, [-1, 1]) * between(r, 0.3, 0.75) * big); return { h: { hoops: [{ c, r: big, gap: Math.PI / 2, period: pick(r, [-1, 1]) * between(r, 8, 10), phase: between(r, 0, Math.PI * 2), sticky: true }] }, bit: U.hoop } },
   /** Nothing more. */
   none: () => ({ h: {}, bit: 0 }),
   prism: (r, w) => ({ h: { prisms: [{ c: step(w.exit, w.dir, between(r, 10, 26)), r: 6.5, spread: rad(between(r, 20, 40)) }] }, bit: U.prism }),
@@ -385,7 +383,7 @@ export function crowded(h: Draft) {
   type Span = [number, number]
   const box = (o: { c: Vec; w: number; h: number; angle: number; move?: Vec }): Span => { const e = (Math.abs(Math.cos(o.angle)) * o.h + Math.abs(Math.sin(o.angle)) * o.w) / 2 + Math.abs(o.move?.x ?? 0); return [o.c.x - e, o.c.x + e] }
   const wide = (points: Vec[], pad: number): Span => [Math.min(...points.map((p) => p.x)) - pad, Math.max(...points.map((p) => p.x)) + pad]
-  const others = [...[...(h.traps ?? []), ...(h.seesaws ?? []), ...(h.zones ?? []).filter((z) => z.skip)].map(box), ...(h.turners ?? []).map((o): Span => { const e = Math.sin(o.swing ?? 1.5) * o.len + o.w / 2 + 2; return [o.c.x - e, o.c.x + e] }), ...(h.chutes ?? []).map((o) => wide(o.points, o.w / 2)), ...(h.cradles ?? []).map((o) => wide([o.a, o.b], o.r + 3))]
+  const others = [...[...(h.traps ?? []), ...(h.seesaws ?? []), ...(h.zones ?? []).filter((z) => z.skip)].map(box), ...(h.turners ?? []).map((o): Span => { const e = Math.sin(o.swing ?? 1.5) * o.len + o.w / 2 + 2; return [o.c.x - e, o.c.x + e] }), ...(h.chutes ?? []).map((o) => wide(o.points, o.w / 2))]
   const spots = [...(h.portals ?? []).flatMap((o) => [{ c: o.a, r: o.r }, { c: o.b, r: o.r }]), ...(h.pipes ?? []).flatMap((o) => [{ c: o.from, r: 6 }, { c: o.to, r: 7 }]), ...(h.ramps ?? []).map((o) => ({ c: o.c, r: 10 })), ...(h.cannons ?? []).map((o) => ({ c: o.c, r: 8 })), ...(h.discs ?? []), ...(h.wheels ?? []).map((o) => ({ c: o.c, r: o.r + BASKET }))]
   return (h.bridges ?? []).some((b) => {
     const [l, r] = box(b), reach = b.h / 2 + 1
@@ -400,6 +398,8 @@ export interface Found { hole: Hole; special: number; plain: number; share: numb
 /** Things that change where the ball is heading. */
 const BENDS = U.pad | U.bumper | U.pipe | U.jump | U.slope | U.chute | U.magnet | U.cannon | U.grind | U.turner | U.trampoline | U.curb | U.mirror | U.slider | U.mill | U.trap | U.disc | U.seesaw
 /** Hold a finished hole to the targets in docs/levels.md. */
+/** Whether the interesting way is the only one: put ! after the pair. */
+const ONLY = !!process.argv[2]?.endsWith('!')
 function judge(hole: Hole, { kind, must, extra, gate }: Idea, fine: boolean): Omit<Found, 'hole'> | string {
   const loop = loopTime(hole)
   const map = fine ? analyze(hole, T, loop ? 5 : 1) : sketch(hole, T, loop ? 4 : 1, { angles: 360, powers: 25 })
@@ -419,7 +419,8 @@ function judge(hole: Hole, { kind, must, extra, gate }: Idea, fine: boolean): Om
     // Nor should a simpler shot get in without the finishing piece.
     if (special.some((r) => r.bounces <= 1 && r.chance > 0.6 && needless(hole, extra, r))) return 'finish skipped'
   }
-  if (b < 0.58) return 'plain'
+  if (ONLY && b > 0.5) return 'way round'
+  if (!ONLY && b < 0.58) return 'plain'
   if (kind && (most(others) > 0.82 || most(others) > a + 0.03)) return 'plain easy'
   // A plain bridge or gap you just aim at is what everyone picks, so it has to need a bank first.
   if (kind && gate && others.some((r) => r.chance > 0.5 && r.bounces <= 2 && banks(hole, r, gate.y) === 0)) return 'aim at it'
@@ -435,13 +436,13 @@ function judge(hole: Hole, { kind, must, extra, gate }: Idea, fine: boolean): Om
   const all = share(hole)
   if (all < 0.35 || all > 2.8) return 'share'
   const top = [...special].sort((x, y) => y.chance - x.chance)[0], next = [...others].sort((x, y) => y.chance - x.chance)[0]
-  return { special: a, plain: b, share: all, note: `special ${Math.round(a * 100)}/${top.bounces}b, plain ${Math.round(b * 100)}/${next.bounces}b, share ${all.toFixed(1)}%` }
+  return { special: a, plain: b, share: all, note: `special ${Math.round(a * 100)}/${top.bounces}b, plain ${Math.round(b * 100)}/${next?.bounces}b, share ${all.toFixed(1)}%` }
 }
 
 /** The hole without its interesting way. */
 function bare(hole: Hole, kind: number): Hole {
   return {
-    ...hole, portals: undefined, cannons: undefined, ramps: undefined, trampolines: undefined, pipes: undefined, grinds: undefined, chutes: undefined, seesaws: undefined, turners: undefined, traps: undefined, wheels: undefined, cradles: undefined, mushrooms: undefined, buttons: undefined, ...(kind === U.hoop && { hoops: undefined }), ...(kind === U.knock && { balls: undefined }),
+    ...hole, portals: undefined, cannons: undefined, ramps: undefined, trampolines: undefined, pipes: undefined, grinds: undefined, chutes: undefined, seesaws: undefined, turners: undefined, traps: undefined, wheels: undefined, mushrooms: undefined, buttons: undefined, ...(kind === U.hoop && { hoops: undefined }), ...(kind === U.knock && { balls: undefined }),
     ...(kind === U.disc && { discs: undefined }), ...(kind === U.skip && { zones: hole.zones?.filter((z) => !z.skip) }),
     ...((kind === U.pane || kind === U.gap) && { panes: undefined, walls: [...hole.walls, ...(hole.panes ?? []).map((o) => ({ a: o.a, b: o.b, r: o.r }))] }),
   }
@@ -469,7 +470,7 @@ function crossings(hole: Hole, { kind, gate }: Idea): Hit[] {
 }
 
 if (process.argv[2] === 'list') { console.log(PAIRS.join('\n')); process.exit() }
-const [kind, seconds = '40', start = '1'] = process.argv.slice(2) as [string, string?, string?]
+const [asked, seconds = '40', start = '1'] = process.argv.slice(2) as [string, string?, string?], kind = asked.replace('!', '')
 const until = Date.now() + +seconds * 1000, found: Found[] = [], why: Record<string, number> = {}
 const miss = (reason: string) => { why[reason] = (why[reason] ?? 0) + 1 }
 let drawn = 0
@@ -480,17 +481,17 @@ for (let seed = +start * 1_000_000; Date.now() < until && found.length < 8; seed
   if (!tidy(h.cup.x ? h : { ...h, cup: v(50, 30) }) && (h.cup.x || !tidy({ ...h, cup: v(26, 44) }) && !tidy({ ...h, cup: v(74, 44) }))) { miss('untidy'); continue }
   const spot = place(r, idea)
   if (!spot) { miss('interesting way'); continue }
-  const hits = crossings(spot.hole, idea)
-  if (idea.gate && !hits.length) { miss('no plain line'); continue }
-  for (let k = 0; k < (hits.length ? Math.min(40, hits.length * 8) : 6) && Date.now() < until; k++) {
-    const beside = idea.plain(r, hits[k % hits.length])
+  const hits = ONLY ? [] : crossings(spot.hole, idea)
+  if (!ONLY && idea.gate && !hits.length) { miss('no plain line'); continue }
+  for (let k = 0; k < (ONLY ? 1 : hits.length ? Math.min(40, hits.length * 8) : 6) && Date.now() < until; k++) {
+    const beside = ONLY ? {} : idea.plain(r, hits[k % hits.length])
     // A bridge that slides in stays, next to the plain one.
     const hole: Hole = { ...spot.hole, ...beside, ...(spot.hole.bridges && beside.bridges && { bridges: [...spot.hole.bridges, ...beside.bridges] }) }
     if (!onCourse(hole) || !tidy(hole) || crowded(hole)) { miss('no room'); continue }
     // With a known line across, one shot says whether the bridge or gap lets it through.
     const hit = hits[k % hits.length]
     const odds = hit ? chance(hole, hit.angle, hit.power).chance : 0
-    if (hit ? odds < 0.58 || odds > 0.8 : idea.kind && !plainWorks(hole, idea.kind)) { miss('plain alone'); continue }
+    if (ONLY ? false : hit ? odds < 0.58 || odds > 0.8 : idea.kind && !plainWorks(hole, idea.kind)) { miss('plain alone'); continue }
     let verdict = judge(hole, idea, false)
     if (typeof verdict !== 'string') verdict = judge(hole, idea, true)
     if (typeof verdict === 'string') { miss(verdict); if (verdict === 'special') break; continue }
@@ -499,4 +500,4 @@ for (let seed = +start * 1_000_000; Date.now() < until && found.length < 8; seed
   }
 }
 found.sort((a, b) => b.special - Math.abs(b.plain - 0.68) - (a.special - Math.abs(a.plain - 0.68)))
-console.log(JSON.stringify({ kind, drawn, why, passed: found.length, best: found.slice(0, 5) }))
+console.log(JSON.stringify({ kind: asked, drawn, why, passed: found.length, best: found.slice(0, 5) }))

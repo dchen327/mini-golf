@@ -40,6 +40,14 @@ Both 4s ended on a sticky curved wall. That's too few to be sure, but it steers 
 
 The user asked for no lean toward any obstacle, new or old. So each way across appears once, each finish about as often as the others, and everything the code can make is in the draw.
 
+## Lessons from the prototypes
+
+- **An entrance has to take every shot that looks good.** Rails only took balls heading within 50 degrees of the rail's own way, so Grand Switchback refused 4 of 5 balls that touched its ring (2 stars, "AWFUL"). Rails with `mouth` set take balls from any side but behind. `rails.ts` in the test tools measures this. Aim for 90% or more.
+- **Color has to mean something, or be the same.** Rainbow baskets on the Ferris wheel and pink and blue balls from the prism made the user look for a rule that wasn't there.
+- **It has to be recognizable from straight above.**
+- **One way is fine sometimes.** An experiment from 25 December 2026: the gimmick is the only way across. It still has to be forgiving, with power or timing that matters. Search with `!` after the pair: `npm run blend -- 'wheel+record!' 60`.
+- For anything that moves, look at how long the opening lasts. Under half a second is luck. About a second feels fair, and turning slower is the easiest way to get there.
+
 ## Targets
 
 "Chance" is how often a decent player sinks a shot they picked (`rateRoutes` in `src/sim/analyze.ts`).

@@ -75,8 +75,6 @@ export class Game {
   private recoil: number[] = []
   /** The same for trampolines. */
   private squash: number[] = []
-  /** How much each cradle is still ringing, 0-1. */
-  private ringing: number[] = []
   private onPad = false
 
   private scale = 1
@@ -139,7 +137,7 @@ export class Game {
     this.hole = hole
     this.world = newWorld(this.hole, this.tuning)
     this.ghost = this.drag = null
-    this.bits = this.swing = this.recoil = this.squash = this.ringing = []
+    this.bits = this.swing = this.recoil = this.squash = []
     this.set({ revealed: false })
     this.paintCourse()
     this.restart()
@@ -372,14 +370,12 @@ export class Game {
     })
     if (b.basket > basket) { sound.board(); navigator.vibrate?.(12) }
     if (b.left && !left) sound.putt(0.3)
-    if (b.r < r) { sound.shrink(); navigator.vibrate?.(12); for (let k = 0; k < 12; k++) this.burst(b.x, b.y, 24, k % 2 ? '#fff3dc' : '#e8433f', 1.1) }
+    if (b.r < r) { sound.shrink(); navigator.vibrate?.(12); for (let k = 0; k < 12; k++) this.burst(b.x, b.y, 24, k % 2 ? '#eaf4ff' : '#2f7df0', 1.1) }
     if (b.split && !split) { sound.split(); navigator.vibrate?.(15) }
     // One of the three has stopped, and the shot carries on as another.
     if (b.id !== id) { this.prev = { x: b.x, y: b.y }; this.slip = { x: 0, y: 0 }; this.streak = [] }
     for (const t of others) if (t.lost && !b.lost) { sound.splash(); for (let k = 0; k < 12; k++) this.burst(t.x, t.y, 34, k % 2 ? '#fff' : '#8fd0ff', 1.2) }
-    const row = b.tube > tube && !b.gun ? (this.hole.cradles?.findIndex((o) => [o.a, o.b].some((p) => Math.hypot(b.x - p.x, b.y - p.y) < o.r + b.r + 1)) ?? -1) : -1
-    if (row >= 0) { sound.click(); navigator.vibrate?.(15); this.streak = []; this.prev = { x: b.x, y: b.y }; this.ringing = [...this.ringing]; this.ringing[row] = 1 }
-    else if (b.tube > tube) { if (b.gun) sound.fuse(); else sound.pipe(); this.streak = [] }
+    if (b.tube > tube) { if (b.gun) sound.fuse(); else sound.pipe(); this.streak = [] }
     this.hole.doors?.forEach((d, i) => {
       const ux = Math.cos(d.angle), uy = Math.sin(d.angle)
       const past = (b.x - d.a.x) * ux + (b.y - d.a.y) * uy
@@ -467,7 +463,6 @@ export class Game {
     this.swing = this.swing.map((s) => s * Math.exp(-7 * dt))
     this.squash = this.squash.map((s) => (s ?? 0) * Math.exp(-6 * dt))
     this.back *= Math.exp(-7 * dt)
-    this.ringing = this.ringing.map((s) => (s ?? 0) * Math.exp(-4 * dt))
     this.recoil = this.recoil.map((s) => (s ?? 0) * Math.exp(-6 * dt))
     for (const p of this.bits) {
       p.x += p.vx * dt
@@ -547,7 +542,6 @@ export class Game {
     draw.drawPrisms(c, hole)
     draw.drawHoops(c, hole, time, this.back)
     draw.drawLoose(c, hole, b)
-    draw.drawCradles(c, hole, this.ringing)
     draw.drawMagnets(c, hole, time)
     draw.drawPads(c, hole, time)
     draw.drawTargets(c, hole, time, b, this.tuning.pace)
@@ -581,9 +575,9 @@ export class Game {
     if (b.sunk) {
       const k = Math.min(1, this.sinkAge / 0.22)
       if (k < 1) draw.drawBall(c, { x: b.x + (hole.cup.x - b.x) * k, y: b.y + (hole.cup.y - b.y) * k }, 1 - 0.5 * k)
-    } else if (b.tube <= 0 && b.air <= 0 && !b.ride) draw.drawBall(c, at, draw.heightScale(hole, at) * (b.r / BALL_R), 0, b.id)
+    } else if (b.tube <= 0 && b.air <= 0 && !b.ride) draw.drawBall(c, at, draw.heightScale(hole, at) * (b.r / BALL_R))
     // The other balls from a prism.
-    for (const t of b.twins) if (!t.lost && t.tube <= 0) draw.drawBall(c, t, draw.heightScale(hole, t) * (t.r / BALL_R), t.air > 0 ? 0.5 : 0, t.id)
+    for (const t of b.twins) if (!t.lost && t.tube <= 0) draw.drawBall(c, t, draw.heightScale(hole, t) * (t.r / BALL_R), t.air > 0 ? 0.5 : 0)
 
     draw.drawPanes(c, hole, b)
     draw.drawSpinners(c, hole, time)

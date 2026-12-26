@@ -51,7 +51,7 @@ export interface Magnet { c: Vec; r: number; push: number }
 export interface Cannon { c: Vec; angle: number; reach: number; swing?: number; period?: number; phase?: number }
 /** Catches a ball rolling into its first point and carries it to the last over everything, at the speed it came in. */
 export interface Rail { points: Vec[]
-  /** How far from its first point it catches a ball, if not the usual `CATCH`. */
+  /** How far from its first point it catches a ball. With this set it takes balls from any side but behind, and a bit past the drawn ring, so a shot that looks good is good. Without it (older holes) it's `CATCH`, and only within about 50 degrees of the rail's way. */
   mouth?: number }
 /** A walled bridge on a pivot, `len` from middle to end. Swings `swing` either side of `angle`, or else keeps turning, half a turn each `period`. */
 export interface Turner { c: Vec; len: number; w: number; angle: number; period: number; swing?: number; phase?: number }
@@ -79,16 +79,14 @@ export interface Seesaw { c: Vec; w: number; h: number; angle: number; push: num
 export interface Wrecker { c: Vec; len: number; r: number; angle: number; swing: number; period: number; phase: number }
 /** Turns slowly over a lake with baskets round its edge. A ball that meets a basket rides round to `out` and rolls off there, straight outwards, as fast as it came. `period` is one full turn, negative for the other way. */
 export interface Wheel { c: Vec; r: number; baskets: number; period: number; out: number }
-/** A row of hanging balls from `a` to `b`. Hit one end and the ball at the other end carries on along the row. */
-export interface Cradle { a: Vec; b: Vec; r: number }
 /** Shrinks the ball for the rest of the shot, so it fits through tiny gaps. */
 export interface Mushroom { c: Vec; r: number }
 /** Splits the ball in three: straight on, and `spread` to each side. Any of them can go in. */
 export interface Prism { c: Vec; r: number; spread: number }
 /** Another ball, that rolls away when it's hit. `weight` is next to the player's ball: 1 for an 8 ball, much less for a beach ball. An 8 ball sinks in water and a beach ball floats. Both are put back for every shot. */
 export interface Loose { c: Vec; r: number; weight: number }
-/** A round wall with a quarter cut out, turning slowly. A ball that slips in through the gap loops round the inside and comes out of the gap's other end. `phase` is where the middle of the gap starts, and `period` one full turn, negative for the other way. */
-export interface Hoop { c: Vec; r: number; gap: number; period: number; phase: number }
+/** A round wall with a quarter cut out, turning slowly. A ball that slips in through the gap loops round the inside and comes out of the gap's other end. `phase` is where the middle of the gap starts, and `period` one full turn, negative for the other way. `sticky`: the inside grips any hit, so the ball always runs smoothly round it. Without it, steep hits bounce across. */
+export interface Hoop { c: Vec; r: number; gap: number; period: number; phase: number; sticky?: boolean }
 export interface Hole {
   name: string
   tee: Vec
@@ -123,7 +121,6 @@ export interface Hole {
   seesaws?: Seesaw[]
   wreckers?: Wrecker[]
   wheels?: Wheel[]
-  cradles?: Cradle[]
   mushrooms?: Mushroom[]
   prisms?: Prism[]
   balls?: Loose[]
@@ -159,7 +156,7 @@ export const USED = { pad: 1, curve: 2, spinner: 4, block: 8, bumper: 16, pipe: 
   // The last bit is the sign, so this one is negative. A wrecking ball counts as a slider: both are blocks to time your way past.
   seesaw: -2147483648,
   // Out of bits, so these share one with something they're never on the same hole as.
-  wheel: 1, prism: 16, mushroom: 1024, cradle: 4096, knock: 32768, hoop: 8388608 }
+  wheel: 1, prism: 16, mushroom: 1024, knock: 32768, hoop: 8388608 }
 /** Half the thickness of a hoop's wall. */
 export const RIM = 1.9
 /** How near the middle of a basket catches the ball. */
@@ -187,8 +184,6 @@ export const LOAD = 8.5
 /** Going this far round a hoop counts as using it. */
 const LOOPED = 3
 const TUBE_TIME = 0.3
-/** Seconds for a hit to run along a cradle. */
-export const CLACK = 0.09
 /** Seconds in the air after a ramp, so faster means further. */
 export const AIR_TIME = 0.32
 /** A cannon's fuse, and how long its shot is in the air. */
@@ -523,10 +518,10 @@ export function curbWalls({ points, mirror }: Curb): Wall[] {
   })
   return points.slice(1).map((b, i) => ({ a: points[i], b, r: CURB_R, na: normal[i], nb: normal[i + 1], ...(mirror ? { mirror } : { soft: true }) }))
 }
-/** Turn the ball to run along a soft wall at the speed it came in. False if it hit too squarely. */
-function hug(b: Ball, g: number, onHit?: OnHit) {
+/** Turn the ball to run along a soft wall at the speed it came in. False if it hit too squarely: `most` is how squarely it can. */
+function hug(b: Ball, g: number, onHit?: OnHit, most = HUG) {
   const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy), into = -(b.vx * n.x + b.vy * n.y)
-  if (into > HUG * speed) return false
+  if (into > most * speed) return false
   b.x -= n.x * g
   b.y -= n.y * g
   if (into <= 0) return true
@@ -598,7 +593,6 @@ function room(w: World, b: Ball) {
   h.portals?.forEach((o) => { disc(o.a, o.r); disc(o.b, o.r) })
   h.panes?.forEach((o) => bar(o))
   h.wheels?.forEach((o) => disc(o.c, o.r + BASKET))
-  h.cradles?.forEach((o) => bar(o))
   h.mushrooms?.forEach((o) => disc(o.c, o.r))
   h.prisms?.forEach((o) => disc(o.c, o.r))
   h.balls?.forEach((o) => disc(o.c, o.r))
@@ -865,8 +859,8 @@ function move(w: World, b: Ball, time: number, onHit?: OnHit) {
           b.air = b.fly = AIR_TIME / tuning.pace
           b.used |= USED.jump
         }
-      for (const [i, { points: [p, q], mouth = CATCH }] of hole.grinds?.entries() ?? [])
-        if (Math.hypot(b.x - p.x, b.y - p.y) < mouth && speed > 40 * tuning.pace && b.vx * (q.x - p.x) + b.vy * (q.y - p.y) > 0.64 * speed * Math.hypot(q.x - p.x, q.y - p.y)) {
+      for (const [i, { points: [p, q], mouth }] of hole.grinds?.entries() ?? [])
+        if (Math.hypot(b.x - p.x, b.y - p.y) < (mouth ? mouth + 1.5 : CATCH) && speed > 40 * tuning.pace && b.vx * (q.x - p.x) + b.vy * (q.y - p.y) > (mouth ? -0.17 : 0.64) * speed * Math.hypot(q.x - p.x, q.y - p.y)) {
           b.ride = i + 1
           b.along = 0
           b.used |= USED.grind
@@ -1020,25 +1014,8 @@ function move(w: World, b: Ball, time: number, onHit?: OnHit) {
     if (g >= 0) continue
     n.x = (dx / d) * way
     n.y = (dy / d) * way
-    if (way > 0 || !hug(b, g, onHit)) strike(g, 0, 0)
+    if (way > 0 || !hug(b, g, onHit, o.sticky ? 0.995 : HUG)) strike(g, 0, 0)
     else { b.used = before; b.clear = 0 }
-  }
-  for (const o of hole.cradles ?? []) {
-    const g = gap(b, o.a.x, o.a.y, o.b.x, o.b.y, o.r)
-    if (g >= 0) continue
-    const l = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y), way = along === 0 ? 1 : along === 1 ? -1 : 0
-    const x = (way * (o.b.x - o.a.x)) / l, y = (way * (o.b.y - o.a.y)) / l, into = b.vx * x + b.vy * y
-    if (into < 0.5 * Math.hypot(b.vx, b.vy) || !way) { strike(g, 0, 0); continue }
-    // Only the speed along the row gets through, so a slanted hit comes out slower.
-    const far = way > 0 ? o.b : o.a
-    b.x = far.x + x * (o.r + b.r + 0.3)
-    b.y = far.y + y * (o.r + b.r + 0.3)
-    b.vx = x * into
-    b.vy = y * into
-    b.tube = CLACK / tuning.pace
-    b.clear = 0
-    b.used |= USED.cradle
-    return
   }
   for (const p of hole.bumpers ?? []) {
     const g = gap(b, p.a.x, p.a.y, p.b.x, p.b.y, p.r)

@@ -21,18 +21,18 @@ Each has its first level at the very front of New.
 | Obstacle | From | What it does |
 | --- | --- | --- |
 | Ferris wheel | Fairgrounds, marble lifts | Roll into a basket as it comes by, ride round slowly, and get let off on the far side, always the same way |
-| Newton's cradle | Desk toys | Hit the near ball and yours goes on from the far end. Only speed along the row gets through, so a slanted hit comes out slower |
-| Mushroom | Mario | Shrinks the ball for the rest of the shot, so it fits through a tiny hole in a fence |
+| Mushroom (4) | Mario | Blue, like Mario's Mini Mushroom, with arrows pointing in. Shrinks the ball for the rest of the shot, so it fits through a tiny hole in a fence |
 | Prism | Light through glass | Splits the ball in three. Any of them can go in |
-| 8 ball | Pool (the user's idea) | Same weight as yours. Off centre, the two part at about a right angle. Dead on, yours nearly stops |
-| Beach ball | The user's idea | Very light, so yours only slows and turns a little |
-| Rotating ring | The user's idea | A round wall with a quarter cut out. Get in through the gap, loop round the inside, come out the other end. It starts over after every miss, so nobody waits for the gap to come round |
-| Lazy Susan | The user's idea | A record with dim sum riding on it. Curve through between the dishes |
+| 8 ball (5) | Pool (the user's idea) | Same weight as yours. Off centre, the two part at about a right angle. Dead on, yours nearly stops |
+| Beach ball (5) | The user's idea | Very light, so yours only slows and turns a little |
+| Rotating ring (4) | The user's idea | A round wall with a quarter cut out. Get in through the gap, loop round the inside, come out the other end. It starts over after every miss, so nobody waits for the gap to come round. Orange ones bounce the ball across. Teal dotted ones (`sticky`) carry it smoothly round |
+| Lazy Susan | The user's idea | A record with dim sum riding on it. The table has to be big, with wide gaps, so you only time your shot and never need to touch a dish. The first, small one got 1 star |
 
 Old pieces brought back into the search at the same time, because they had been missing for a while: pinwheels, bumpers, buttons, ramps and skipping ponds.
 
 ## Thought about and left out
 
+- Newton's cradle: built and dropped (1 star). It worked like a pipe, and hanging balls can't be recognized from above.
 - Conveyor belts and rivers: the same as arrow slopes.
 - Tornado: the same as a magnet.
 - Rubber bands: the same as a bumper.

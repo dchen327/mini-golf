@@ -1232,11 +1232,11 @@ function serpentine(r: Rng): Draft {
 /** A grind rail, sometimes with a full loop part way along. */
 export function grind(a: Vec, from: number, b: Vec, to: number, loop = 0): Rail {
   const { points } = slide(a, from, b, to, 0)
-  if (!loop) return { points }
+  if (!loop) return { points, mouth: 8 }
   const p = points[8], t = Math.atan2(points[9].y - points[7].y, points[9].x - points[7].x), turn = Math.sign(loop), big = Math.abs(loop)
   const c = v(p.x - Math.sin(t) * loop, p.y + Math.cos(t) * loop)
   const ring = Array.from({ length: 23 }, (_, i) => { const k = t - (turn * Math.PI) / 2 + (turn * (i + 1) * Math.PI) / 12; return v(c.x + Math.cos(k) * big, c.y + Math.sin(k) * big) })
-  return { points: [...points.slice(0, 9), ...ring, ...points.slice(8)] }
+  return { points: [...points.slice(0, 9), ...ring, ...points.slice(8)], mouth: 8 }
 }
 
 /** Ride a looping rail over the lake and out sideways, or bank off a tilted bridge. */
@@ -1699,11 +1699,6 @@ export function tidy(h: Draft) {
   for (const o of h.turners ?? []) if (!inside(o.c) || toWall(o.c, all) < o.len + 3 || [h.tee, h.cup].some((p) => apart(p, o.c) < o.len + 11)) return false
   for (const o of h.wheels ?? []) { const big = o.r + BASKET; if (!inside(o.c) || toWall(o.c, all) < big + 2 || [h.tee, h.cup, ...spots.map((q) => q.c)].some((p) => apart(p, o.c) < big + 9)) return false }
   for (const o of h.balls ?? []) if (!inside(o.c) || toWall(o.c, all) < o.r + 1 || wet(o.c) || apart(o.c, h.tee) < o.r + 14 || apart(o.c, h.cup) < o.r + CUP_R + 2 || spots.some((q) => apart(q.c, o.c) < q.r + o.r + 6)) return false
-  // Both ends of a cradle need room for the ball, and nothing else sits against it.
-  for (const o of h.cradles ?? []) {
-    const row = [{ a: o.a, b: o.b, r: o.r + 3 }]
-    if ([o.a, o.b].some((p) => !inside(p) || toWall(p, all) < o.r + 7) || apart(o.a, h.tee) < 16 || toWall(h.cup, row) < CUP_R + 7 || spots.some((q) => toWall(q.c, row) < q.r + 6)) return false
-  }
   if (!(h.trampolines ?? []).every((o) => inside(o.c) && toWall(o.c, all) > o.r + 1)) return false
   // Cannons land the ball on the course, whichever way they point.
   for (const o of h.cannons ?? []) for (const f of [-1, 0, 1]) {

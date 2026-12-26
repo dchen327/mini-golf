@@ -129,10 +129,19 @@ function drawGround(c: Ctx, hole: Hole) {
   for (const h of hole.hills ?? []) drawHill(c, h)
   for (const o of hole.mushrooms ?? []) {
     const disc = (x: number, y: number, r: number, fill: string) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill() }
+    // Arrows point in from every corner: this makes things smaller.
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI * (k / 2 + 0.25), r = o.r + 3.2
+      c.save()
+      c.translate(o.c.x + Math.cos(a) * r, o.c.y + Math.sin(a) * r)
+      c.rotate(a + Math.PI)
+      chevron(c, 0, 0, 1.9, 1.1, 'rgba(255,255,255,0.9)')
+      c.restore()
+    }
     disc(o.c.x + 0.6, o.c.y + 1.8, o.r, 'rgba(15,70,20,0.35)')
-    disc(o.c.x, o.c.y, o.r, '#fff3dc')
-    disc(o.c.x, o.c.y, o.r - 0.9, '#e8433f')
-    for (const [x, y, r] of [[0, 0, 0.27], [-0.52, -0.3, 0.17], [0.5, -0.38, 0.19], [0.42, 0.5, 0.16], [-0.42, 0.48, 0.19]]) disc(o.c.x + x * o.r, o.c.y + y * o.r, r * o.r, '#fff3dc')
+    disc(o.c.x, o.c.y, o.r, '#eaf4ff')
+    disc(o.c.x, o.c.y, o.r - 0.9, '#2f7df0')
+    for (const [x, y, r] of [[0, 0, 0.27], [-0.52, -0.3, 0.17], [0.5, -0.38, 0.19], [0.42, 0.5, 0.16], [-0.42, 0.48, 0.19]]) disc(o.c.x + x * o.r, o.c.y + y * o.r, r * o.r, '#eaf4ff')
   }
   // A ring at the start of each rail, as big as the area it catches the ball in.
   for (const { points: [p, q], mouth = CATCH } of hole.grinds ?? []) {
@@ -561,8 +570,7 @@ export function heightScale(hole: Hole, p: Vec) {
 }
 
 /** lift: 0 on the ground, 1 at the top of a jump. */
-/** `id`: which of the three balls from a prism. */
-export function drawBall(c: Ctx, p: Vec, size: number, lift = 0, id = 0) {
+export function drawBall(c: Ctx, p: Vec, size: number, lift = 0) {
   const r = BALL_R * size * (1 + lift * 0.7)
   c.beginPath()
   c.arc(p.x + 0.7 + lift * 4, p.y + 1.1 + lift * 8, r * (1 - lift * 0.3), 0, 7)
@@ -570,7 +578,7 @@ export function drawBall(c: Ctx, p: Vec, size: number, lift = 0, id = 0) {
   c.fill()
   c.beginPath()
   c.arc(p.x, p.y, r, 0, 7)
-  c.fillStyle = RAINBOW[id]
+  c.fillStyle = '#fff'
   c.fill()
   c.beginPath()
   c.arc(p.x + r * 0.2, p.y + r * 0.25, r * 0.7, 0, 7)
@@ -868,18 +876,16 @@ function lazySusan(c: Ctx, o: Disc, time: number) {
     c.translate(p.x, p.y)
     c.rotate(turn)
     if (kind === 1) {
-      // A teapot on its saucer. The spout and handle stay inside the round part that the ball hits.
-      round(0, 0, r, '#b9cde6')
-      round(0, 0, r * 0.9, '#e6effa')
-      line(c, { x: 0, y: 0 }, { x: r * 0.86, y: -r * 0.2 }, r * 0.28, '#3f7fd0')
-      c.beginPath()
-      c.arc(-r * 0.62, 0, r * 0.28, 0, 7)
-      c.lineWidth = r * 0.14
-      c.strokeStyle = '#3f7fd0'
-      c.stroke()
-      round(0, 0, r * 0.66, '#f7fbff')
-      ring(0, 0, r * 0.46, 0.5, '#3f7fd0')
-      round(0, 0, r * 0.17, '#3f7fd0')
+      // A plate of egg tarts.
+      round(0, 0, r, '#b9c6d8')
+      round(0, 0, r * 0.92, '#fff')
+      for (let j = 0; j < 3; j++) {
+        const x = Math.cos((j * Math.PI * 2) / 3) * r * 0.42, y = Math.sin((j * Math.PI * 2) / 3) * r * 0.42
+        round(x, y, r * 0.35, '#c9782b')
+        round(x, y, r * 0.3, '#eeb765')
+        round(x, y, r * 0.22, '#ffd52e')
+        round(x - r * 0.06, y - r * 0.07, r * 0.06, '#fff3a8')
+      }
     } else {
       // A bamboo steamer of dumplings, or of pink buns.
       round(0, 0, r, '#a8692c')
@@ -1249,14 +1255,16 @@ export function drawHoops(c: Ctx, hole: Hole, time: number, back = 0) {
     c.fill()
     c.lineCap = 'round'
     arc(RIM * 2, 'rgba(15,70,20,0.35)', 2.4)
-    arc(RIM * 2, '#b8571a', 1.4)
-    arc(RIM * 2, '#ff9a3d')
-    arc(0.9, '#ffd7a1', -0.5)
+    arc(RIM * 2, o.sticky ? '#0f7f86' : '#b8571a', 1.4)
+    arc(RIM * 2, o.sticky ? '#2cc7c9' : '#ff9a3d')
+    // Dots mean sticky, like on the curved walls.
+    if (o.sticky) c.setLineDash([0.1, 4.2])
+    arc(o.sticky ? 1.7 : 0.9, o.sticky ? '#d6fbf7' : '#ffd7a1', o.sticky ? 0 : -0.5)
+    c.setLineDash([])
   }
 }
 
-const BASKETS = ['#ff7a6b', '#ffc94d', '#6fc3ff', '#b58cff', '#7fdc9a']
-/** Drawn under the ball, so it sits in its basket. */
+/** Every basket is the same color, because they all do the same. Drawn under the ball, so it sits in its basket. */
 export function drawWheels(c: Ctx, hole: Hole, time: number) {
   for (const o of hole.wheels ?? []) {
     const at = (a: number, r = o.r) => ({ x: o.c.x + Math.cos(a) * r, y: o.c.y + Math.sin(a) * r })
@@ -1275,7 +1283,7 @@ export function drawWheels(c: Ctx, hole: Hole, time: number) {
     for (let k = 0; k < o.baskets; k++) {
       const p = at(basketAngle(o, k, time)), disc = (r: number, fill: string, dy = 0) => { c.beginPath(); c.arc(p.x, p.y + dy, r, 0, 7); c.fillStyle = fill; c.fill() }
       disc(BASKET, 'rgba(10,30,60,0.25)', 1.8)
-      disc(BASKET, BASKETS[k % BASKETS.length])
+      disc(BASKET, '#ffc94d')
       disc(BASKET - 1.3, 'rgba(60,30,60,0.35)')
     }
     c.beginPath()
@@ -1285,23 +1293,6 @@ export function drawWheels(c: Ctx, hole: Hole, time: number) {
   }
 }
 
-/** Hanging balls between two bars. `ring`: which row was just hit, and how hard it's still ringing. */
-export function drawCradles(c: Ctx, hole: Hole, ring: number[]) {
-  hole.cradles?.forEach((o, i) => {
-    const l = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y), x = (o.b.x - o.a.x) / l, y = (o.b.y - o.a.y) / l, count = Math.round(l / (o.r * 2)), d = o.r + 1.9
-    const spot = (along: number, side = 0) => ({ x: o.a.x + x * along - y * side, y: o.a.y + y * along + x * side })
-    for (const side of [-d, d]) { line(c, spot(-3, side), spot(l + 3, side), 1.7, '#54607c', 2); line(c, spot(-3, side), spot(l + 3, side), 1.7, '#a9b6d2') }
-    for (let k = 0; k <= count; k++) {
-      const p = spot((l * k) / count), glow = ring[i] ?? 0
-      line(c, spot((l * k) / count, -d), spot((l * k) / count, d), 0.5, 'rgba(255,255,255,0.75)')
-      for (const [px, py, r, fill] of [[0.5, 1.4, o.r, 'rgba(10,30,60,0.3)'], [0, 0, o.r, '#8895b3'], [-0.3, -0.4, o.r * 0.8, '#c3cde2'], [-0.9, -1.1, o.r * 0.32, '#fff']] as const) { c.beginPath(); c.arc(p.x + px, p.y + py, r, 0, 7); c.fillStyle = fill; c.fill() }
-      if (glow > 0.03) { c.beginPath(); c.arc(p.x, p.y, o.r, 0, 7); c.fillStyle = `rgba(255,255,255,${0.5 * glow})`; c.fill() }
-    }
-  })
-}
-
-/** One color for each of the three balls: straight on, then each side. */
-const RAINBOW = ['#fff', '#ff9ec4', '#8fd8ff']
 /** A glass triangle, with the three ways out marked. They depend on the way in, so they're only shown short and faint. */
 export function drawPrisms(c: Ctx, hole: Hole) {
   for (const o of hole.prisms ?? []) {
