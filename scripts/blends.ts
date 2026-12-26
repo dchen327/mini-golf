@@ -493,6 +493,7 @@ function twice(r: Rng, h: Partial<Draft>): Partial<Draft> {
   if (h.seesaws) out.seesaws = [...h.seesaws, ...h.seesaws.map((o) => ({ ...o, c: v(at(o.c).x, o.c.y), angle: turn(o.angle) }))]
   return out
 }
+const LEVELS = [128, 116, 104, 92, 80, 68, 56]
 /** Is one gimmick enough here? It needs two really different good shots, with power and timing that matter. */
 function judgeSolo(hole: Hole, bit: number, free: boolean, moves: boolean, fine: boolean): Omit<Found, 'hole'> | string {
   const loop = loopTime(hole), w = newWorld(hole, T)
@@ -503,10 +504,20 @@ function judgeSolo(hole: Hole, bit: number, free: boolean, moves: boolean, fine:
   if (good.length < 2) return 'gimmick not used'
   if (routes.some((r) => !r.bounces && r.chance > 0.5 && !(r.used & BENDS))) return 'straight'
   if (bit && routes.some((r) => !(r.used & bit) && r.bounces <= 2 && r.chance > (free ? 0.6 : 0.5))) return 'way round'
-  // Different shots: aimed at least 12 degrees apart, or off a different number of walls.
-  const apart = (a: Route, b: Route) => { const d = Math.abs(a.best.angle - b.best.angle) % (Math.PI * 2); return Math.min(d, Math.PI * 2 - d) > 0.2 }
+  // Where each shot first gets to a few heights on its way up. Coming back off the wall behind the tee along the same line isn't another way.
+  const lane = (r: Route) => {
+    const at: number[] = LEVELS.map(() => NaN); let off = 0
+    shoot(w, hole.tee, r.best.angle, r.best.power, r.start + loop, (b) => {
+      LEVELS.forEach((y, i) => { if (Number.isNaN(at[i]) && b.y < y) at[i] = b.x })
+      if (b.y < hole.tee.y && b.y > hole.cup.y) off = Math.max(off, Math.abs(b.x - hole.tee.x - ((hole.cup.x - hole.tee.x) * (hole.tee.y - b.y)) / (hole.tee.y - hole.cup.y)))
+    })
+    return { at, off }
+  }
+  const lanes = new Map(routes.filter((r) => r.chance > 0.5).map((r) => [r, lane(r)]))
+  // Just aiming at the flag is never the answer.
+  if ([...lanes.values()].some((l) => l.off < 8)) return 'aim at the flag'
   const kinds: Route[] = []
-  for (const r of good) if (kinds.every((q) => apart(q, r))) kinds.push(r)
+  for (const r of good) if (kinds.every((q) => lanes.get(q)!.at.some((x, i) => Math.abs(x - lanes.get(r)!.at[i]) > 12))) kinds.push(r)
   if (kinds.length < 2) return 'same shot'
   // Take each piece away: some good shot has to miss it.
   if (moves) { if (kinds.filter((r) => blocked(hole, r) >= 3).length < 2) return 'never in the way' }
@@ -525,7 +536,7 @@ function judgeSolo(hole: Hole, bit: number, free: boolean, moves: boolean, fine:
   }
   if (ease > 0.42) return 'any power'
   let open = 9
-  if (loop) {
+  if (loop && !(hole.discs && !hole.discs.some((o) => o.dishes)) && !hole.seesaws) {
     const long = kinds.slice(0, 3).map((r) => { let run = 0, best = 0; for (let i = 0; i < 160; i++) { run = shoot(w, hole.tee, r.best.angle, r.best.power, (loop * i) / 80).sunk ? run + 1 : 0; best = Math.max(best, Math.min(run, 80)) } return (best / 80) * loop })
     open = Math.max(...long)
     if (long.filter((x) => x > 0.45).length < 2 || open < 0.6) return 'too quick'
