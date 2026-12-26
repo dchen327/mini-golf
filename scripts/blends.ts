@@ -362,7 +362,7 @@ function place(r: Rng, idea: Idea): { hole: Hole; route: Route } | null {
     if (hole.wreckers && blocked(hole, { best: { angle, power } }) < 3) continue
     if ((route.used & must) === must && !swatted(hole, route) && (!best || route.chance > best.route.chance)) best = { hole, route }
   }
-  return best && best.route.chance >= 0.68 ? best : null
+  return best && best.route.chance >= (h.balls && !idea.gate ? 0.62 : 0.68) ? best : null
 }
 
 const share = (hole: Hole) => {
@@ -501,10 +501,11 @@ function judgeSolo(hole: Hole, bit: number, free: boolean, moves: boolean, fine:
   const flag = Math.atan2(hole.cup.y - hole.tee.y, hole.cup.x - hole.tee.x)
   for (const off of [-0.02, 0, 0.02]) for (let k = 0; k < (loop ? 4 : 1); k++) { let n = 0; for (let p = 0.24; p <= 1; p += 0.04) if (shoot(w, hole.tee, flag + off, p, (loop * k) / 4).sunk) n++; if (n > 1) return 'aim at the flag' }
   const routes = rateRoutes(hole, T, (fine ? analyze(hole, T, loop ? 5 : 1) : sketch(hole, T, loop ? 3 : 1, { angles: 360, powers: 25 })).ways, 14)
-  const nice = routes.filter((r) => r.bounces <= 2 && r.chance >= (fine ? 0.75 : 0.68))
+  const nice = routes.filter((r) => r.bounces <= 2 && r.chance >= (hole.balls ? 0.62 : fine ? 0.75 : 0.68))
   if (nice.length < 2) return 'few ways'
-  const good = nice.filter((r) => (!bit || r.used & bit) && !swatted(hole, r))
-  if (good.length < 2) return 'gimmick not used'
+  // Two different shots that knock a ball are rare, so with balls one of the ways may leave them alone.
+  const good = nice.filter((r) => (!bit || hole.balls || r.used & bit) && !swatted(hole, r))
+  if (good.length < 2 || (bit && !good.some((r) => r.used & bit))) return 'gimmick not used'
   if (routes.some((r) => !r.bounces && r.chance > 0.5 && !(r.used & BENDS))) return 'straight'
   if (bit && routes.some((r) => !(r.used & bit) && r.bounces <= 2 && r.chance > (free ? (r.bounces ? 0.74 : 0.45) : 0.5))) return 'way round'
   // Where each shot first gets to a few heights on its way up. Coming back off the wall behind the tee along the same line isn't another way.
@@ -521,7 +522,7 @@ function judgeSolo(hole: Hole, bit: number, free: boolean, moves: boolean, fine:
   if ([...lanes.values()].some((l) => l.off < 8)) return 'aim at the flag'
   const kinds: Route[] = []
   for (const r of good) if (kinds.every((q) => lanes.get(q)!.at.some((x, i) => Math.abs(x - lanes.get(r)!.at[i]) > 12))) kinds.push(r)
-  if (kinds.length < 2) return 'same shot'
+  if (kinds.length < 2 || (bit && !kinds.some((r) => r.used & bit))) return 'same shot'
   // Take each piece away: some good shot has to miss it.
   if (moves) { if (kinds.filter((r) => blocked(hole, r) >= 3).length < 2) return 'never in the way' }
   for (const key of LISTS) {
@@ -551,16 +552,23 @@ function judgeSolo(hole: Hole, bit: number, free: boolean, moves: boolean, fine:
 /** Search for one-gimmick holes: `npm run blend -- 'portal!' 60`. */
 function solo(kind: string, until: number, start: number) {
   const found: Found[] = [], why: Record<string, number> = {}, miss = (k: string) => { why[k] = (why[k] ?? 0) + 1 }
+  // With & and a ball after it, that ball waits somewhere past the obstacle: `hills&eight!`.
+  const [first, ball] = kind.split('&')
   let drawn = 0
   for (let seed = start * 1_000_000; Date.now() < until && found.length < 8; seed++) {
-    const r = rng(seed), s = pick(r, [-1, 1]), tee = teeNear(r), free = FREE[kind]?.(r)
+    const r = rng(seed), s = pick(r, [-1, 1]), tee = teeNear(r), free = FREE[first]?.(r)
+    if (free && ball) {
+      const heavy = ball === 'eight', c = v(Math.max(14, Math.min(86, free.at.x + between(r, -26, 26))), Math.max(34, free.at.y - between(r, -12, 48)))
+      free.h = { ...free.h, balls: [...(free.h.balls ?? []), { c, r: heavy ? 3.6 : between(r, 6.5, 8), weight: heavy ? 1 : 0.2 }] }
+      free.bit = free.bit | U.knock
+    }
     let h: Draft, idea: Idea
     if (free) {
       // Mostly behind a fence with one gap, so nobody can aim at the flag. Otherwise a wall or two stands around.
       const foot = Math.max(...[...(free.h.magnets ?? []).map((o) => o.c.y + 8), ...(free.h.hills ?? []).map((o) => o.c.y + o.r * 0.5), ...(free.h.spinners ?? []).map((o) => o.c.y + o.len), ...(free.h.discs ?? []).map((o) => o.c.y + o.r), ...(free.h.bumpers ?? []).map((o) => Math.max(o.a.y, o.b.y)), ...(free.h.prisms ?? []).map((o) => o.c.y + 7), ...(free.h.balls ?? []).map((o) => o.c.y + o.r), ...(free.h.zones ?? []).map((o) => o.c.y + o.h / 2), ...(free.h.curbs ?? []).flatMap((o) => o.points.map((q) => q.y)), ...(free.h.wreckers ?? []).map((o) => o.c.y + o.len)]) + between(r, 9, 13)
       const gate = r() < 0.7 && foot < 128 ? fence(foot, [{ x: Math.max(20, Math.min(80, free.at.x + between(r, -18, 18))), half: between(r, 9, 15) }]) : Array.from({ length: pick(r, [1, 2]) }, (_, i) => hood(r, between(r, 26, 74), between(r, 44, 74) + i * 26, between(r, 9, 17)))
       h = { ...blank, tee, cup: v(0, 0), outline: room(r), ...free.h, walls: gate }
-      idea = { h, at: free.at, must: free.bit, kind: free.bit, low: 66, plain: () => ({}) }
+      idea = { h, at: free.at, must: free.bit, kind: ball ? U.knock : free.bit, low: 66, plain: () => ({}) }
     } else {
       const w = ACROSS[kind](r, s, tee), both = r() < 0.5 ? twice(r, w.h) : w.h
       h = { ...blank, tee, cup: v(0, 0), outline: room(r), ...both }
