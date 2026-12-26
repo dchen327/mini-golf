@@ -87,6 +87,8 @@ export interface Loose { c: Vec; r: number; weight: number }
 export interface Hoop { c: Vec; r: number; gap: number; period: number; phase: number; sticky?: boolean }
 export interface Hole {
   name: string
+  /** Keeps the uneven bounce off curved walls that this hole was tuned and rated with. New holes leave it out. */
+  oldCurves?: boolean
   tee: Vec
   cup: Vec
   outline: Vec[]
@@ -524,8 +526,16 @@ function walls(w: World, b: Ball, flying: boolean, steep: boolean, onHit?: OnHit
   const count = flying ? w.hole.outline.length : w.fixed.length
   for (let i = 0; i < count; i++) {
     const wall = w.fixed[i]
-    const g = gap(b, wall.a.x, wall.a.y, wall.b.x, wall.b.y, wall.r)
+    let g = gap(b, wall.a.x, wall.a.y, wall.b.x, wall.b.y, wall.r)
     if (g < 0) {
+      // On a curve, a fast ball can be into the end of one piece and the middle of the next at once. Only the nearer one counts, or it bounces off a corner that isn't there.
+      if (!w.hole.oldCurves && wall.r && wall.na && (along === 0 || along === 1)) {
+        const end = along, q = w.fixed[end ? i + 1 : i - 1]
+        if (q?.na && (end ? q.a === wall.b : q.b === wall.a)) {
+          if (gap(b, q.a.x, q.a.y, q.b.x, q.b.y, q.r) < g) continue
+          g = gap(b, wall.a.x, wall.a.y, wall.b.x, wall.b.y, wall.r)
+        }
+      }
       smoothNormal(wall)
       nearest = 0
       if (wall.soft && hug(b, g, onHit)) continue
