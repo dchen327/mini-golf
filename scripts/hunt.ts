@@ -1,5 +1,6 @@
 // npm run hunt -- <part> <parts> <seconds> <seed>: search this share of the
 // grid of ideas in blends.ts on every core, and save what's good in found/.
+// pool-scatter.1, pool-scatter.2... search the same pool table layout from different starts.
 import { execFile, execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
@@ -11,7 +12,7 @@ mkdirSync('found', { recursive: true })
 let good = 0
 const next = async () => {
   for (let pair = pairs.shift(); pair; pair = pairs.shift()) {
-    const text = await new Promise<string>((ok) => execFile(process.execPath, pair!.startsWith('pool-') ? [...process.execArgv, new URL('./pool.ts', import.meta.url).pathname, pair!.slice(5), seconds, seed] : node([pair!, seconds, seed]), { maxBuffer: 1e8 }, (e, out) => ok(e ? '' : out)))
+    const text = await new Promise<string>((ok) => execFile(process.execPath, pair!.startsWith('pool-') ? [...process.execArgv, new URL('./pool.ts', import.meta.url).pathname, pair!.slice(5).split('.')[0], seconds, `${+seed + 50 * +(pair!.split('.')[1] ?? 0)}`] : node([pair!, seconds, seed]), { maxBuffer: 1e8 }, (e, out) => ok(e ? '' : out)))
     if (!text) { console.log(pair, 'FAILED'); continue }
     const r = JSON.parse(text) as { passed: number; drawn: number; why: Record<string, number>; best: { note: string }[] }
     if (r.passed) { good++; writeFileSync(`found/${pair}-${seed}.json`, text) }
