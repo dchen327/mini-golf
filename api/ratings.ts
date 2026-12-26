@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const { player, ratings } = body ?? {}
   if (typeof player !== 'string' || !/^[0-9a-f-]{36}$/.test(player) || typeof ratings !== 'object' || !ratings) return new Response(null, { status: 400 })
   const entries = Object.entries(ratings)
-  if (entries.length > 500 || !entries.every(([name, r]) => /^[A-Za-z0-9 ]{1,40}$/.test(name) && RATINGS.includes(r))) return new Response(null, { status: 400 })
+  if (entries.length > 500 || !entries.every(([name, r]) => /^[A-Za-z0-9 '&.!-]{1,40}$/.test(name) && RATINGS.includes(r))) return new Response(null, { status: 400 })
   await put(`ratings/${player}.json`, JSON.stringify(Object.fromEntries(entries)), {
     access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json',
   })
