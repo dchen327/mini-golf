@@ -47,6 +47,8 @@ The user asked for no lean toward any obstacle, new or old. So each way across a
 - **Getting on can't be the whole puzzle.** The Ferris wheel took any shot and let it off the same way every time, so nothing was left to picture.
 - **It has to be recognizable from straight above.**
 - **One gimmick is enough.** After the first few, the user said levels with just one gimmick are fine if it can be won in several ways. It has to be forgiving, with power or timing that matters. Search with `!` after the pair: `npm run blend -- 'seesaw+record!' 60`.
+- **Searching for one gimmick.** `npm run blend -- 'portal!' 60` (no `+`) tries one obstacle alone, or two of the same kind. `npm run blend -- solos` lists them all, and `npm run hunt` or the GitHub job takes them too. A level passes with two or more shots of 75% that go through different places, no shot aimed at the flag, and at most about 40% of powers winning. Obstacles that aren't a way across (magnets, hills, wind, records, prisms) mostly need a fence with one gap in front, or there's an easy way round.
+- **Not enough alone:** a one-way door, a windmill or a pane of glass is just a gap. Pipes and rails win from nearly every shot that gets in. Moving balls, trampolines, bumpers and buttons gave nothing in several minutes on every core, so pair those with something.
 - **Don't chain gimmicks that each need the right power.** Wild Circus Trick was a ramp, then a trampoline, then a portal, with 37 winning shots at one power, beside an easier bridge ("awful"). With only trampolines it has three good ways and about 250 winning shots.
 - For anything that moves, look at how long the opening lasts. Under half a second is luck. About a second feels fair, and turning slower is the easiest way to get there.
 
