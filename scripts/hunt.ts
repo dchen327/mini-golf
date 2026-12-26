@@ -11,7 +11,7 @@ mkdirSync('found', { recursive: true })
 let good = 0
 const next = async () => {
   for (let pair = pairs.shift(); pair; pair = pairs.shift()) {
-    const text = await new Promise<string>((ok) => execFile(process.execPath, node([pair!, seconds, seed]), { maxBuffer: 1e8 }, (e, out) => ok(e ? '' : out)))
+    const text = await new Promise<string>((ok) => execFile(process.execPath, pair!.startsWith('pool-') ? [...process.execArgv, new URL('./pool.ts', import.meta.url).pathname, pair!.slice(5), seconds, seed] : node([pair!, seconds, seed]), { maxBuffer: 1e8 }, (e, out) => ok(e ? '' : out)))
     if (!text) { console.log(pair, 'FAILED'); continue }
     const r = JSON.parse(text) as { passed: number; drawn: number; why: Record<string, number>; best: { note: string }[] }
     if (r.passed) { good++; writeFileSync(`found/${pair}-${seed}.json`, text) }

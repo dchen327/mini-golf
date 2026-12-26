@@ -1230,8 +1230,10 @@ export function drawDecks(c: Ctx, hole: Hole, time: number, squash: number[]) {
   })
 }
 
+/** Pool balls 1 to 8, in their usual colours. */
+const POOL = ['#f7c52b', '#2563d9', '#e23b3b', '#7a3fc0', '#f2802b', '#1f8f4d', '#9b2f3f', '#1b1d28']
 const BEACH = ['#ff5f6d', '#fff', '#ffd23f', '#fff', '#3da9fc', '#fff']
-/** The 8 ball and beach balls. They turn as they roll. */
+/** Pool balls and beach balls. They turn as they roll. */
 export function drawLoose(c: Ctx, hole: Hole, b: Ball) {
   hole.balls?.forEach((o, i) => {
     const at = b.loose[i], x = at?.x ?? o.c.x, y = at?.y ?? o.c.y, light = o.weight < 0.5
@@ -1249,7 +1251,7 @@ export function drawLoose(c: Ctx, hole: Hole, b: Ball) {
       c.stroke()
       disc(x - o.r * 0.35, y - o.r * 0.4, o.r * 0.18, 'rgba(255,255,255,0.65)')
     } else {
-      disc(x, y, o.r, '#1b1d28')
+      disc(x, y, o.r, POOL[(o.n ?? 8) - 1])
       disc(x, y, o.r * 0.55, '#fff')
       c.save()
       c.translate(x, y)
@@ -1258,7 +1260,7 @@ export function drawLoose(c: Ctx, hole: Hole, b: Ball) {
       c.font = `800 ${o.r * 0.95}px sans-serif`
       c.textAlign = 'center'
       c.textBaseline = 'middle'
-      c.fillText('8', 0, 0.1)
+      c.fillText(`${o.n ?? 8}`, 0, 0.1)
       c.restore()
       disc(x - o.r * 0.42, y - o.r * 0.5, o.r * 0.17, 'rgba(255,255,255,0.6)')
     }

@@ -81,8 +81,8 @@ export interface Wrecker { c: Vec; len: number; r: number; angle: number; swing:
 export interface Mushroom { c: Vec; r: number }
 /** Splits the ball in three: straight on, and `spread` to each side. Any of them can go in. */
 export interface Prism { c: Vec; r: number; spread: number }
-/** Another ball, that rolls away when it's hit. `weight` is next to the player's ball: 1 for an 8 ball, much less for a beach ball. An 8 ball sinks in water and a beach ball floats. Both are put back for every shot. */
-export interface Loose { c: Vec; r: number; weight: number }
+/** Another ball, that rolls away when it's hit. `weight` is next to the player's ball: 1 for an 8 ball, much less for a beach ball. An 8 ball sinks in water and a beach ball floats. Both are put back for every shot. `n` is the number on a pool ball, 8 if left out. They all play the same. */
+export interface Loose { c: Vec; r: number; weight: number; n?: number }
 /** A round wall with a quarter cut out, turning slowly. A ball that slips in through the gap loops round the inside and comes out of the gap's other end. `phase` is where the middle of the gap starts, and `period` one full turn, negative for the other way. `sticky`: the inside grips any hit, so the ball always runs smoothly round it. Without it, steep hits bounce across. */
 export interface Hoop { c: Vec; r: number; gap: number; period: number; phase: number; sticky?: boolean }
 export interface Hole {
@@ -271,7 +271,9 @@ const STILL: Mover[] = []
 export function newBall(p: Vec): Ball {
   return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, fly: 0, gun: 0, kicks: 0, pressed: NONE, lost: false, clear: 0, free: 0, wait: 0, grip: 1, ride: 0, along: 0, warped: false, broken: WHOLE, tilts: NONE, r: BALL_R, id: 0, split: false, twins: ALONE, loose: STILL, swept: 0, facing: 0 }
 }
-export function moving(b: Ball) { return !b.sunk && !b.lost && (b.vx !== 0 || b.vy !== 0) }
+const rolling = (b: Ball) => !b.sunk && !b.lost && (b.vx !== 0 || b.vy !== 0)
+/** Whether the shot is still going. A ball that stopped dead against another can still be knocked in, so it lasts until they have all but stopped too. */
+export function moving(b: Ball) { return rolling(b) || (!b.sunk && !b.lost && b.loose.some((o) => !o.gone && o.vx * o.vx + o.vy * o.vy > 25)) }
 
 /** A turned rectangle with its trig worked out once. */
 type Ready<T> = T & { cos: number; sin: number }
@@ -628,7 +630,7 @@ export function step(w: World, b: Ball, time: number, onHit?: OnHit) {
   if (w.hole.balls && !b.sunk && !b.lost) knock(w, b, w.hole.balls, onHit)
   if (!b.twins.length) return
   for (const t of b.twins) move(w, t, time, onHit)
-  const next = b.sunk ? null : b.twins.find((t) => t.sunk) ?? (moving(b) ? null : b.twins.find(moving))
+  const next = b.sunk ? null : b.twins.find((t) => t.sunk) ?? (rolling(b) ? null : b.twins.find(rolling))
   // Carry on as the one that went in, or that's still rolling.
   if (next) Object.assign(b, next, { twins: b.twins.filter((t) => t !== next) })
 }

@@ -11,6 +11,7 @@
     "analyze": "node --experimental-strip-types --no-warnings scripts/analyze.ts",
     "generate": "node --experimental-strip-types --no-warnings scripts/generate.ts",
     "blend": "node --experimental-strip-types --no-warnings scripts/blends.ts",
+    "pool": "node --experimental-strip-types --no-warnings scripts/pool.ts",
     "hunt": "node --experimental-strip-types --no-warnings scripts/hunt.ts",
     "shots": "node --experimental-strip-types --no-warnings scripts/shots.ts",
     "mix": "node --experimental-strip-types --no-warnings scripts/mix.ts",

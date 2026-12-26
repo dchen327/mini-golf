@@ -538,12 +538,12 @@ export class Game {
     draw.drawSwings(c, hole)
     draw.drawPrisms(c, hole)
     draw.drawHoops(c, hole, time, this.back)
-    draw.drawLoose(c, hole, b)
     draw.drawMagnets(c, hole, time)
     draw.drawPads(c, hole, time)
     draw.drawTargets(c, hole, time, b, this.tuning.pace)
     draw.drawPortals(c, hole, time)
     draw.drawCup(c, hole.cup)
+    draw.drawLoose(c, hole, b)
 
     this.seen = moving(b) || b.sunk ? null : this.aim
     const { aim, wins } = this.seen ? this.snap(this.seen) : { aim: null, wins: false }
