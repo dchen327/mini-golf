@@ -464,6 +464,109 @@ function crossings(hole: Hole, { kind, gate }: Idea): Hit[] {
   })
 }
 
+/** One-gimmick holes with no lake or fence: the obstacle itself is what's in the way. */
+const FREE: Record<string, (r: Rng) => { h: Partial<Draft>; at: Vec; bit: number; moves?: boolean }> = {
+  magnets: (r) => { const n = pick(r, [1, 2, 2]), s = pick(r, [-1, 1]), list = Array.from({ length: n }, (_, i) => ({ c: v(50 + s * (i ? -1 : 1) * between(r, 6, 26), i ? between(r, 40, 62) : between(r, 78, 104)), r: between(r, 28, 38), push: between(r, 260, 440) })); return { h: { magnets: list }, at: step(list[0].c, UP + (s * Math.PI) / 2, -between(r, 12, 22)), bit: U.magnet } },
+  hollows: (r) => { const n = pick(r, [1, 2]), s = pick(r, [-1, 1]), list = Array.from({ length: n }, (_, i) => ({ c: v(50 + s * (i ? -1 : 1) * between(r, 4, 20), i ? between(r, 40, 58) : between(r, 82, 104)), r: between(r, 20, 30), push: -between(r, 90, 180) })); return { h: { hills: list }, at: v(list[0].c.x + between(r, -14, 14), list[0].c.y), bit: U.slope } },
+  hills: (r) => { const n = pick(r, [2, 3]), s = pick(r, [-1, 1]), list = Array.from({ length: n }, (_, i) => ({ c: v(50 + s * (i % 2 ? -1 : 1) * between(r, 4, 24), 108 - i * between(r, 26, 32)), r: between(r, 15, 21), push: between(r, 130, 220) })); return { h: { hills: list }, at: v(list[0].c.x + between(r, -14, 14), list[0].c.y), bit: U.slope } },
+  wind: (r) => { const deep = between(r, 34, 60), y = between(r, 70, 92), d = pick(r, [0, Math.PI]); return { h: { zones: [arrows(50, y, 90, deep, d, between(r, 90, 170))] }, at: v(between(r, 20, 80), y + deep / 2), bit: U.slope } },
+  pinwheels: (r) => { const n = pick(r, [2, 3]), s = pick(r, [-1, 1]), k = pick(r, [-1, 1]), list = Array.from({ length: n }, (_, i) => ({ c: v(50 + s * (i % 2 ? -1 : 1) * between(r, 8, 22), 108 - i * between(r, 27, 33)), arms: pick(r, [2, 3]), len: between(r, 12, 17), r: 2, speed: k * (i % 2 ? -1 : 1) * between(r, 0.6, 1), phase: between(r, 0, 3) })); return { h: { spinners: list }, at: v(50 + between(r, -20, 20), 80), bit: 0, moves: true } },
+  pendulums: (r) => { const s = pick(r, [-1, 1]), list = [wrecker(r, v(50 + s * between(r, 0, 14), between(r, 88, 102)), UP), wrecker(r, v(50 - s * between(r, 0, 14), between(r, 48, 62)), UP)]; return { h: { wreckers: list }, at: v(50 + between(r, -20, 20), 80), bit: 0, moves: true } },
+  bumpers: (r) => { const n = pick(r, [3, 4]), list = Array.from({ length: n }, (_, i) => ({ ...bar(v(between(r, 20, 80), 114 - i * between(r, 20, 26)), between(r, 7, 11), rad(between(r, 15, 65) * pick(r, [-1, 1]))), r: 2.8 })); return { h: { bumpers: list }, at: v((list[0].a.x + list[0].b.x) / 2, (list[0].a.y + list[0].b.y) / 2), bit: U.bumper } },
+  records: (r) => { const n = pick(r, [1, 2]), s = pick(r, [-1, 1]), k = pick(r, [-1, 1]), list = Array.from({ length: n }, (_, i) => ({ c: v(50 + s * (i ? -1 : 1) * between(r, 4, 20), i ? between(r, 44, 58) : between(r, 90, 102)), r: between(r, 18, 25), spin: k * (i ? -1 : 1) * between(r, 7, 12) })); return { h: { discs: list }, at: list[0].c, bit: U.disc } },
+  prisms: (r) => { const c = v(between(r, 26, 74), between(r, 88, 116)); return { h: { prisms: [{ c, r: 7, spread: rad(between(r, 20, 42)) }] }, at: c, bit: U.prism } },
+  curls: (r) => { const s = pick(r, [-1, 1]), y = between(r, 74, 96); return { h: { curbs: [carry(r, 50 + s * between(r, 4, 20), s, y)] }, at: v(50 + s * between(r, 4, 26), y), bit: U.curb } },
+  pool: (r) => { const y = between(r, 84, 104), x = between(r, 32, 68), n = pick(r, [1, 3, 3]), gap = 9.5; return { h: { balls: (n === 1 ? [v(x, y)] : [v(x, y), v(x - gap, y - 12), v(x + gap, y - 12)]).map((c) => ({ c, r: 3.6, weight: 1 })) }, at: v(x + between(r, -3, 3), y), bit: U.knock } },
+  beachballs: (r) => { const n = pick(r, [2, 3]), s = pick(r, [-1, 1]); const list = Array.from({ length: n }, (_, i) => ({ c: v(50 + s * (i % 2 ? -1 : 1) * between(r, 4, 24), 112 - i * between(r, 22, 30)), r: between(r, 6.5, 8), weight: 0.2 })); return { h: { balls: list }, at: list[0].c, bit: U.knock } },
+}
+export const SOLO = [...Object.keys(ACROSS), ...Object.keys(FREE)]
+const LISTS = ['portals', 'pipes', 'grinds', 'cannons', 'ramps', 'chutes', 'trampolines', 'traps', 'seesaws', 'magnets', 'hills', 'spinners', 'wreckers', 'bumpers', 'discs', 'prisms', 'curbs', 'balls', 'hoops', 'mushrooms', 'panes', 'doors', 'mills'] as const
+/** The same obstacle again on the other side, for one more way across. */
+function twice(r: Rng, h: Partial<Draft>): Partial<Draft> {
+  const dx = between(r, -9, 9), dy = between(r, -2.5, 2.5), at = (p: Vec) => v(100 - p.x + dx, p.y + dy), turn = (a: number) => Math.PI - a, out = { ...h }
+  if (h.portals) out.portals = [...h.portals, ...h.portals.map((o) => ({ ...o, a: at(o.a), b: at(o.b) }))]
+  if (h.pipes) out.pipes = [...h.pipes, ...h.pipes.map((o) => ({ ...o, from: at(o.from), to: at(o.to), angle: turn(o.angle) }))]
+  if (h.grinds) out.grinds = [...h.grinds, ...h.grinds.map((o) => ({ ...o, points: o.points.map(at) }))]
+  if (h.cannons) out.cannons = [...h.cannons, ...h.cannons.map((o) => ({ ...o, c: at(o.c), angle: turn(o.angle) }))]
+  if (h.ramps) out.ramps = [...h.ramps, ...h.ramps.map((o) => ({ ...o, c: at(o.c), angle: turn(o.angle) }))]
+  if (h.trampolines) out.trampolines = [...h.trampolines, ...h.trampolines.map((o) => ({ ...o, c: at(o.c) }))]
+  if (h.seesaws) out.seesaws = [...h.seesaws, ...h.seesaws.map((o) => ({ ...o, c: v(at(o.c).x, o.c.y), angle: turn(o.angle) }))]
+  return out
+}
+/** Is one gimmick enough here? It needs two really different good shots, with power and timing that matter. */
+function judgeSolo(hole: Hole, bit: number, free: boolean, moves: boolean, fine: boolean): Omit<Found, 'hole'> | string {
+  const loop = loopTime(hole), w = newWorld(hole, T)
+  const routes = rateRoutes(hole, T, (fine ? analyze(hole, T, loop ? 5 : 1) : sketch(hole, T, loop ? 3 : 1, { angles: 360, powers: 25 })).ways, 14)
+  const nice = routes.filter((r) => r.bounces <= 2 && r.chance >= (fine ? 0.75 : 0.68))
+  if (nice.length < 2) return 'few ways'
+  const good = nice.filter((r) => (!bit || r.used & bit) && !swatted(hole, r))
+  if (good.length < 2) return 'gimmick not used'
+  if (routes.some((r) => !r.bounces && r.chance > 0.5 && !(r.used & BENDS))) return 'straight'
+  if (bit && routes.some((r) => !(r.used & bit) && r.bounces <= 2 && r.chance > (free ? 0.6 : 0.5))) return 'way round'
+  // Different shots: aimed at least 12 degrees apart, or off a different number of walls.
+  const apart = (a: Route, b: Route) => { const d = Math.abs(a.best.angle - b.best.angle) % (Math.PI * 2); return Math.min(d, Math.PI * 2 - d) > 0.2 }
+  const kinds: Route[] = []
+  for (const r of good) if (kinds.every((q) => apart(q, r))) kinds.push(r)
+  if (kinds.length < 2) return 'same shot'
+  // Take each piece away: some good shot has to miss it.
+  if (moves) { if (kinds.filter((r) => blocked(hole, r) >= 3).length < 2) return 'never in the way' }
+  for (const key of LISTS) {
+    const list = (hole as unknown as Record<string, unknown[]>)[key]
+    if (!list?.length || key === 'doors' || key === 'mills') continue
+    for (const one of list) { const less = newWorld({ ...hole, [key]: list.filter((x) => x !== one) }, T); if (moves ? false : good.every((r) => shoot(less, hole.tee, r.best.angle, r.best.power, r.start + loop).sunk)) return 'spare part' }
+    if (moves) for (const one of list) { const alone = { ...hole, [key]: [one] } as Hole; if (kinds.every((r) => blocked(alone, r) < 2)) return 'spare part' }
+  }
+  let ease = 0
+  for (const r of kinds.slice(0, 4)) {
+    let sunk = 0
+    for (let p = 0.2; p <= 1; p += 0.04) if (shoot(w, hole.tee, r.best.angle, p, r.start + loop).sunk) sunk++
+    ease = Math.max(ease, sunk / 21)
+    if ([0.96, 1].every((p) => shoot(w, hole.tee, r.best.angle, p, r.start + loop).sunk)) return 'full power'
+  }
+  if (ease > 0.42) return 'any power'
+  let open = 9
+  if (loop) {
+    const long = kinds.slice(0, 3).map((r) => { let run = 0, best = 0; for (let i = 0; i < 160; i++) { run = shoot(w, hole.tee, r.best.angle, r.best.power, (loop * i) / 80).sunk ? run + 1 : 0; best = Math.max(best, Math.min(run, 80)) } return (best / 80) * loop })
+    open = Math.max(...long)
+    if (long.filter((x) => x > 0.45).length < 2 || open < 0.6) return 'too quick'
+  }
+  const all = share(hole)
+  if (all < 0.4 || all > 3.2) return 'share'
+  return { special: kinds[0].chance, plain: kinds.length, share: all, note: `${kinds.length} ways: ${kinds.slice(0, 5).map((r) => `${Math.round(r.chance * 100)}/${r.bounces}b/${r.cells}`).join(' ')} ease ${Math.round(ease * 100)}% share ${all.toFixed(1)}${loop ? ` open ${open.toFixed(1)}s` : ''}` }
+}
+/** Search for one-gimmick holes: `npm run blend -- 'portal!' 60`. */
+function solo(kind: string, until: number, start: number) {
+  const found: Found[] = [], why: Record<string, number> = {}, miss = (k: string) => { why[k] = (why[k] ?? 0) + 1 }
+  let drawn = 0
+  for (let seed = start * 1_000_000; Date.now() < until && found.length < 8; seed++) {
+    const r = rng(seed), s = pick(r, [-1, 1]), tee = teeNear(r), free = FREE[kind]?.(r)
+    let h: Draft, idea: Idea
+    if (free) {
+      h = { ...blank, tee, cup: v(0, 0), outline: room(r), ...free.h, ...(!free.moves && r() < 0.6 && { walls: [hood(r, between(r, 30, 70), between(r, 58, 92), between(r, 9, 16))] }) }
+      idea = { h, at: free.at, must: free.bit, kind: free.bit, low: 66, plain: () => ({}) }
+    } else {
+      const w = ACROSS[kind](r, s, tee), both = r() < 0.5 ? twice(r, w.h) : w.h
+      h = { ...blank, tee, cup: v(0, 0), outline: room(r), ...both }
+      if (h.grinds) h = { ...h, grinds: h.grinds.map((o) => ({ ...o, mouth: 8 })) }
+      idea = { h, at: w.at, must: w.bit, kind: w.bit & U.gap || w.bit, low: w.low, plain: w.plain, gate: w.gate }
+    }
+    drawn++
+    const moves = !!free?.moves
+    if (![v(50, 30), v(26, 44), v(74, 44)].some((cup) => tidy({ ...h, cup }))) { miss('untidy'); continue }
+    const spot = place(r, idea)
+    if (!spot) { miss('no shot'); continue }
+    if (!onCourse(spot.hole) || crowded(spot.hole)) { miss('no room'); continue }
+    let verdict = judgeSolo(spot.hole, idea.kind, !!free, moves, false)
+    if (typeof verdict !== 'string') verdict = judgeSolo(spot.hole, idea.kind, !!free, moves, true)
+    if (typeof verdict === 'string') { miss(verdict); continue }
+    found.push({ hole: spot.hole, ...verdict })
+  }
+  found.sort((a, b) => b.plain + b.special - (a.plain + a.special))
+  console.log(JSON.stringify({ kind, drawn, why, passed: found.length, best: found }))
+}
+if (process.argv[2] === 'solos') { console.log(SOLO.join('\n')); process.exit() }
+if (process.argv[2]?.endsWith('!') && !process.argv[2].includes('+')) { solo(process.argv[2].slice(0, -1), Date.now() + +(process.argv[3] ?? 40) * 1000, +(process.argv[4] ?? 1)); process.exit() }
+
 if (process.argv[2] === 'list') { console.log(PAIRS.join('\n')); process.exit() }
 const [asked, seconds = '40', start = '1'] = process.argv.slice(2) as [string, string?, string?], kind = asked.replace('!', '')
 const until = Date.now() + +seconds * 1000, found: Found[] = [], why: Record<string, number> = {}
