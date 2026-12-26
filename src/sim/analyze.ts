@@ -26,7 +26,7 @@ export interface AceMap extends Grid { phases: number; /** wins per cell, 0..pha
 /** Time for the moving parts to look the same again. */
 export function loopTime(hole: Hole) {
   return Math.max(0, ...hole.spinners.map((s) => (Math.PI * 2) / s.arms / Math.abs(s.speed)), ...(hole.sliders ?? []).map((s) => s.period),
-    ...(hole.bridges ?? []).map((o) => o.period ?? 0), ...(hole.cannons ?? []).map((o) => o.period ?? 0), ...(hole.turners ?? []).map((o) => Math.abs(o.period)), ...(hole.traps ?? []).map((o) => o.period), ...(hole.wreckers ?? []).map((o) => o.period), ...(hole.discs ?? []).map((o) => (o.dishes ? (Math.PI * 2) / Math.abs(discTurn(o)) / o.dishes.count : 0)), ...(hole.hoops ?? []).map((o) => Math.abs(o.period)), ...(hole.wheels ?? []).map((o) => Math.abs(o.period) / o.baskets), ...(hole.mills ?? []).map((m) => (Math.PI * 2) / m.arms / Math.abs(m.speed)))
+    ...(hole.bridges ?? []).map((o) => o.period ?? 0), ...(hole.cannons ?? []).map((o) => o.period ?? 0), ...(hole.turners ?? []).map((o) => Math.abs(o.period)), ...(hole.traps ?? []).map((o) => o.period), ...(hole.wreckers ?? []).map((o) => o.period), ...(hole.discs ?? []).map((o) => (o.dishes ? (Math.PI * 2) / Math.abs(discTurn(o)) / o.dishes.count : 0)), ...(hole.hoops ?? []).map((o) => Math.abs(o.period)), ...(hole.mills ?? []).map((m) => (Math.PI * 2) / m.arms / Math.abs(m.speed)))
 }
 
 export function analyze(hole: Hole, tuning: Tuning, phases = loopTime(hole) ? 8 : 1, grid = loopTime(hole) ? COARSE : FINE): AceMap {

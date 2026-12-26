@@ -20,7 +20,6 @@ Each has its first level at the very front of New.
 
 | Obstacle | From | What it does |
 | --- | --- | --- |
-| Ferris wheel | Fairgrounds, marble lifts | Roll into a basket as it comes by, ride round slowly, and get let off on the far side, always the same way |
 | Mushroom (4) | Mario | Blue, like Mario's Mini Mushroom, with arrows pointing in. Shrinks the ball for the rest of the shot, so it fits through a tiny hole in a fence |
 | Prism | Light through glass | Splits the ball in three. Any of them can go in |
 | 8 ball (5) | Pool (the user's idea) | Same weight as yours. Off centre, the two part at about a right angle. Dead on, yours nearly stops |
@@ -32,6 +31,7 @@ Old pieces brought back into the search at the same time, because they had been 
 
 ## Thought about and left out
 
+- Ferris wheel: built, then dropped. Every basket did the same thing, so once you were on there was nothing left to figure out ("it's pure just getting on").
 - Newton's cradle: built and dropped (1 star). It worked like a pipe, and hanging balls can't be recognized from above.
 - Conveyor belts and rivers: the same as arrow slopes.
 - Tornado: the same as a magnet.

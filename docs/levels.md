@@ -44,8 +44,9 @@ The user asked for no lean toward any obstacle, new or old. So each way across a
 
 - **An entrance has to take every shot that looks good.** Rails only took balls heading within 50 degrees of the rail's own way, so Grand Switchback refused 4 of 5 balls that touched its ring (2 stars, "AWFUL"). Rails with `mouth` set take balls from any side but behind. `rails.ts` in the test tools measures this. Aim for 90% or more.
 - **Color has to mean something, or be the same.** Rainbow baskets on the Ferris wheel and pink and blue balls from the prism made the user look for a rule that wasn't there.
+- **Getting on can't be the whole puzzle.** The Ferris wheel took any shot and let it off the same way every time, so nothing was left to picture.
 - **It has to be recognizable from straight above.**
-- **One way is fine sometimes.** An experiment from 25 December 2026: the gimmick is the only way across. It still has to be forgiving, with power or timing that matters. Search with `!` after the pair: `npm run blend -- 'wheel+record!' 60`.
+- **One way is fine sometimes.** An experiment from 25 December 2026: the gimmick is the only way across. It still has to be forgiving, with power or timing that matters. Search with `!` after the pair: `npm run blend -- 'seesaw+record!' 60`.
 - For anything that moves, look at how long the opening lasts. Under half a second is luck. About a second feels fair, and turning slower is the easiest way to get there.
 
 ## Targets

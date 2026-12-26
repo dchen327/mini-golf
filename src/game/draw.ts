@@ -1,5 +1,5 @@
 // Canvas drawing. Everything here is in course units; Game sets the transform.
-import { type Wrecker, POST_R, wreckerAt, type Pane, type Hill, type Disc, type Hole, type Vec, type Zone, BALL_R, BASKET, RIM, basketAngle, dishAt, discTurn, hoopAngle, CUP_R, CATCH, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
+import { type Wrecker, POST_R, wreckerAt, type Pane, type Hill, type Disc, type Hole, type Vec, type Zone, BALL_R, RIM, dishAt, discTurn, hoopAngle, CUP_R, CATCH, MOUTH, sliderShift, spinnerAngle, rails, type Ball, type Bridge, MAGNET_R, MILL_SIDE, bridgeShift, chuteWalls, pressedShift, sailAngle, FUSE, CANNON_RANGE, cannonAngle, cannonReach, RAIL, SHUT, trapTime, turnerAngle, CURB_R } from '../sim/physics.ts'
 import { type AceMap, angleAt, powerAt } from '../sim/analyze.ts'
 
 export const COURSE_W = 100
@@ -886,16 +886,37 @@ function lazySusan(c: Ctx, o: Disc, time: number) {
         round(x, y, r * 0.22, '#ffd52e')
         round(x - r * 0.06, y - r * 0.07, r * 0.06, '#fff3a8')
       }
+    } else if (kind === 0) {
+      // Shrimp dumplings (har gow) in a bamboo steamer: see-through pleated wrappers, with pink shrimp inside.
+      round(0, 0, r, '#8f5520')
+      round(0, 0, r * 0.93, '#e3b266')
+      round(0, 0, r * 0.82, '#9c6a33')
+      round(0, 0, r * 0.78, '#f1d9a4')
+      for (const [x, y] of [[0, -0.37], [-0.37, 0.25], [0.37, 0.25]]) {
+        c.save()
+        c.translate(x * r, y * r)
+        c.scale(r * 0.4, r * 0.4)
+        const body = (grow: number, fill: string, dy = 0) => { c.beginPath(); c.moveTo(-grow, 0.3 + dy); c.bezierCurveTo(-grow, -0.75 * grow + dy, grow, -0.75 * grow + dy, grow, 0.3 + dy); c.bezierCurveTo(0.75 * grow, 0.85 * grow + dy, -0.75 * grow, 0.85 * grow + dy, -grow, 0.3 + dy); c.fillStyle = fill; c.fill() }
+        body(1, 'rgba(110,65,20,0.45)', 0.16)
+        // The pinched ridge along the top, then the plump wrapper with shrimp showing through.
+        for (let k = -3; k <= 3; k++) round(k * 0.25, -0.46 + k * k * 0.05, 0.19, k % 2 ? '#ecd9cd' : '#fffdfa')
+        body(1, '#fff7f1')
+        body(0.76, '#ffdccf', 0.1)
+        body(0.52, '#ffab93', 0.17)
+        for (let k = -2; k <= 2; k++) line(c, { x: k * 0.25, y: -0.36 + k * k * 0.06 }, { x: k * 0.17, y: -0.04 + k * k * 0.02 }, 0.06, '#dfc4b5')
+        c.restore()
+      }
     } else {
-      // A bamboo steamer of dumplings, or of pink buns.
-      round(0, 0, r, '#a8692c')
-      round(0, 0, r * 0.88, '#e8bd74')
-      round(0, 0, r * 0.74, '#f7e3b5')
+      // Baked BBQ pork buns: shiny, golden brown, with sesame on top.
+      round(0, 0, r, '#b9c6d8')
+      round(0, 0, r * 0.92, '#fff')
       for (let j = 0; j < 3; j++) {
-        const x = Math.cos((j * Math.PI * 2) / 3) * r * 0.37, y = Math.sin((j * Math.PI * 2) / 3) * r * 0.37
-        round(x, y + 0.2, r * 0.31, 'rgba(120,70,20,0.35)')
-        round(x, y, r * 0.29, kind ? '#ffc2cf' : '#fffaf0')
-        round(x, y, r * 0.09, kind ? '#ff6f8e' : '#ffab4a')
+        const x = Math.cos((j * Math.PI * 2) / 3) * r * 0.41, y = Math.sin((j * Math.PI * 2) / 3) * r * 0.41
+        round(x, y, r * 0.4, '#a8501a')
+        round(x, y - r * 0.02, r * 0.36, '#d97a26')
+        round(x - r * 0.03, y - r * 0.05, r * 0.26, '#eb9a3c')
+        round(x - r * 0.12, y - r * 0.14, r * 0.08, '#ffe0a3')
+        for (const [dx, dy] of [[0.06, -0.1], [0.13, 0.04], [0, 0.07], [-0.1, 0.04]]) round(x + dx * r, y + dy * r, r * 0.028, '#fff3cf')
       }
     }
     c.restore()
@@ -1261,35 +1282,6 @@ export function drawHoops(c: Ctx, hole: Hole, time: number, back = 0) {
     if (o.sticky) c.setLineDash([0.1, 4.2])
     arc(o.sticky ? 1.7 : 0.9, o.sticky ? '#d6fbf7' : '#ffd7a1', o.sticky ? 0 : -0.5)
     c.setLineDash([])
-  }
-}
-
-/** Every basket is the same color, because they all do the same. Drawn under the ball, so it sits in its basket. */
-export function drawWheels(c: Ctx, hole: Hole, time: number) {
-  for (const o of hole.wheels ?? []) {
-    const at = (a: number, r = o.r) => ({ x: o.c.x + Math.cos(a) * r, y: o.c.y + Math.sin(a) * r })
-    const ring = (r: number, width: number, color: string, dy = 0) => { c.beginPath(); c.arc(o.c.x, o.c.y + dy, r, 0, 7); c.lineWidth = width; c.strokeStyle = color; c.stroke() }
-    ring(o.r, 1.6, 'rgba(10,30,60,0.25)', 2)
-    ring(o.r, 1.4, '#e9eef8')
-    ring(o.r * 0.5, 0.9, '#c6d0e4')
-    for (let k = 0; k < o.baskets * 2; k++) line(c, o.c, at(basketAngle(o, k / 2, time)), 0.9, k % 2 ? '#c6d0e4' : '#e9eef8')
-    // An arrow where it lets the ball off.
-    const off = at(o.out, o.r + BASKET + 4)
-    c.save()
-    c.translate(off.x, off.y)
-    c.rotate(o.out)
-    chevron(c, 0, 0, 3, 1.5, '#fff')
-    c.restore()
-    for (let k = 0; k < o.baskets; k++) {
-      const p = at(basketAngle(o, k, time)), disc = (r: number, fill: string, dy = 0) => { c.beginPath(); c.arc(p.x, p.y + dy, r, 0, 7); c.fillStyle = fill; c.fill() }
-      disc(BASKET, 'rgba(10,30,60,0.25)', 1.8)
-      disc(BASKET, '#ffc94d')
-      disc(BASKET - 1.3, 'rgba(60,30,60,0.35)')
-    }
-    c.beginPath()
-    c.arc(o.c.x, o.c.y, 3, 0, 7)
-    c.fillStyle = '#ff7a6b'
-    c.fill()
   }
 }
 

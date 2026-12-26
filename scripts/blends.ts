@@ -3,7 +3,7 @@
 // Its cup goes on the path of a real shot, and that shot has to be forgiving
 // before any time is spent on a plain way beside it.
 import { analyze, loopTime, rateRoutes, sketch, type Route } from '../src/sim/analyze.ts'
-import { type Hole, type Vec, type Wall, type Wrecker, wreckerAt, BALL_R, BASKET, DEFAULT_TUNING as T, MILL_SIDE, USED, newWorld, shoot } from '../src/sim/physics.ts'
+import { type Hole, type Vec, type Wall, type Wrecker, wreckerAt, BALL_R, DEFAULT_TUNING as T, MILL_SIDE, USED, newWorld, shoot } from '../src/sim/physics.ts'
 import { type Draft, type Rng, UP, arc, arrows, between, blank, bridge, cannon, carry, echo, fence, grind, ice, lake, pick, rad, rng, room, slide, spin, tidy, v, walled } from '../src/sim/recipes.ts'
 
 /** `at`: what the interesting shot aims for first. `must`: everything it has to use. `kind`: what makes it the interesting way. */
@@ -231,11 +231,6 @@ const ACROSS: Record<string, Across> = {
   turner: overLake((r, s, w) => { const t = spin(r, 50 + s * between(r, 4, 16), w.y, w.wide, rad(between(r, 14, 24))); return { h: { turners: [{ ...t, period: between(r, 6.5, 8.5) }] }, at: v(t.c.x, w.low), bit: U.turner, exit: v(t.c.x, w.top - 6), dir: UP } }),
   trap: overLake((r, s, w, tee) => { const x = 50 + s * between(r, 12, 26); return { h: { traps: [{ ...bridge(x, w.y, w.wide, between(r, 18, 23)), period: between(r, 4, 5), phase: 0 }] }, at: v(x, w.y), bit: U.trap, exit: v(x, w.top - 4), dir: Math.atan2(w.y - tee.y, x - tee.x) } }),
   window: throughFence((_, y, x, half) => ({ panes: [{ a: v(x - half, y), b: v(x + half, y), r: 1.4 }] }), U.pane),
-  /** Roll into a basket as it comes by, and get let off at the top. */
-  wheel: (r, s) => {
-    const big = between(r, 15, 19), w = river(r, s, 90, 100, 2 * big - 6.1, 2 * big - 6), c = v(50 + s * between(r, 14, 21), w.y), out = UP + rad(between(r, -24, 24))
-    return { h: { zones: [w.zone], wheels: [{ c, r: big, baskets: 4, period: pick(r, [-1, 1]) * between(r, 7.5, 9), out }] }, at: v(c.x, c.y + big), bit: U.wheel, exit: step(c, out, big + 6), dir: out, low: w.top - 9, plain: w.plain, gate: w.gate }
-  },
   /** Too big for the hole in the fence, until a mushroom shrinks it. */
   burrow: (r, s, tee) => {
     const y = between(r, 88, 104), x = 50 + s * between(r, 4, 28), k = between(r, 0.4, 0.72), c = v(tee.x + (x - tee.x) * k + between(r, -4, 4), tee.y + (y - tee.y) * k)
@@ -304,7 +299,7 @@ const FINISH: Record<string, (r: Rng, w: Way) => { h: Partial<Draft>; bit: numbe
 /** Pairs that already have a hole, or don't make sense. */
 const DONE = ['jump+magnet', 'jump+hollow', 'portal+wind', 'portal+ring', 'pipe+wind', 'rail+magnet', 'rail+wind', 'rail+glide', 'slide+mirror', 'pads+hill', 'trap+goalie', 'window+hill', 'window+mirror', 'door+curl', 'mill+hollow', 'bricks+bricks', 'window+bricks', 'door+record', 'door+bricks', 'door+wrecker', 'crane+wrecker', 'crane+goalie',
   // The same thing twice, or two that share a bit in USED.
-  'hoop+hoop', 'hoop+curl', 'hoop+blades', 'hoop+goalie', 'hoop+wrecker', 'hoop+susan', 'crane+susan', 'carousel+susan', 'turner+susan', 'trap+susan', 'mill+susan', 'wheel+susan', 'propeller+susan', 'crane+hoop', 'carousel+hoop', 'turner+hoop', 'trap+hoop', 'mill+hoop', 'wheel+hoop', 'propeller+hoop', 'rack+eight', 'rack+beach', 'rack+magnet', 'bumper+bumper', 'bumper+prism', 'propeller+blades', 'propeller+goalie', 'propeller+wrecker', 'button+goalie', 'plate+goalie']
+  'hoop+hoop', 'hoop+curl', 'hoop+blades', 'hoop+goalie', 'hoop+wrecker', 'hoop+susan', 'crane+susan', 'carousel+susan', 'turner+susan', 'trap+susan', 'mill+susan', 'propeller+susan', 'crane+hoop', 'carousel+hoop', 'turner+hoop', 'trap+hoop', 'mill+hoop', 'propeller+hoop', 'rack+eight', 'rack+beach', 'rack+magnet', 'bumper+bumper', 'bumper+prism', 'propeller+blades', 'propeller+goalie', 'propeller+wrecker', 'button+goalie', 'plate+goalie']
 export const PAIRS = Object.keys(ACROSS).flatMap((a) => Object.keys(FINISH).map((f) => `${a}+${f}`)).filter((k) => !DONE.includes(k) && (!k.endsWith('+none') || k === 'hoop+none'))
 
 /** One way across and one finish. */
@@ -384,7 +379,7 @@ export function crowded(h: Draft) {
   const box = (o: { c: Vec; w: number; h: number; angle: number; move?: Vec }): Span => { const e = (Math.abs(Math.cos(o.angle)) * o.h + Math.abs(Math.sin(o.angle)) * o.w) / 2 + Math.abs(o.move?.x ?? 0); return [o.c.x - e, o.c.x + e] }
   const wide = (points: Vec[], pad: number): Span => [Math.min(...points.map((p) => p.x)) - pad, Math.max(...points.map((p) => p.x)) + pad]
   const others = [...[...(h.traps ?? []), ...(h.seesaws ?? []), ...(h.zones ?? []).filter((z) => z.skip)].map(box), ...(h.turners ?? []).map((o): Span => { const e = Math.sin(o.swing ?? 1.5) * o.len + o.w / 2 + 2; return [o.c.x - e, o.c.x + e] }), ...(h.chutes ?? []).map((o) => wide(o.points, o.w / 2))]
-  const spots = [...(h.portals ?? []).flatMap((o) => [{ c: o.a, r: o.r }, { c: o.b, r: o.r }]), ...(h.pipes ?? []).flatMap((o) => [{ c: o.from, r: 6 }, { c: o.to, r: 7 }]), ...(h.ramps ?? []).map((o) => ({ c: o.c, r: 10 })), ...(h.cannons ?? []).map((o) => ({ c: o.c, r: 8 })), ...(h.discs ?? []), ...(h.wheels ?? []).map((o) => ({ c: o.c, r: o.r + BASKET }))]
+  const spots = [...(h.portals ?? []).flatMap((o) => [{ c: o.a, r: o.r }, { c: o.b, r: o.r }]), ...(h.pipes ?? []).flatMap((o) => [{ c: o.from, r: 6 }, { c: o.to, r: 7 }]), ...(h.ramps ?? []).map((o) => ({ c: o.c, r: 10 })), ...(h.cannons ?? []).map((o) => ({ c: o.c, r: 8 })), ...(h.discs ?? [])]
   return (h.bridges ?? []).some((b) => {
     const [l, r] = box(b), reach = b.h / 2 + 1
     return others.some(([x, y]) => x < r + 2 && y > l - 2) || spots.some(({ c, r: big }) => [-1, 0, 1].some((k) => {
@@ -442,7 +437,7 @@ function judge(hole: Hole, { kind, must, extra, gate }: Idea, fine: boolean): Om
 /** The hole without its interesting way. */
 function bare(hole: Hole, kind: number): Hole {
   return {
-    ...hole, portals: undefined, cannons: undefined, ramps: undefined, trampolines: undefined, pipes: undefined, grinds: undefined, chutes: undefined, seesaws: undefined, turners: undefined, traps: undefined, wheels: undefined, mushrooms: undefined, buttons: undefined, ...(kind === U.hoop && { hoops: undefined }), ...(kind === U.knock && { balls: undefined }),
+    ...hole, portals: undefined, cannons: undefined, ramps: undefined, trampolines: undefined, pipes: undefined, grinds: undefined, chutes: undefined, seesaws: undefined, turners: undefined, traps: undefined, mushrooms: undefined, buttons: undefined, ...(kind === U.hoop && { hoops: undefined }), ...(kind === U.knock && { balls: undefined }),
     ...(kind === U.disc && { discs: undefined }), ...(kind === U.skip && { zones: hole.zones?.filter((z) => !z.skip) }),
     ...((kind === U.pane || kind === U.gap) && { panes: undefined, walls: [...hole.walls, ...(hole.panes ?? []).map((o) => ({ a: o.a, b: o.b, r: o.r }))] }),
   }

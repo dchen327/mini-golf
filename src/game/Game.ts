@@ -319,7 +319,7 @@ export class Game {
     const time = this.now
     const was = moving(b)
     this.prev = { x: b.x, y: b.y }
-    const { air, tube, kicks, pressed, gun, ride, warped, broken, tilts, basket, left, r, split, id } = b, others = b.twins.filter(moving), speeds = b.loose.map((o) => Math.hypot(o.vx, o.vy)), sunken = b.loose.map((o) => o.gone)
+    const { air, tube, kicks, pressed, gun, ride, warped, broken, tilts, r, split, id } = b, others = b.twins.filter(moving), speeds = b.loose.map((o) => Math.hypot(o.vx, o.vy)), sunken = b.loose.map((o) => o.gone)
     const speed = Math.hypot(b.vx, b.vy)
     step(this.world, b, time, this.hit)
     this.slip.x *= SLIP
@@ -368,8 +368,6 @@ export class Game {
       if (now > before + 4) { sound.knock(this.hole.balls![i].weight < 0.5); navigator.vibrate?.(12) }
       if (o.gone && !sunken[i]) { sound.splash(); for (let k = 0; k < 14; k++) this.burst(o.x, o.y, 34, k % 2 ? '#fff' : '#8fd0ff', 1.2) }
     })
-    if (b.basket > basket) { sound.board(); navigator.vibrate?.(12) }
-    if (b.left && !left) sound.putt(0.3)
     if (b.r < r) { sound.shrink(); navigator.vibrate?.(12); for (let k = 0; k < 12; k++) this.burst(b.x, b.y, 24, k % 2 ? '#eaf4ff' : '#2f7df0', 1.1) }
     if (b.split && !split) { sound.split(); navigator.vibrate?.(15) }
     // One of the three has stopped, and the shot carries on as another.
@@ -538,7 +536,6 @@ export class Game {
     draw.drawDecks(c, hole, time, this.squash)
     draw.drawSeesaws(c, hole, b)
     draw.drawSwings(c, hole)
-    draw.drawWheels(c, hole, time)
     draw.drawPrisms(c, hole)
     draw.drawHoops(c, hole, time, this.back)
     draw.drawLoose(c, hole, b)
