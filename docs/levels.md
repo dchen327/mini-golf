@@ -95,4 +95,4 @@ The user asked for no lean toward any obstacle, new or old. So each way across a
 - A rated hole with no comment is liked as it is. Take it out of `fresh.json` and don't ask for a replay.
 - Clear stars only on holes that were changed because of a comment.
 - `npm run ratings` prints them. Copy new ones to `ratings.json`.
-- Four stars or more makes a favorite. The public site reshuffles by itself whenever the favorites change, so new holes land all through the list.
+- Four stars or more makes a favorite. The public site starts with five fixed easy ones and reshuffles the rest by itself whenever the favorites change, so new holes land all through the list.

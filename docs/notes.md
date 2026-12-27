@@ -19,7 +19,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Decisions
 
-- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). The whole list is shuffled, with nothing pinned: the user dropped the three easy openers and Crooked Subway's fixed spot once the tutorial went public. Swift Bombardier, the other cannon, is shuffled in.
+- Public site: favorites only (4 stars or more), reshuffled every time the list changes (this replaced newest first on 25 December 2026). Since 26 December 2026 it always starts with five easy ones that each bring in one idea (`OPENERS` in `src/App.tsx`): Wild Plumber (pipes), Brave Loop the Loop (rails), Quiet Miller (timing), Lucky Cannon Echo (cannon), Quiet Twin Peaks (hills). The user replayed and approved them after a friend found the site too hard. Everything after those is shuffled.
 - Both cannons load when the ball gets near the base (`LOAD`), with no black circle.
 - With winning shots showing, a nearly right pull snaps to the closest winner, and letting go plays the shot that was on screen. Normal play never snaps.
 - Trapdoors wobble gently before they open.

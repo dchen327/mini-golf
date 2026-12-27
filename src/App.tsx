@@ -21,6 +21,9 @@ function scramble(text: string) {
   return Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) >>> 0
 }
 
+/** Favorites always start with these: forgiving, and each brings in one idea. Pipes, rails, timing, cannons, hills. */
+const OPENERS = ['Wild Plumber', 'Brave Loop the Loop', 'Quiet Miller', 'Lucky Cannon Echo', 'Quiet Twin Peaks']
+
 /** The holes in a collection, as positions in COURSE. */
 function holesIn(shelf: Shelf, ratings: Ratings) {
   const all = COURSE.map((_, i) => i)
@@ -28,9 +31,12 @@ function holesIn(shelf: Shelf, ratings: Ratings) {
   // The same order and numbers here as on the public site. Newer favorites come after.
   const favorites = all.filter((i) => isFavorite(COURSE[i].name, {}))
   const newer = all.filter((i) => !favorites.includes(i) && isFavorite(COURSE[i].name, ratings))
-  // The list itself decides the order: the same for everyone, and reshuffled whenever a favorite is added or removed.
+  // After the openers, the list itself decides the order: the same for everyone, and reshuffled whenever a favorite is added or removed.
   const deal = scramble(favorites.map((i) => COURSE[i].name).join())
-  const place = new Map(favorites.map((i) => [i, scramble(deal + COURSE[i].name)]))
+  const place = new Map(favorites.map((i) => {
+    const first = OPENERS.indexOf(COURSE[i].name)
+    return [i, first < 0 ? scramble(deal + COURSE[i].name) : first - OPENERS.length]
+  }))
   favorites.sort((a, b) => place.get(a)! - place.get(b)!)
   return [...favorites, ...newer]
 }
