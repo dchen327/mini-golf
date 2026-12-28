@@ -4,6 +4,7 @@ import { isMuted, setMuted } from './game/sound.ts'
 import { COURSE, FRESH } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
 import { PRACTICE } from './sim/practice.ts'
+import { APPLE, installed, useOffline } from './offline.ts'
 import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
@@ -82,7 +83,7 @@ function Stars({ value, onRate }: { value?: Rating; onRate: (stars: Rating) => v
 }
 
 function Settings({ onClose, onLearn }: { onClose: () => void; onLearn: () => void }) {
-  const [quiet, setQuiet] = useState(isMuted)
+  const [quiet, setQuiet] = useState(isMuted), { saved, install } = useOffline()
   return (
     <div className="veil" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="card settings" role="dialog" aria-label="Settings" onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
@@ -90,6 +91,9 @@ function Settings({ onClose, onLearn }: { onClose: () => void; onLearn: () => vo
         <h1>Settings</h1>
         <button className="plain" role="switch" aria-checked={!quiet} onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>Sound: {quiet ? 'off' : 'on'}</button>
         <button onClick={onLearn}>Replay tutorial</button>
+        {install && <button onClick={() => void install.prompt()}>Install as an app</button>}
+        {APPLE && !installed() && <p>To install, tap Share, then Add to Home Screen.</p>}
+        {saved && <p>✓ Ready to play offline</p>}
       </div>
     </div>
   )
@@ -106,6 +110,7 @@ export default function App() {
   const [picking, setPicking] = useState(false)
   const [setting, setSetting] = useState(false)
   const [asking, setAsking] = useState(() => !met())
+  const { fresh } = useOffline()
 
   useEffect(() => {
     const g = new Game(canvas.current!, DEFAULT_TUNING, setState)
@@ -122,7 +127,11 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     void sendRatings()
+    // Stars given without a connection.
+    const onBack = () => void sendRatings()
+    window.addEventListener('online', onBack)
     return () => {
+      window.removeEventListener('online', onBack)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('hashchange', onLink)
       g.destroy()
@@ -224,6 +233,7 @@ export default function App() {
           )}
 
           {state.revealed && !state.done && !state.aiming && !state.tries && <p className="hint">Pull back until the dot turns green</p>}
+          {fresh && !state.done && !state.revealed && !state.aiming && <button className="update" onClick={() => { location.hash = slug(name) }}>New version ready. Tap to update</button>}
           {!state.done && (
             <footer>
               {!PUBLIC && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}

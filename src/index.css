@@ -110,5 +110,10 @@ footer .stars + .plain { max-width: 118px; padding: 0 6px; font-size: 13px; line
   position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px); translate: -50% 0;
   width: max-content; max-width: 94vw; padding: 5px 12px; border-radius: 14px; background: #1d2f63; color: #fff; font-size: 13px; pointer-events: none;
 }
+.update {
+  position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); translate: -50% 0;
+  width: max-content; max-width: 94vw; min-height: 36px; font-size: 13px;
+}
+.settings p { margin: 4px 0 10px; font-size: 14px; }
 @keyframes pop { from { opacity: 0; scale: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .result { animation: none; } }
