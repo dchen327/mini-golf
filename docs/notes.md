@@ -7,7 +7,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 - 28 December 2026: 116 holes are in New, shuffled: 100 new ones of every variety, and 16 unrated from the batch before.
 - 14 of the 18 record, pond and brick holes are rated and are now favorites: 4 stars for Grand Jukebox, Golden Skipping Stone and Hidden Chimney, 5 for the rest.
 - The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21, 31, 61, 71, 81, 1401, 1501 and 3001 are used, among others. Add `-f pairs=skip+hill,carousel+wind` to search only some.
-- The public site has 230 favorites, updated on 28 December 2026. Crooked Subway is the user's favorite so far, but no longer has a fixed spot.
+- The public site also has New since 29 December 2026 (the user's choice), behind a Favorites / New menu, and still takes no stars. It has 230 favorites, updated on 28 December 2026. Crooked Subway is the user's favorite so far, but no longer has a fixed spot.
 - Never found a good layout for `stargate`, `cannonball`, `asteroid`, `crater`, `pinballpipe`, `echoes`, `snake`, `icebreaker` or `skatepark`, nor most grid pairs with a propeller or bumper finish.
 - Grid pairs left out because an easy shot skips the finish: jump with bumper, goalie, mirror or curl; trapdoor with bumper, ice or mirror; turning bridge with hollow, mirror or ice; portal with magnet, hollow or ice; windmill with mirror or ice. One-way doors act like plain gaps, so none were used.
 - The computer now gives Linux 12 processors (8 GB of memory). `npm run hunt` and `npm run shots` use them all; a full `shots` check takes about 40 seconds.
@@ -67,7 +67,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 - Opening the game gets the newest page when there's a connection, and the saved one after 3 seconds or when there's none. A game left open looks for updates when it comes back into view and every half hour, then offers "New version ready".
 - The new copy only replaces the old one once every file is saved and the page matches them, so a half finished deploy can't break it.
 - Stars given offline are sent when the connection returns.
-- Only the public site installs as an app (the user's choice). God mode drops the manifest in `index.html`, but still opens without a connection.
+- Only the public site installs as an app, called Mini Golf Zen (the user's choice). God mode drops the manifest in `index.html`, but still opens without a connection.
 - `pwa.mjs` in the tools folder tests all of this against two builds.
 
 ## Test tools

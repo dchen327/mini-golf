@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Mini Golf",
-  "short_name": "Mini Golf",
+  "name": "Mini Golf Zen",
+  "short_name": "Mini Golf Zen",
   "description": "Every level can be done in one shot.",
   "start_url": "/",
   "scope": "/",

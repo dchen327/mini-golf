@@ -8,6 +8,8 @@ import { APPLE, installed, useOffline } from './offline.ts'
 import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
+/** What can be chosen. The public site leaves out holes that didn't become favorites. */
+const SHELVES: Shelf[] = PUBLIC ? ['Favorites', 'New'] : ['New', 'Favorites', 'All']
 /** Set once this player has seen the tutorial, or skipped it. */
 const TAUGHT = 'mini-golf-tutorial'
 const met = () => { try { return !!localStorage.getItem(TAUGHT) } catch { return true } }
@@ -46,6 +48,7 @@ function holesIn(shelf: Shelf, ratings: Ratings) {
 function firstShelf(ratings: Ratings): { shelf: Shelf; list: number[]; start: number } {
   const shelf = PUBLIC ? 'Favorites' : 'New', list = holesIn(shelf, ratings), start = linked()
   if (start < 0 || list.includes(start)) return { shelf, list, start: start < 0 ? list[0] ?? 0 : start }
+  if (PUBLIC && FRESH.includes(start)) return { shelf: 'New', list: FRESH, start }
   return PUBLIC ? { shelf, list: [...list, start], start } : { shelf: 'All', list: holesIn('All', ratings), start }
 }
 
@@ -207,9 +210,9 @@ export default function App() {
               <button className="dot" aria-label="Next hole" onClick={() => go(spot + 1)}>›</button>
             </nav>
             <p>
-              {!PUBLIC && <select aria-label="Collection" value={shelf} onChange={(e) => { open(e.target.value as Shelf); e.target.blur() }}>
-                {(['New', 'Favorites', 'All'] as const).map((s) => <option key={s} value={s} disabled={!holesIn(s, ratings).length}>{s}</option>)}
-              </select>} <strong>{name}</strong> <span className="clock">{clock(state.tenths)}</span>
+              <select aria-label="Collection" value={shelf} onChange={(e) => { open(e.target.value as Shelf); e.target.blur() }}>
+                {SHELVES.map((s) => <option key={s} value={s} disabled={!holesIn(s, ratings).length}>{s}</option>)}
+              </select> <strong>{name}</strong> <span className="clock">{clock(state.tenths)}</span>
             </p>
           </header>
 

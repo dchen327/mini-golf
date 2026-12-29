@@ -5,7 +5,7 @@ export type Rating = 1 | 2 | 3 | 4 | 5 | 'like' | 'dislike'
 export type Ratings = Record<string, Rating>
 const KEY = 'mini-golf-ratings', SENT = `${KEY}-sent`, PLAYER = `${KEY}-player`
 
-/** The public site has only the favorites and takes no ratings. Any other address is the full game; add ?public to see the public one. */
+/** The public site has the favorites and the new holes, and takes no ratings. Any other address is the full game; add ?public to see the public one. */
 export const PUBLIC = location.hostname === 'mini-golf-zen.vercel.app' || new URLSearchParams(location.search).has('public')
 
 /** Holes changed in any way since they were rated, even just their looks, so they need a fresh opinion. Raise the number after another rework. */

@@ -1,4 +1,4 @@
-# Mini Golf
+# Mini Golf Zen
 
 A hole-in-one game: picture the shot, take it, watch it come true.
 
@@ -30,6 +30,6 @@ The first attempt is on the `archive/first-attempt` branch.
 
 ## Public site and full game
 
-Every push to `main` updates both. The public address (named in `src/ratings.ts`) shows only the favorites in `ratings.json`, with no star ratings. Any other address, including localhost, is the full game. Add `?public` to preview the public one.
+Every push to `main` updates both. The public address (named in `src/ratings.ts`) shows the favorites in `ratings.json` and the new levels, with no star ratings. Any other address, including localhost, is the full game. Add `?public` to preview the public one.
 
 How levels get made, and what makes a good one: [docs/levels.md](docs/levels.md). What is in progress: [docs/notes.md](docs/notes.md).
