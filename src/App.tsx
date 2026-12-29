@@ -4,7 +4,7 @@ import { isMuted, setMuted } from './game/sound.ts'
 import { COURSE, FRESH } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
 import { PRACTICE } from './sim/practice.ts'
-import { APPLE, installed, useOffline } from './offline.ts'
+import { APPLE, HANDHELD, IN_CHAT, askInstall, installed, mayUpdate, useOffline } from './offline.ts'
 import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
 type Shelf = 'New' | 'Favorites' | 'All'
@@ -44,9 +44,30 @@ function holesIn(shelf: Shelf, ratings: Ratings) {
   return [...favorites, ...newer]
 }
 
+const KEPT = 'mini-golf-shelf'
+/** Load the newest version, and come back to this hole in this collection. */
+function update(shelf: Shelf, hole: number) {
+  const at = slug(COURSE[hole].name)
+  try { sessionStorage.setItem(KEPT, `${shelf} ${at}`) } catch { /* It opens in whichever collection has the hole. */ }
+  history.replaceState(null, '', `#${at}`)
+  location.reload()
+}
+/** The collection that was open before an update. */
+function keptShelf() {
+  try {
+    const [shelf, at] = (sessionStorage.getItem(KEPT) ?? '').split(' ')
+    return location.hash === `#${at}` ? SHELVES.find((s) => s === shelf) : undefined
+  } catch { return undefined }
+}
+
 /** The collection to start with. A hole someone was sent a link to is always in it. */
 function firstShelf(ratings: Ratings): { shelf: Shelf; list: number[]; start: number } {
-  const shelf = PUBLIC ? 'Favorites' : 'New', list = holesIn(shelf, ratings), start = linked()
+  const start = linked(), kept = keptShelf()
+  if (start >= 0 && kept) {
+    const list = holesIn(kept, ratings)
+    if (list.includes(start)) return { shelf: kept, list, start }
+  }
+  const shelf = PUBLIC ? 'Favorites' : 'New', list = holesIn(shelf, ratings)
   if (start < 0 || list.includes(start)) return { shelf, list, start: start < 0 ? list[0] ?? 0 : start }
   if (PUBLIC && FRESH.includes(start)) return { shelf: 'New', list: FRESH, start }
   return PUBLIC ? { shelf, list: [...list, start], start } : { shelf: 'All', list: holesIn('All', ratings), start }
@@ -94,9 +115,26 @@ function Settings({ onClose, onLearn }: { onClose: () => void; onLearn: () => vo
         <h1>Settings</h1>
         <button className="plain" role="switch" aria-checked={!quiet} onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>Sound: {quiet ? 'off' : 'on'}</button>
         <button onClick={onLearn}>Replay tutorial</button>
-        {PUBLIC && install && <button onClick={() => void install.prompt()}>Install as an app</button>}
+        {PUBLIC && install && <button onClick={askInstall}>Install as an app</button>}
         {PUBLIC && APPLE && !installed() && <p>To install, tap Share, then Add to Home Screen.</p>}
         {saved && <p>✓ Ready to play offline</p>}
+      </div>
+    </div>
+  )
+}
+
+/** How to install without the browser's own question. */
+function InstallSteps({ onClose }: { onClose: () => void }) {
+  const steps = IN_CHAT ? ['Open this page in your normal browser', 'Tap Install there']
+    : APPLE ? ['Tap Share', 'Tap Add to Home Screen', 'Tap Add']
+    : ['Open your browser’s menu', 'Tap Install app or Add to Home screen']
+  return (
+    <div className="veil" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="card" role="dialog" aria-label="Install" onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+        <button className="close" aria-label="Close" autoFocus onClick={onClose}>×</button>
+        <h1>Install</h1>
+        <p>Play it like any other app, even offline.</p>
+        <ol>{steps.map((s) => <li key={s}>{s}</li>)}</ol>
       </div>
     </div>
   )
@@ -113,7 +151,8 @@ export default function App() {
   const [picking, setPicking] = useState(false)
   const [setting, setSetting] = useState(false)
   const [asking, setAsking] = useState(() => !met())
-  const { fresh } = useOffline()
+  const [installing, setInstalling] = useState(false)
+  const { fresh, back, install, done: justInstalled } = useOffline()
 
   useEffect(() => {
     const g = new Game(canvas.current!, DEFAULT_TUNING, setState)
@@ -160,7 +199,15 @@ export default function App() {
   const leave = () => { taught(); game.current?.load(index) }
   const lesson = state?.practice ?? 0
   const spot = Math.max(0, list.indexOf(index))
-  const go = (to: number) => game.current?.load(list[(to + list.length) % list.length])
+  const go = (to: number) => {
+    const hole = list[(to + list.length) % list.length]
+    // Between levels nothing is lost by loading a new version.
+    if (fresh && mayUpdate()) update(shelf, hole)
+    else game.current?.load(hole)
+  }
+  // Or right after coming back to the game, if nothing is going on.
+  const idle = !!state && !state.busy && !state.done && !state.revealed && !lesson && !asking && !picking && !setting && !installing
+  useEffect(() => { if (fresh && back && idle && mayUpdate()) update(shelf, index) }, [fresh, back, idle, shelf, index])
   const name = COURSE[index].name
   // On the public site only new holes can be rated.
   const starred = !PUBLIC || FRESH.includes(index)
@@ -202,9 +249,11 @@ export default function App() {
         </div>
       )}
       {picking && state && !lesson && <Picker list={list} spot={spot} best={state.best} onClose={() => setPicking(false)} onGo={(to) => { setPicking(false); go(to) }} />}
+      {installing && !lesson && <InstallSteps onClose={() => setInstalling(false)} />}
       {setting && !lesson && <Settings onClose={() => setSetting(false)} onLearn={learn} />}
       {state && !lesson && (
         <>
+          {PUBLIC && HANDHELD && !justInstalled && <button className="install" onClick={() => { if (install) askInstall(); else setInstalling(true) }}>Install</button>}
           <header>
             <nav aria-label="Holes">
               <button className="dot" aria-label="Previous hole" onClick={() => go(spot - 1)}>‹</button>
@@ -238,7 +287,7 @@ export default function App() {
           )}
 
           {state.revealed && !state.done && !state.aiming && !state.tries && <p className="hint">Pull back until the dot turns green</p>}
-          {fresh && !state.done && !state.revealed && !state.aiming && <button className="update" onClick={() => { location.hash = slug(name) }}>New version ready. Tap to update</button>}
+          {fresh && !state.done && !state.revealed && !state.aiming && <button className="update" onClick={() => update(shelf, index)}>New version ready. Tap to update</button>}
           {!state.done && (
             <footer>
               {starred && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}

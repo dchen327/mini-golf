@@ -5,6 +5,8 @@ const VERSION = '__VERSION__', FILES = __FILES__, PREFIX = 'mini-golf-'
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
+    // Going back to an earlier version: start its copy over, so it counts as the newest.
+    await caches.delete(PREFIX + VERSION)
     const cache = await caches.open(PREFIX + VERSION)
     try {
       // Straight from the site, not from the browser's own store, which can be older.

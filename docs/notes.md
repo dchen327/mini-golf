@@ -66,6 +66,8 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 - `src/sw.js` saves the whole game (every level and its winning shots) on the device. The build fills in the file list and a version mark, in `vite.config.ts`. It isn't there under `npm run dev`.
 - Opening the game gets the newest page when there's a connection, and the saved one after 3 seconds or when there's none. A game left open looks for updates when it comes back into view and every half hour, then offers "New version ready".
 - The new copy only replaces the old one once every file is saved and the page matches them, so a half finished deploy can't break it.
+- A new version loads by itself when the player comes back to the game and hasn't touched it yet, or when they go to another level, once per version. It never interrupts a shot or a menu.
+- Phones and tablets show an Install button on the public site's main screen until it's installed. iPhones, and Android when the browser offers nothing, get written steps.
 - Stars given offline are sent when the connection returns.
 - Only the public site installs as an app, called Mini Golf Zen (the user's choice). God mode drops the manifest in `index.html`, but still opens without a connection.
 - `pwa.mjs` in the tools folder tests all of this against two builds.

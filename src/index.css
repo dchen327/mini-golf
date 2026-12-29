@@ -114,6 +114,12 @@ footer .stars + .plain { max-width: 118px; padding: 0 6px; font-size: 13px; line
   position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); translate: -50% 0;
   width: max-content; max-width: 94vw; min-height: 36px; font-size: 13px;
 }
+.install { position: fixed; left: 6px; top: max(13px, calc(env(safe-area-inset-top) + 5px)); min-height: 34px; padding: 0 9px; border-radius: 12px; font-size: 13px; }
+/* A finger-sized target around the small button. */
+.install::after { content: ''; position: absolute; inset: -6px 0; }
+@media (max-width: 359px) { .install { left: 2px; padding: 0 4px; font-size: 12px; } }
+.card ol { width: max-content; max-width: 100%; margin: 0 auto 12px; padding-left: 22px; text-align: left; font-size: 17px; font-weight: 800; }
+.card li { margin-bottom: 8px; }
 .settings p { margin: 4px 0 10px; font-size: 14px; }
 @keyframes pop { from { opacity: 0; scale: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .result { animation: none; } }
