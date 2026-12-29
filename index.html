@@ -11,11 +11,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Mini Golf</title>
     <script>
-      // God mode installs under its own name, so both can be on one phone.
-      if (/-god\./.test(location.hostname)) {
-        document.querySelector('link[rel=manifest]').href = '/god.webmanifest'
-        document.querySelector('meta[name=apple-mobile-web-app-title]').content = 'Golf God'
-      }
+      // Only the public site installs as an app.
+      if (/-god\./.test(location.hostname)) document.querySelectorAll('link[rel=manifest], meta[name$=web-app-capable]').forEach(function (e) { e.remove() })
     </script>
     <meta name="theme-color" content="#2fa8dc" />
     <script>

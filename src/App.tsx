@@ -91,8 +91,8 @@ function Settings({ onClose, onLearn }: { onClose: () => void; onLearn: () => vo
         <h1>Settings</h1>
         <button className="plain" role="switch" aria-checked={!quiet} onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>Sound: {quiet ? 'off' : 'on'}</button>
         <button onClick={onLearn}>Replay tutorial</button>
-        {install && <button onClick={() => void install.prompt()}>Install as an app</button>}
-        {APPLE && !installed() && <p>To install, tap Share, then Add to Home Screen.</p>}
+        {PUBLIC && install && <button onClick={() => void install.prompt()}>Install as an app</button>}
+        {PUBLIC && APPLE && !installed() && <p>To install, tap Share, then Add to Home Screen.</p>}
         {saved && <p>✓ Ready to play offline</p>}
       </div>
     </div>

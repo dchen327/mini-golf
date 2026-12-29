@@ -67,7 +67,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 - Opening the game gets the newest page when there's a connection, and the saved one after 3 seconds or when there's none. A game left open looks for updates when it comes back into view and every half hour, then offers "New version ready".
 - The new copy only replaces the old one once every file is saved and the page matches them, so a half finished deploy can't break it.
 - Stars given offline are sent when the connection returns.
-- God mode installs as "Golf God", the public site as "Mini Golf" (`public/*.webmanifest`). They're different addresses, so each keeps its own copy and best times.
+- Only the public site installs as an app (the user's choice). God mode drops the manifest in `index.html`, but still opens without a connection.
 - `pwa.mjs` in the tools folder tests all of this against two builds.
 
 ## Test tools
