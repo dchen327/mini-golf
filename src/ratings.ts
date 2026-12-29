@@ -5,7 +5,7 @@ export type Rating = 1 | 2 | 3 | 4 | 5 | 'like' | 'dislike'
 export type Ratings = Record<string, Rating>
 const KEY = 'mini-golf-ratings', SENT = `${KEY}-sent`, PLAYER = `${KEY}-player`
 
-/** The public site has the favorites and the new holes, and takes no ratings. Any other address is the full game; add ?public to see the public one. */
+/** The public site has the favorites and the new holes, and takes ratings only for the new ones. Any other address is the full game; add ?public to see the public one. */
 export const PUBLIC = location.hostname === 'mini-golf-zen.vercel.app' || new URLSearchParams(location.search).has('public')
 
 /** Holes changed in any way since they were rated, even just their looks, so they need a fresh opinion. Raise the number after another rework. */
@@ -14,7 +14,6 @@ const FIRST_FIVE = ['Dizzy Comet', 'Golden River', 'Bouncy Backflip', 'Dizzy Mud
 
 /** Ratings made in this browser. */
 export function savedRatings(): Ratings {
-  if (PUBLIC) return {}
   try {
     const mine = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Ratings
     const note = localStorage.getItem(`${KEY}-reworked`)
@@ -41,7 +40,7 @@ export function saveRatings(mine: Ratings) {
 let sending = false
 /** Send this browser's ratings if they changed since last time. Failed sends are tried again next time. */
 export async function sendRatings() {
-  if (sending || PUBLIC) return
+  if (sending) return
   sending = true
   try {
     for (;;) {
@@ -49,7 +48,7 @@ export async function sendRatings() {
       if (mine === (localStorage.getItem(SENT) ?? '{}')) break
       let player = localStorage.getItem(PLAYER)
       if (!player) localStorage.setItem(PLAYER, (player = crypto.randomUUID()))
-      const reply = await fetch('/api/ratings', { method: 'POST', body: `{"player":"${player}","ratings":${mine}}`, keepalive: true })
+      const reply = await fetch('/api/ratings', { method: 'POST', body: `{"player":"${player}",${PUBLIC ? '"site":"public",' : ''}"ratings":${mine}}`, keepalive: true })
       if (!reply.ok) break
       localStorage.setItem(SENT, mine)
     }

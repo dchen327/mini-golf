@@ -85,7 +85,7 @@ The user asked for no lean toward any obstacle, new or old. So each way across a
    - older holes still play exactly the same,
    - no ball escapes or gets stuck,
    - both routes really win in a browser, and the revealed shots look right.
-7. Push `main`. Both sites update: the full game, and the public one with Favorites and New but no stars.
+7. Push `main`. Both sites update: the full game, and the public one with Favorites and New, with stars only on New.
 
 ## Fixing a hole after feedback
 

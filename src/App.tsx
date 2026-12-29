@@ -31,9 +31,9 @@ const OPENERS = ['Wild Plumber', 'Brave Loop the Loop', 'Quiet Miller', 'Lucky C
 function holesIn(shelf: Shelf, ratings: Ratings) {
   const all = COURSE.map((_, i) => i)
   if (shelf !== 'Favorites') return shelf === 'New' ? FRESH : all
-  // The same order and numbers here as on the public site. Newer favorites come after.
+  // The same order and numbers here as on the public site, which has just these. Newer favorites come after.
   const favorites = all.filter((i) => isFavorite(COURSE[i].name, {}))
-  const newer = all.filter((i) => !favorites.includes(i) && isFavorite(COURSE[i].name, ratings))
+  const newer = PUBLIC ? [] : all.filter((i) => !favorites.includes(i) && isFavorite(COURSE[i].name, ratings))
   // After the openers, the list itself decides the order: the same for everyone, and reshuffled whenever a favorite is added or removed.
   const deal = scramble(favorites.map((i) => COURSE[i].name).join())
   const place = new Map(favorites.map((i) => {
@@ -162,6 +162,8 @@ export default function App() {
   const spot = Math.max(0, list.indexOf(index))
   const go = (to: number) => game.current?.load(list[(to + list.length) % list.length])
   const name = COURSE[index].name
+  // On the public site only new holes can be rated.
+  const starred = !PUBLIC || FRESH.includes(index)
   const clock = (tenths: number) => `${(tenths / 10).toFixed(1)}s`
   const best = state?.best[index] ?? 0
   const result = state && `${clock(state.tenths)}, ${state.tries === 1 ? 'first try' : `${state.tries} tries`}${best && best < state.tenths ? ` (best ${clock(best)})` : ''}`
@@ -220,7 +222,7 @@ export default function App() {
             <div className="result" role="status">
               <h1>Hole in one!</h1>
               <p>{result}</p>
-              {!PUBLIC && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
+              {starred && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
               <button className="plain" onClick={() => game.current?.restart()}>Again</button>
               {next}
               <button className="reveal" onClick={() => void game.current?.setReview(true)}>Reveal winning shots</button>
@@ -239,7 +241,7 @@ export default function App() {
           {fresh && !state.done && !state.revealed && !state.aiming && <button className="update" onClick={() => { location.hash = slug(name) }}>New version ready. Tap to update</button>}
           {!state.done && (
             <footer>
-              {!PUBLIC && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
+              {starred && <Stars value={ratings[name]} onRate={(n) => rate(name, n)} />}
               <button className="plain" onClick={() => game.current?.setShowMap(!state.revealed)}>
                 {state.revealed ? 'Hide winning shots' : 'Reveal winning shots'}
               </button>
