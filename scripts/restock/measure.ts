@@ -18,7 +18,18 @@ function inside(o: { x: number; y: number }[], x: number, y: number) {
   return k
 }
 
+/** How far a spot is outside the course. 0 inside. */
+function outside(o: { x: number; y: number }[], p: { x: number; y: number }) {
+  if (inside(o, p.x, p.y)) return 0
+  return Math.min(...o.map((b, i) => {
+    const a = o.at(i - 1)!, dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+  }))
+}
+
 function measure(kind: string, h: Hole): Kept | string {
+  // Bricks may end inside the border, but not come out the other side.
+  if (h.panes?.some((p) => outside(h.outline, p.a) > 3 || outside(h.outline, p.b) > 3)) return 'sticks out'
   const L = loopTime(h), w = newWorld(h, T), { tee, cup } = h, times = L ? [0, 0.25, 0.5, 0.75] : [0]
   const wins = (r: Route, t = r.start + L, power = r.best.power, world = w) => shoot(world, tee, r.best.angle, power, t).sunk
   const routes = rateRoutes(h, T, analyze(h, T, L ? 4 : 1, { angles: 720, powers: 32 }).ways, 14).filter((r) => r.bounces <= 3 && r.chance > 0.55)

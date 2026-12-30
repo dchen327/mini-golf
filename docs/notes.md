@@ -4,7 +4,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
-- 28 December 2026: 116 holes are in New, shuffled: 100 new ones of every variety, and 16 unrated from the batch before.
+- 30 December 2026: the first automatic batch went out by itself in 30 minutes. All 100 were looked at afterwards: two had bricks sticking out past the border, so they were taken out and `measure.ts` now checks for that. 214 holes are in New.
 - 14 of the 18 record, pond and brick holes are rated and are now favorites: 4 stars for Grand Jukebox, Golden Skipping Stone and Hidden Chimney, 5 for the rest.
 - The grid pairs a way across (`ACROSS`) with a finish (`FINISH`). `npm run hunt` searches it here. `gh workflow run hunt.yml -f seconds=300 -f seed=32` searches it on 20 GitHub machines in about 10 minutes, free because the repo is public. Fetch the results with `gh run download`. Seeds 1, 2, 11, 21, 31, 61, 71, 81, 1401, 1501 and 3001 are used, among others. Add `-f pairs=skip+hill,carousel+wind` to search only some.
 - The public site also has New since 29 December 2026 (the user's choice), behind a menu. Since 30 December 2026 the installed app opens on New, the website on the easy favorites. A new level moves to Played once it's beaten or given stars. Beaten levels and best times weren't saved at all before that day. New levels take stars there, from friends too: `npm run ratings` lists those after "public", apart from the user's own in god mode. It has 230 favorites, updated on 28 December 2026. Crooked Subway is the user's favorite so far, but no longer has a fixed spot.
