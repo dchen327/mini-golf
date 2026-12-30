@@ -1,0 +1,76 @@
+# Makes 100 more levels whenever whoever has played the most has fewer than 100
+# new ones left, and puts them live. Looks every three hours. To run it now:
+# gh workflow run restock.yml -f force=true   (add -f publish=false for a trial that changes nothing)
+name: Restock
+on:
+  schedule: [{ cron: '23 */3 * * *' }]
+  workflow_dispatch:
+    inputs:
+      force: { description: Make more even if there are plenty, type: boolean, default: false }
+      publish: { description: Put them live, type: boolean, default: true }
+      seconds: { description: Seconds per idea, default: '150' }
+permissions:
+  contents: read
+concurrency: { group: restock }
+jobs:
+  need:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { go: '${{ steps.look.outputs.go }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 50 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: look
+        run: node --experimental-strip-types --no-warnings scripts/restock/need.ts ${{ inputs.force && 'force' || '' }}
+  make:
+    needs: need
+    if: needs.need.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    env:
+      NODE_OPTIONS: --experimental-strip-types --no-warnings
+      SECONDS_EACH: ${{ inputs.seconds || '150' }}
+      SEED: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run -s hunt -- ${{ matrix.part }} 20 "$SECONDS_EACH" "$((20000 + SEED * 10))" "$(node scripts/restock/ideas.ts "$SEED")"
+      - run: node scripts/restock/measure.ts found measured.json 900
+      - uses: actions/upload-artifact@v4
+        with: { name: 'measured-${{ matrix.part }}', path: measured.json, retention-days: 5 }
+  add:
+    needs: [need, make]
+    # A machine or two failing still leaves plenty to pick from.
+    if: ${{ !cancelled() && needs.need.result != 'failure' && needs.make.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { path: measured }
+      - run: node --experimental-strip-types --no-warnings scripts/restock/add.ts 100 measured
+      - run: npm run -s mix && rm -r measured
+      - run: npm run build
+      - run: node --experimental-strip-types --no-warnings scripts/restock/verify.ts
+      - run: npm run lint
+      - if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/sim/pack.json src/sim/fresh.json src/sim/shots.json
+          git commit -m "Restock: add 100 new levels, made automatically"
+          git push origin HEAD:main

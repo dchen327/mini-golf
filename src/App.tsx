@@ -5,11 +5,13 @@ import { COURSE, FRESH } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
 import { PRACTICE } from './sim/practice.ts'
 import { APPLE, HANDHELD, IN_CHAT, askInstall, installed, mayUpdate, useOffline } from './offline.ts'
+import { isPlayed, sendPlayed } from './played.ts'
 import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
-type Shelf = 'New' | 'Favorites' | 'All'
+/** New levels move to Played once they're beaten or given stars. */
+type Shelf = 'New' | 'Played' | 'Favorites' | 'All'
 /** What can be chosen. The public site leaves out holes that didn't become favorites. */
-const SHELVES: Shelf[] = PUBLIC ? ['Favorites', 'New'] : ['New', 'Favorites', 'All']
+const SHELVES: Shelf[] = PUBLIC ? ['New', 'Played', 'Favorites'] : ['New', 'Played', 'Favorites', 'All']
 /** Set once this player has seen the tutorial, or skipped it. */
 const TAUGHT = 'mini-golf-tutorial'
 const met = () => { try { return !!localStorage.getItem(TAUGHT) } catch { return true } }
@@ -30,7 +32,8 @@ const OPENERS = ['Wild Plumber', 'Brave Loop the Loop', 'Quiet Miller', 'Lucky C
 /** The holes in a collection, as positions in COURSE. */
 function holesIn(shelf: Shelf, ratings: Ratings) {
   const all = COURSE.map((_, i) => i)
-  if (shelf !== 'Favorites') return shelf === 'New' ? FRESH : all
+  if (shelf === 'All') return all
+  if (shelf !== 'Favorites') return FRESH.filter((i) => isPlayed(i, ratings) === (shelf === 'Played'))
   // The same order and numbers here as on the public site, which has just these. Newer favorites come after.
   const favorites = all.filter((i) => isFavorite(COURSE[i].name, {}))
   const newer = PUBLIC ? [] : all.filter((i) => !favorites.includes(i) && isFavorite(COURSE[i].name, ratings))
@@ -67,9 +70,13 @@ function firstShelf(ratings: Ratings): { shelf: Shelf; list: number[]; start: nu
     const list = holesIn(kept, ratings)
     if (list.includes(start)) return { shelf: kept, list, start }
   }
-  const shelf = PUBLIC ? 'Favorites' : 'New', list = holesIn(shelf, ratings)
+  // In a browser the public site opens on the easy favorites, for people seeing it for the first time.
+  const fresh = holesIn('New', ratings), shelf = fresh.length && (!PUBLIC || installed()) ? 'New' : 'Favorites', list = shelf === 'New' ? fresh : holesIn(shelf, ratings)
   if (start < 0 || list.includes(start)) return { shelf, list, start: start < 0 ? list[0] ?? 0 : start }
-  if (PUBLIC && FRESH.includes(start)) return { shelf: 'New', list: FRESH, start }
+  if (FRESH.includes(start)) {
+    const has = isPlayed(start, ratings) ? 'Played' : 'New'
+    return { shelf: has, list: holesIn(has, ratings), start }
+  }
   return PUBLIC ? { shelf, list: [...list, start], start } : { shelf: 'All', list: holesIn('All', ratings), start }
 }
 
@@ -169,10 +176,14 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     void sendRatings()
+    void sendPlayed(savedRatings())
+    const onHide = () => { if (document.visibilityState === 'hidden') void sendPlayed(savedRatings()) }
+    document.addEventListener('visibilitychange', onHide)
     // Stars given without a connection.
     const onBack = () => void sendRatings()
     window.addEventListener('online', onBack)
     return () => {
+      document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('online', onBack)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('hashchange', onLink)
@@ -200,7 +211,14 @@ export default function App() {
   const lesson = state?.practice ?? 0
   const spot = Math.max(0, list.indexOf(index))
   const go = (to: number) => {
-    const hole = list[(to + list.length) % list.length]
+    let hole = list[(to + list.length) % list.length]
+    if (shelf === 'New') {
+      // Leave behind what's been played, so only new levels are left.
+      const rest = list.filter((i) => !isPlayed(i, ratings))
+      if (!rest.length) { open('Favorites'); return }
+      if (!rest.includes(hole)) hole = rest[0]
+      if (rest.length < list.length) setShelf({ shelf, list: rest })
+    }
     // Between levels nothing is lost by loading a new version.
     if (fresh && mayUpdate()) update(shelf, hole)
     else game.current?.load(hole)

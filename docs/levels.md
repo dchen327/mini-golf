@@ -87,6 +87,17 @@ The user asked for no lean toward any obstacle, new or old. So each way across a
    - both routes really win in a browser, and the revealed shots look right.
 7. Push `main`. Both sites update: the full game, and the public one with Favorites and New, with stars only on New.
 
+## Levels that make themselves
+
+The user asked for 100 more whenever fewer than 100 new ones are left. `.github/workflows/restock.yml` looks every three hours. It counts from whoever has played the most in the last two weeks (`/api/played`, a bare number each game sends), at most once in 20 hours, and never past 500 in New. Then:
+
+1. `ideas.ts` lists every mix of obstacles, and 20 machines try each for 150 seconds.
+2. `measure.ts` applies every rule on this page that a computer can check, including that each piece changes something.
+3. `add.ts` picks an even spread with no near copies, and names them.
+4. New is shuffled, winning shots are worked out, `verify.ts` checks that old levels didn't change and the new ones can be won, and it's pushed to `main`.
+
+All in `scripts/restock/`. When feedback turns up a new rule, add it to `measure.ts`, or the next batch will break it again. Nobody looks at pictures first, so do that when working here next: commits start with "Restock:". Always `git pull` before starting work.
+
 ## Fixing a hole after feedback
 
 - Keep the part people like fixed, and search only the part they don't.

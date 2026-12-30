@@ -1,3 +1,4 @@
+import { bestTimes, saveTime } from '../played.ts'
 import { type Ball, BALL_R, type Hole, type Tuning, type Vec, type World, CUP_R, cannonAngle, DT, launchSpeed, moving, newBall, newWorld, shoot, step } from '../sim/physics.ts'
 import { type RatedMap, loadShots, savedShots } from '../sim/shots.ts'
 import { Trail, easiest } from '../sim/review.ts'
@@ -43,7 +44,7 @@ const CONFETTI = ['#ffd23f', '#ef3d64', '#3da9fc', '#fff', '#b15cff']
 const SLIP = Math.exp(-DT * 15)
 
 export class Game {
-  state: GameState = { index: 0, tries: 0, tenths: 0, best: COURSE.map(() => 0), done: false, busy: false, aiming: false, map: null, revealed: false, review: false, practice: 0, tip: '' }
+  state: GameState = { index: 0, tries: 0, tenths: 0, best: bestTimes(), done: false, busy: false, aiming: false, map: null, revealed: false, review: false, practice: 0, tip: '' }
 
   private hole: Hole = COURSE[0]
   private world: World
@@ -456,6 +457,7 @@ export class Game {
     this.drag = null
     sound.ace()
     for (let i = 0; i < 70; i++) this.burst(this.hole.cup.x, this.hole.cup.y, 60, CONFETTI[i % CONFETTI.length], 1.4)
+    if (!practice && (!best[index] || tenths < best[index])) saveTime(COURSE[index].name, Math.max(1, tenths))
     this.set({ done: true, busy: false, best: practice ? best : best.map((s, i) => (i === index && (!s || tenths < s) ? Math.max(1, tenths) : s)) })
   }
 
