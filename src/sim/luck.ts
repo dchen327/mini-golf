@@ -3,9 +3,9 @@ import { angleAt, powerAt } from './analyze.ts'
 import { type Hole, type Tuning, newWorld, shoot } from './physics.ts'
 import type { RatedMap } from './shots.ts'
 
-const GRID = { angles: 120, powers: 16 }
+const GRID = { angles: 90, powers: 12 }
 /** Each shot is played this many times, with different luck and aimed up to a step off. `wins` counts how many went in. */
-const PLAYS = 50
+const PLAYS = 30
 
 /** Spreads the misses evenly, from -1 to 1. */
 const off = (p: number, k: number) => (((p + 1) * k) % 1) * 2 - 1

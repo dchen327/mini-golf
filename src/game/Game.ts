@@ -80,6 +80,8 @@ export class Game {
   private turns: draw.Turn[] = []
   /** How brightly each peg is still glowing from a hit, 0-1. */
   private lit: number[] = []
+  /** When a peg last rang. */
+  private rang = 0
   private onPad = false
 
   private scale = 1
@@ -428,7 +430,11 @@ export class Game {
     const { tee, cup, pegs } = this.hole, balls = [this.ball, ...this.ball.twins]
     const near = pegs!.map((p, i) => ({ i, far: Math.min(...balls.filter((t) => t.plinks && !t.sunk).map((t) => Math.hypot(t.x - p.c.x, t.y - p.c.y))) - p.r })).sort((a, b) => a.far - b.far)
     this.lit = [...this.lit]
-    for (const { i } of near.slice(0, hits)) { this.lit[i] = 1; sound.plink((tee.y - pegs![i].c.y) / (tee.y - cup.y)) }
+    for (const { i } of near.slice(0, hits)) this.lit[i] = 1
+    // Spaced out a little, or a full board rattles.
+    if (Math.abs(this.ticks - this.rang) < 14) return
+    this.rang = this.ticks
+    sound.plink((tee.y - pegs![near[0].i].c.y) / (tee.y - cup.y))
   }
 
   /** What to change about a tutorial shot that missed. */

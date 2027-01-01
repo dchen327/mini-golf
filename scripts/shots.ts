@@ -18,7 +18,8 @@ const load = (): ShotFile | null => (existsSync(file) ? JSON.parse(readFileSync(
 
 /** Does the hole still play as saved? Tries both sides of every winning patch's edge, and every 29th shot. */
 function same(hole: Hole, saved: Saved) {
-  if (hole.pegs) return JSON.stringify(pack(hole, luckMap(hole, DEFAULT_TUNING))) === JSON.stringify(saved)
+  // Checking a board of pegs takes as long as working it out again.
+  if (hole.pegs) return false
   const { angles, powers, phases, wins, routes } = unpack(saved), w = newWorld(hole, DEFAULT_TUNING), loop = loopTime(hole), grid = { angles, powers }
   for (let c = 0; c < wins.length; c++) {
     const edge = [1, -1, powers, -powers].some((d) => (wins[(c + d + wins.length) % wins.length] ?? 0) !== wins[c])

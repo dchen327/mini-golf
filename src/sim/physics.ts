@@ -555,8 +555,8 @@ function walls(w: World, b: Ball, flying: boolean, steep: boolean, onHit?: OnHit
   }
   b.clear = nearest
   if (!nearest) b.free = 0
-  // Come to rest against a wall at the bottom of a slope.
-  if (steep && nearest === 0 && b.vx * b.vx + b.vy * b.vy < 100) b.vx = b.vy = 0
+  // Come to rest against a wall at the bottom of a slope. Not among pegs, where the wind has to get every ball through.
+  if (steep && !w.hole.pegs && nearest === 0 && b.vx * b.vx + b.vy * b.vy < 100) b.vx = b.vy = 0
 }
 
 /** Further than the ball can move in one step. */

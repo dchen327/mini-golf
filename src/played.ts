@@ -13,6 +13,13 @@ export function saveTime(name: string, tenths: number) {
   try { localStorage.setItem(KEY, JSON.stringify(times)) } catch { /* Private browsing: it lasts until the page closes. */ }
 }
 
+/** Drop the time for a hole that has changed, so it counts as new again. */
+export function forget(name: string) {
+  if (!times[name]) return
+  delete times[name]
+  try { localStorage.setItem(KEY, JSON.stringify(times)) } catch { /* As above. */ }
+}
+
 /** Beaten, or given stars: either way this player is done with it. */
 export const isPlayed = (hole: number, ratings: Ratings) => { const { name } = COURSE[hole]; return !!times[name] || !!ratings[name] }
 
