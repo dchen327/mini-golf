@@ -56,6 +56,7 @@ footer .plain { padding: 0 12px; font-size: 14px; }
 /* Without stars, centred on the screen rather than in the space beside the gear. */
 footer .plain:first-child { position: relative; left: 22px; margin: 0 auto; }
 footer .stars + .plain { max-width: 118px; padding: 0 6px; font-size: 13px; line-height: 1.2; }
+footer.racing .plain { left: 0; }
 .gear { flex: none; display: grid; place-items: center; width: 44px; padding: 0; background: #1d2f63; color: #fff; }
 .stars { display: flex; justify-content: center; }
 .stars button { width: min(34px, 7.6vw); padding: 0; background: none; color: #1d2f6366; font-size: 26px; line-height: 1; }
@@ -117,6 +118,25 @@ footer .stars + .plain { max-width: 118px; padding: 0 6px; font-size: 13px; line
 .install { position: fixed; left: 6px; top: max(13px, calc(env(safe-area-inset-top) + 5px)); min-height: 34px; padding: 0 9px; border-radius: 12px; font-size: 13px; }
 /* A finger-sized target around the small button. */
 .install::after { content: ''; position: absolute; inset: -6px 0; }
+/* The same on the other side, for the daily race. */
+.today { position: fixed; right: 6px; top: max(13px, calc(env(safe-area-inset-top) + 5px)); min-height: 34px; padding: 0 9px; border-radius: 12px; font-size: 13px; }
+.today::after { content: ''; position: absolute; inset: -6px 0; }
+@media (max-width: 359px) { .today { right: 2px; padding: 0 2px; font-size: 11px; } }
+.daily { display: flex; flex-direction: column; max-height: 82vh; top: 48%; padding-bottom: 16px; }
+.daily form { display: contents; }
+.daily form button { width: 100%; flex: none; }
+.daily > button { flex: none; }
+.daily .time { font-size: 14px; }
+.daily .time strong { display: block; font-size: 38px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.card .small { margin: 8px 0 4px; font-size: 13px; }
+.card .board { width: 100%; margin: 12px 0; padding: 0; overflow-y: auto; list-style: none; font-size: 15px; }
+.card .board li { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; padding: 5px 10px; border-radius: 10px; background: #ffffff14; font-variant-numeric: tabular-nums; }
+.card .board .me { background: #ffd23f; color: #2b2350; }
+.board .place { min-width: 18px; }
+.board .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board small { display: block; font-size: 11px; font-weight: 600; opacity: 0.8; }
+.daily .row { display: flex; justify-content: center; }
+.daily .row .text { margin: 2px 0 -8px; padding: 0 6px; font-size: 13px; white-space: nowrap; }
 @media (max-width: 359px) { .install { left: 2px; padding: 0 4px; font-size: 12px; } }
 .card ol { width: max-content; max-width: 100%; margin: 0 auto 12px; padding-left: 22px; text-align: left; font-size: 17px; font-weight: 800; }
 .card li { margin-bottom: 8px; }

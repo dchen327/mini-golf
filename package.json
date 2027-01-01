@@ -14,6 +14,7 @@
     "pool": "node --experimental-strip-types --no-warnings scripts/pool.ts",
     "hunt": "node --experimental-strip-types --no-warnings scripts/hunt.ts",
     "shots": "node --experimental-strip-types --no-warnings scripts/shots.ts",
+    "daily": "node --experimental-strip-types --no-warnings scripts/daily.ts",
     "mix": "node --experimental-strip-types --no-warnings scripts/mix.ts",
     "ratings": "node --env-file=.env.local --experimental-strip-types --no-warnings scripts/ratings.ts"
   },

@@ -34,3 +34,7 @@ The first attempt is on the `archive/first-attempt` branch.
 Every push to `main` updates both. The public address (named in `src/ratings.ts`) shows the favorites in `ratings.json` and the new levels, and only the new ones can be rated. Any other address, including localhost, is the full game. Add `?public` to preview the public one.
 
 How levels get made, and what makes a good one: [docs/levels.md](docs/levels.md). What is in progress: [docs/notes.md](docs/notes.md).
+
+## Daily race
+
+The Daily button opens five levels that are the same for everyone that day. `src/daily.ts` has the rules, `src/Daily.tsx` the screens and `api/daily.ts` the leaderboard. `npm run daily` plans more days.

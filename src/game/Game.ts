@@ -46,6 +46,9 @@ const SLIP = Math.exp(-DT * 15)
 export class Game {
   state: GameState = { index: 0, tries: 0, tenths: 0, best: bestTimes(), done: false, busy: false, aiming: false, map: null, revealed: false, review: false, practice: 0, tip: '' }
 
+  /** Called with the level's number the moment a ball drops. */
+  onAce: ((index: number) => void) | null = null
+
   private hole: Hole = COURSE[0]
   private world: World
   private ball: Ball
@@ -480,6 +483,7 @@ export class Game {
     for (let i = 0; i < 70; i++) this.burst(this.hole.cup.x, this.hole.cup.y, 60, CONFETTI[i % CONFETTI.length], 1.4)
     if (!practice && (!best[index] || tenths < best[index])) saveTime(COURSE[index].name, Math.max(1, tenths))
     this.set({ done: true, busy: false, best: practice ? best : best.map((s, i) => (i === index && (!s || tenths < s) ? Math.max(1, tenths) : s)) })
+    if (!practice) this.onAce?.(index)
   }
 
   private animate(dt: number) {

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { DailyCard, RaceClock } from './Daily.tsx'
+import { type Race, BREATHER, finished, keepRace, levels, savedRace, sendRace, today } from './daily.ts'
 import { Game, type GameState } from './game/Game.ts'
 import { isMuted, setMuted } from './game/sound.ts'
 import { COURSE, FRESH } from './sim/course.ts'
@@ -18,6 +20,8 @@ const met = () => { try { return !!localStorage.getItem(TAUGHT) } catch { return
 
 /** A link straight to one hole, like #crooked-subway. It keeps working when the numbers change. */
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+/** A link to the daily race. */
+const toDaily = () => location.hash === '#daily'
 const linked = () => COURSE.findIndex((h) => location.hash.length > 1 && slug(h.name) === location.hash.slice(1).toLowerCase())
 /** Turns text into a scrambled number. */
 function scramble(text: string) {
@@ -160,27 +164,39 @@ export default function App() {
   const [asking, setAsking] = useState(() => !met())
   const [installing, setInstalling] = useState(false)
   const { fresh, back, install, done: justInstalled } = useOffline()
+  /** The daily race: whether its card is open, the run going on, the one that counts, and one just done for fun. */
+  const [daily, setDaily] = useState(toDaily)
+  const [race, setRace] = useState<Race | null>(null)
+  const [counted, setCounted] = useState(savedRace)
+  const [fun, setFun] = useState<Race | null>(null)
+  const racing = useRef(false)
+  useEffect(() => { racing.current = !!race }, [race])
+  /** The level to go back to after a race. */
+  const home = useRef(first.start)
 
   useEffect(() => {
     const g = new Game(canvas.current!, DEFAULT_TUNING, setState)
     game.current = g
     g.load(first.start)
-    if (linked() >= 0) history.replaceState(null, '', location.pathname + location.search)
+    if (linked() >= 0 || toDaily()) history.replaceState(null, '', location.pathname + location.search)
     // A link pasted into a page that's already open.
-    const onLink = () => { if (linked() >= 0) location.reload() }
+    const onLink = () => { if (linked() >= 0 || toDaily()) location.reload() }
     window.addEventListener('hashchange', onLink)
     const onKey = (e: KeyboardEvent) => {
       // Leave Ctrl+R and Cmd+R to reload the page.
       if (e.target instanceof HTMLInputElement) return
+      // Stopping a bad shot early would be unfair to phones, which can't.
+      if (racing.current) return
       if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) g.restart()
     }
     window.addEventListener('keydown', onKey)
     void sendRatings()
     void sendPlayed(savedRatings())
+    void sendRace(savedRace()).catch(() => {})
     const onHide = () => { if (document.visibilityState === 'hidden') void sendPlayed(savedRatings()) }
     document.addEventListener('visibilitychange', onHide)
-    // Stars given without a connection.
-    const onBack = () => void sendRatings()
+    // Stars given and races run without a connection.
+    const onBack = () => { void sendRatings(); void sendRace(savedRace()).catch(() => {}) }
     window.addEventListener('online', onBack)
     return () => {
       document.removeEventListener('visibilitychange', onHide)
@@ -199,6 +215,43 @@ export default function App() {
   }
 
   const index = state?.index ?? 0
+  // Each ace in a race stops the clock, and the next level follows by itself.
+  useEffect(() => {
+    const g = game.current
+    if (!race || !g) return
+    g.onAce = (hole) => {
+      if (hole !== levels(race.day)[race.splits.length]) return
+      const now = Date.now(), next = { ...race, splits: [...race.splits, Math.max(5, Math.round((now - race.from) / 100))], from: now + BREATHER }
+      keepRace(next)
+      setRace(next)
+      if (!next.fun) setCounted(next)
+    }
+    return () => { g.onAce = null }
+  }, [race])
+  useEffect(() => {
+    if (!race) return
+    const over = finished(race)
+    const timer = setTimeout(() => {
+      if (!over) { game.current?.load(levels(race.day)[race.splits.length]); return }
+      if (race.fun) setFun(race)
+      setRace(null)
+      game.current?.load(home.current)
+      setDaily(true)
+    }, Math.max(0, race.from - Date.now()) + (over ? 500 : 0))
+    return () => clearTimeout(timer)
+  }, [race])
+  const startRace = (again: boolean) => {
+    const kept = again ? null : savedRace(), next = kept ?? { day: today(), splits: [], from: Date.now(), ...(again && { fun: true }) }
+    home.current = index
+    setDaily(false)
+    setFun(null)
+    keepRace(next)
+    if (!again) setCounted(next)
+    setRace(next)
+  }
+  const quitRace = () => { setRace(null); game.current?.load(home.current) }
+  /** It may be a new day since the page was opened. */
+  const openDaily = () => { setCounted(savedRace()); setFun(null); setDaily(true) }
   const open = (next: Shelf) => {
     const holes = holesIn(next, ratings)
     setShelf({ shelf: next, list: holes })
@@ -224,7 +277,7 @@ export default function App() {
     else game.current?.load(hole)
   }
   // Or right after coming back to the game, if nothing is going on.
-  const idle = !!state && !state.busy && !state.done && !state.revealed && !lesson && !asking && !picking && !setting && !installing
+  const idle = !!state && !state.busy && !state.done && !state.revealed && !lesson && !asking && !picking && !setting && !installing && !daily && !race
   useEffect(() => { if (fresh && back && idle && mayUpdate()) update(shelf, index) }, [fresh, back, idle, shelf, index])
   const name = COURSE[index].name
   // On the public site only new holes can be rated.
@@ -269,8 +322,19 @@ export default function App() {
       {picking && state && !lesson && <Picker list={list} spot={spot} best={state.best} onClose={() => setPicking(false)} onGo={(to) => { setPicking(false); go(to) }} />}
       {installing && !lesson && <InstallSteps onClose={() => setInstalling(false)} />}
       {setting && !lesson && <Settings onClose={() => setSetting(false)} onLearn={learn} />}
-      {state && !lesson && (
+      {daily && !asking && !lesson && !race && <DailyCard key={today()} day={today()} race={counted} fun={fun} onStart={startRace} onClose={() => setDaily(false)} />}
+      {state && !lesson && race && (
         <>
+          <header>
+            <nav><span className="count">Daily {levels(race.day).indexOf(index) + 1 || 1} of {levels(race.day).length}</span></nav>
+            <p><strong>{name}</strong> <RaceClock race={race} /></p>
+          </header>
+          <footer className="racing"><button className="plain" onClick={quitRace}>{race.fun ? 'Leave the race' : 'Leave (the clock keeps going)'}</button></footer>
+        </>
+      )}
+      {state && !lesson && !race && (
+        <>
+          <button className="today" onClick={openDaily}>{finished(counted) ? 'Daily ✓' : 'Daily'}</button>
           {PUBLIC && HANDHELD && !justInstalled && <button className="install" onClick={() => { if (install) askInstall(); else setInstalling(true) }}>Install</button>}
           <header>
             <nav aria-label="Holes">
