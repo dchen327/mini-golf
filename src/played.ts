@@ -23,6 +23,33 @@ export function forget(name: string) {
 /** Beaten, or given stars: either way this player is done with it. */
 export const isPlayed = (hole: number, ratings: Ratings) => { const { name } = COURSE[hole]; return !!times[name] || !!ratings[name] }
 
+const BEFORE = 'mini-golf-before'
+/** What was already played when the game was opened. Levels beaten since then stay in New until next time, so they can be replayed. */
+let begun = false
+const before = new Set<string>((() => {
+  try {
+    // Left by an update, which reloads the page in the middle of a session.
+    const kept = sessionStorage.getItem(BEFORE)
+    sessionStorage.removeItem(BEFORE)
+    if (kept) {
+      const names = JSON.parse(kept) as string[]
+      begun = true
+      return names
+    }
+  } catch { /* Start afresh. */ }
+  return []
+})())
+/** Is it still in New? */
+export function isNew(hole: number, ratings: Ratings) {
+  if (!begun) {
+    begun = true
+    for (const i of FRESH) if (isPlayed(i, ratings)) before.add(COURSE[i].name)
+  }
+  return !(before.has(COURSE[hole].name) && isPlayed(hole, ratings))
+}
+/** Carry the session over a reload. */
+export function keepSession() { try { sessionStorage.setItem(BEFORE, JSON.stringify([...before])) } catch { /* They just move to Played sooner. */ } }
+
 /** Tell the site how many of the new levels are used up, so more get made before they run out. Just a number. */
 export async function sendPlayed(ratings: Ratings) {
   if (!import.meta.env.PROD) return

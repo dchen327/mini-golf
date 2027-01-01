@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { DailyCard, RaceClock } from './Daily.tsx'
 import { type Race, BREATHER, finished, keepRace, levels, savedRace, sendRace, today } from './daily.ts'
 import { Game, type GameState } from './game/Game.ts'
-import { isMuted, setMuted } from './game/sound.ts'
+import { isMuted, setMuted, sound, unlockSound } from './game/sound.ts'
 import { COURSE, FRESH } from './sim/course.ts'
 import { DEFAULT_TUNING } from './sim/physics.ts'
 import { PRACTICE } from './sim/practice.ts'
 import { APPLE, HANDHELD, IN_CHAT, askInstall, installed, mayUpdate, useOffline } from './offline.ts'
-import { isPlayed, sendPlayed } from './played.ts'
+import { isNew, isPlayed, keepSession, sendPlayed } from './played.ts'
 import { PUBLIC, type Rating, type Ratings, isFavorite, savedRatings, saveRatings, sendRatings } from './ratings.ts'
 
-/** New levels move to Played once they're beaten or given stars. */
+/** New levels are in Played once they're beaten or given stars, and leave New the next time the game is opened. */
 type Shelf = 'New' | 'Played' | 'Favorites' | 'All'
 /** What can be chosen. The public site leaves out holes that didn't become favorites. */
 const SHELVES: Shelf[] = PUBLIC ? ['New', 'Played', 'Favorites'] : ['New', 'Played', 'Favorites', 'All']
@@ -37,7 +37,8 @@ const OPENERS = ['Wild Plumber', 'Brave Loop the Loop', 'Quiet Miller', 'Lucky C
 function holesIn(shelf: Shelf, ratings: Ratings) {
   const all = COURSE.map((_, i) => i)
   if (shelf === 'All') return all
-  if (shelf !== 'Favorites') return FRESH.filter((i) => isPlayed(i, ratings) === (shelf === 'Played'))
+  if (shelf === 'New') return FRESH.filter((i) => isNew(i, ratings))
+  if (shelf === 'Played') return FRESH.filter((i) => isPlayed(i, ratings))
   // The same order and numbers here as on the public site, which has just these. Newer favorites come after.
   const favorites = all.filter((i) => isFavorite(COURSE[i].name, {}))
   const newer = PUBLIC ? [] : all.filter((i) => !favorites.includes(i) && isFavorite(COURSE[i].name, ratings))
@@ -55,6 +56,7 @@ const KEPT = 'mini-golf-shelf'
 /** Load the newest version, and come back to this hole in this collection. */
 function update(shelf: Shelf, hole: number) {
   const at = slug(COURSE[hole].name)
+  keepSession()
   try { sessionStorage.setItem(KEPT, `${shelf} ${at}`) } catch { /* It opens in whichever collection has the hole. */ }
   history.replaceState(null, '', `#${at}`)
   location.reload()
@@ -67,6 +69,9 @@ function keptShelf() {
   } catch { return undefined }
 }
 
+/** The first level in a list that hasn't been played, or else the first. */
+const opening = (list: number[], ratings: Ratings) => list.find((i) => FRESH.includes(i) && !isPlayed(i, ratings)) ?? list[0] ?? 0
+
 /** The collection to start with. A hole someone was sent a link to is always in it. */
 function firstShelf(ratings: Ratings): { shelf: Shelf; list: number[]; start: number } {
   const start = linked(), kept = keptShelf()
@@ -76,7 +81,7 @@ function firstShelf(ratings: Ratings): { shelf: Shelf; list: number[]; start: nu
   }
   // In a browser the public site opens on the easy favorites, for people seeing it for the first time.
   const fresh = holesIn('New', ratings), shelf = fresh.length && (!PUBLIC || installed()) ? 'New' : 'Favorites', list = shelf === 'New' ? fresh : holesIn(shelf, ratings)
-  if (start < 0 || list.includes(start)) return { shelf, list, start: start < 0 ? list[0] ?? 0 : start }
+  if (start < 0 || list.includes(start)) return { shelf, list, start: start < 0 ? opening(list, ratings) : start }
   if (FRESH.includes(start)) {
     const has = isPlayed(start, ratings) ? 'Played' : 'New'
     return { shelf: has, list: holesIn(has, ratings), start }
@@ -169,6 +174,8 @@ export default function App() {
   const [race, setRace] = useState<Race | null>(null)
   const [counted, setCounted] = useState(savedRace)
   const [fun, setFun] = useState<Race | null>(null)
+  /** A race about to start, and the number on the screen. */
+  const [countdown, setCountdown] = useState<{ race: Race; n: number } | null>(null)
   const racing = useRef(false)
   useEffect(() => { racing.current = !!race }, [race])
   /** The level to go back to after a race. */
@@ -221,7 +228,7 @@ export default function App() {
     if (!race || !g) return
     g.onAce = (hole) => {
       if (hole !== levels(race.day)[race.splits.length]) return
-      const now = Date.now(), next = { ...race, splits: [...race.splits, Math.max(5, Math.round((now - race.from) / 100))], from: now + BREATHER }
+      const now = Date.now(), next = { ...race, splits: [...race.splits, Math.max(5, race.spent + Math.round((now - race.from) / 100))], spent: 0, from: now + BREATHER }
       keepRace(next)
       setRace(next)
       if (!next.fun) setCounted(next)
@@ -241,21 +248,58 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [race])
   const startRace = (again: boolean) => {
-    const kept = again ? null : savedRace(), next = kept ?? { day: today(), splits: [], from: Date.now(), ...(again && { fun: true }) }
+    const kept = again ? null : savedRace()
     home.current = index
     setDaily(false)
     setFun(null)
-    keepRace(next)
-    if (!again) setCounted(next)
-    setRace(next)
+    unlockSound()
+    sound.count(false)
+    setCountdown({ race: kept ?? { day: today(), splits: [], spent: 0, from: 0, ...(again && { fun: true }) }, n: 3 })
   }
-  const quitRace = () => { setRace(null); game.current?.load(home.current) }
+  // The level stays hidden until the clock runs.
+  useEffect(() => {
+    if (!countdown) return
+    const { race: next, n } = countdown
+    const timer = setTimeout(() => {
+      sound.count(n === 1)
+      if (n > 1) { setCountdown({ race: next, n: n - 1 }); return }
+      setCountdown(null)
+      const going = { ...next, from: Date.now() }
+      keepRace(going)
+      if (!going.fun) setCounted(going)
+      setRace(going)
+    }, 800)
+    return () => clearTimeout(timer)
+  }, [countdown])
+  /** Stop the clock and hide the level. A run for fun just ends. */
+  const pauseRace = (show: boolean) => {
+    if (race) {
+      keepRace(race)
+      if (!race.fun) setCounted(savedRace())
+      setRace(null)
+      game.current?.load(home.current)
+    }
+    setCountdown(null)
+    setDaily(show)
+  }
+  useEffect(() => {
+    if (!race && !countdown) return
+    const onHide = () => { if (document.visibilityState === 'hidden') pauseRace(true) }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  })
+  // In case the game is closed without a word.
+  useEffect(() => {
+    if (!race) return
+    const timer = setInterval(() => keepRace(race), 500)
+    return () => clearInterval(timer)
+  }, [race])
   /** It may be a new day since the page was opened. */
   const openDaily = () => { setCounted(savedRace()); setFun(null); setDaily(true) }
   const open = (next: Shelf) => {
     const holes = holesIn(next, ratings)
     setShelf({ shelf: next, list: holes })
-    game.current?.load(holes[0])
+    game.current?.load(opening(holes, ratings))
   }
   /** Remember that this player has seen the tutorial, or passed on it. */
   const taught = () => { setAsking(false); try { localStorage.setItem(TAUGHT, 'done') } catch { /* Private browsing: it asks again next time. */ } }
@@ -266,18 +310,19 @@ export default function App() {
   const go = (to: number) => {
     let hole = list[(to + list.length) % list.length]
     if (shelf === 'New') {
-      // Leave behind what's been played, so only new levels are left.
-      const rest = list.filter((i) => !isPlayed(i, ratings))
-      if (!rest.length) { open('Favorites'); return }
-      if (!rest.includes(hole)) hole = rest[0]
-      if (rest.length < list.length) setShelf({ shelf, list: rest })
+      // Past the end: on to any that were skipped, or the favorites once all are played.
+      if (to >= list.length) {
+        const rest = list.filter((i) => !isPlayed(i, ratings))
+        if (!rest.length) { open('Favorites'); return }
+        hole = rest[0]
+      }
     }
     // Between levels nothing is lost by loading a new version.
     if (fresh && mayUpdate()) update(shelf, hole)
     else game.current?.load(hole)
   }
   // Or right after coming back to the game, if nothing is going on.
-  const idle = !!state && !state.busy && !state.done && !state.revealed && !lesson && !asking && !picking && !setting && !installing && !daily && !race
+  const idle = !!state && !state.busy && !state.done && !state.revealed && !lesson && !asking && !picking && !setting && !installing && !daily && !race && !countdown
   useEffect(() => { if (fresh && back && idle && mayUpdate()) update(shelf, index) }, [fresh, back, idle, shelf, index])
   const name = COURSE[index].name
   // On the public site only new holes can be rated.
@@ -322,14 +367,15 @@ export default function App() {
       {picking && state && !lesson && <Picker list={list} spot={spot} best={state.best} onClose={() => setPicking(false)} onGo={(to) => { setPicking(false); go(to) }} />}
       {installing && !lesson && <InstallSteps onClose={() => setInstalling(false)} />}
       {setting && !lesson && <Settings onClose={() => setSetting(false)} onLearn={learn} />}
-      {daily && !asking && !lesson && !race && <DailyCard key={today()} day={today()} race={counted} fun={fun} onStart={startRace} onClose={() => setDaily(false)} />}
+      {countdown && <div className="veil countdown" role="status"><span key={countdown.n}>{countdown.n}</span></div>}
+      {daily && !asking && !lesson && !race && !countdown && <DailyCard key={today()} day={today()} race={counted} fun={fun} onStart={startRace} onClose={() => setDaily(false)} />}
       {state && !lesson && race && (
         <>
           <header>
             <nav><span className="count">Daily {levels(race.day).indexOf(index) + 1 || 1} of {levels(race.day).length}</span></nav>
             <p><strong>{name}</strong> <RaceClock race={race} /></p>
           </header>
-          <footer className="racing"><button className="plain" onClick={quitRace}>{race.fun ? 'Leave the race' : 'Leave (the clock keeps going)'}</button></footer>
+          <footer className="racing"><button className="plain" onClick={() => pauseRace(!race.fun)}>{race.fun ? 'Leave the race' : 'Pause'}</button></footer>
         </>
       )}
       {state && !lesson && !race && (

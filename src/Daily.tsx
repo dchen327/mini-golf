@@ -59,7 +59,7 @@ export function DailyCard({ day, race, fun, onStart, onClose }: { day: string; r
         <button className="close" aria-label="Close" onClick={onClose}>×</button>
         <h1>Daily race</h1>
         {!race && <p>{nice(day)}. {count} levels, one clock, the same for everyone. Only your first run counts.</p>}
-        {race && !done && <p>You’re on level {race.splits.length + 1} of {count}, and the clock is still running!</p>}
+        {race && !done && <p>Paused on level {race.splits.length + 1} of {count}, at {clock(running(race))}.</p>}
         {done && <p className="time"><strong>{clock(total(race!.splits))}</strong>{parts(race!.splits)}</p>}
         {fun && <p>Just for fun: {clock(total(fun.splits))}</p>}
         {!done && <button autoFocus onClick={() => onStart(false)}>{race ? 'Keep going' : 'Start'}</button>}

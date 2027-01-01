@@ -2,8 +2,8 @@
 import { COURSE } from './sim/course.ts'
 import days from './sim/daily.json'
 
-/** `splits`: tenths of a second for each level so far. `from`: when the clock for the next level started. It can be a moment from now. `fun`: a run after the one that counts. */
-export interface Race { day: string; splits: number[]; from: number; fun?: boolean }
+/** `splits`: tenths of a second for each level so far. `spent`: tenths on the next one before the last pause. `from`: when the clock last started, 0 when paused. It can be a moment from now. `fun`: a run after the one that counts. */
+export interface Race { day: string; splits: number[]; spent: number; from: number; fun?: boolean }
 export interface Run { id: string; name: string; splits: number[] }
 
 const KEY = 'mini-golf-daily', NAME = 'mini-golf-name', SENT = 'mini-golf-daily-sent', PLAYER = 'mini-golf-ratings-player'
@@ -28,19 +28,21 @@ export const total = (splits: number[]) => splits.reduce((a, b) => a + b, 0)
 export const clock = (tenths: number) => (tenths < 600 ? `${(tenths / 10).toFixed(1)}s` : `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`)
 /** Each level's time, rounded: 9s · 1:30 · 12s */
 export const parts = (splits: number[]) => splits.map((s) => Math.round(s / 10)).map((s) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)).join(' · ')
-export const running = (race: Race) => total(race.splits) + Math.max(0, Math.floor((Date.now() - race.from) / 100))
+/** Time on the current level so far. */
+const current = (race: Race) => race.spent + (race.from ? Math.max(0, Math.floor((Date.now() - race.from) / 100)) : 0)
+export const running = (race: Race) => total(race.splits) + current(race)
 export const finished = (race: Race | null) => !!race && race.splits.length >= levels(race.day).length
 
-/** The run that counts, if it's been started. Kept as it goes, so closing the game doesn't stop the clock. */
+/** The run that counts, if it's been started. It's always kept as paused, so the clock stops if the game is closed. */
 export function savedRace(): Race | null {
   try {
     const race = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Race | null
-    return race && race.day === today() ? race : null
+    return race && race.day === today() ? { ...race, spent: race.spent ?? 0, from: 0 } : null
   } catch { return null }
 }
 export function keepRace(race: Race) {
   if (race.fun) return
-  try { localStorage.setItem(KEY, JSON.stringify(race)) } catch { /* Private browsing: it lasts until the page closes. */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...race, spent: current(race), from: 0 })) } catch { /* Private browsing: it lasts until the page closes. */ }
 }
 
 export const NAME_OK = /^[\p{L}\p{N}\p{M} .'_-]{1,14}$/u

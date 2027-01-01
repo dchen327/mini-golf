@@ -122,6 +122,10 @@ footer.racing .plain { left: 0; }
 .today { position: fixed; right: 6px; top: max(13px, calc(env(safe-area-inset-top) + 5px)); min-height: 34px; padding: 0 9px; border-radius: 12px; font-size: 13px; }
 .today::after { content: ''; position: absolute; inset: -6px 0; }
 @media (max-width: 359px) { .today { right: 2px; padding: 0 2px; font-size: 11px; } }
+.countdown { display: grid; place-items: center; background: #0d2450b3; }
+.countdown span { font-size: 150px; font-weight: 900; line-height: 1; animation: count 0.8s ease-out both; }
+@keyframes count { from { opacity: 0; scale: 1.25; } 25% { opacity: 1; scale: 1; } 80% { opacity: 1; } to { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { .countdown span { animation: none; } }
 .daily { display: flex; flex-direction: column; max-height: 82vh; top: 48%; padding-bottom: 16px; }
 .daily form { display: contents; }
 .daily form button { width: 100%; flex: none; }
