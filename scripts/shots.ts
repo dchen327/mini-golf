@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { analyze, angleAt, loopTime, powerAt, rateRoutes } from '../src/sim/analyze.ts'
 import { COURSE } from '../src/sim/course.ts'
+import { luckMap } from '../src/sim/luck.ts'
 import { type Hole, DEFAULT_TUNING, newWorld, shoot } from '../src/sim/physics.ts'
 import { type Saved, type ShotFile, holeKey, pack, unpack } from '../src/sim/shots.ts'
 
@@ -17,6 +18,7 @@ const load = (): ShotFile | null => (existsSync(file) ? JSON.parse(readFileSync(
 
 /** Does the hole still play as saved? Tries both sides of every winning patch's edge, and every 29th shot. */
 function same(hole: Hole, saved: Saved) {
+  if (hole.pegs) return JSON.stringify(pack(hole, luckMap(hole, DEFAULT_TUNING))) === JSON.stringify(saved)
   const { angles, powers, phases, wins, routes } = unpack(saved), w = newWorld(hole, DEFAULT_TUNING), loop = loopTime(hole), grid = { angles, powers }
   for (let c = 0; c < wins.length; c++) {
     const edge = [1, -1, powers, -powers].some((d) => (wins[(c + d + wins.length) % wins.length] ?? 0) !== wins[c])
@@ -34,8 +36,8 @@ function same(hole: Hole, saved: Saved) {
 const run = (...args: string[]) => new Promise<string>((ok, fail) => execFile(process.execPath, [...process.execArgv, import.meta.filename, ...args], { maxBuffer: 1e8 }, (e, text) => (e ? fail(e) : ok(text))))
 const [job, which] = process.argv.slice(2)
 if (job === 'one') {
-  const hole = COURSE[+which], { ways, ...map } = analyze(hole, DEFAULT_TUNING)
-  console.log(JSON.stringify(pack(hole, { ...map, routes: rateRoutes(hole, DEFAULT_TUNING, ways) })))
+  const hole = COURSE[+which], work = () => { const { ways, ...map } = analyze(hole, DEFAULT_TUNING); return { ...map, routes: rateRoutes(hole, DEFAULT_TUNING, ways) } }
+  console.log(JSON.stringify(pack(hole, hole.pegs ? luckMap(hole, DEFAULT_TUNING) : work())))
 } else if (job === 'check') {
   const old = load()!
   console.log(JSON.stringify(which.split(',').map(Number).filter((i) => same(COURSE[i], old.holes[COURSE[i].name]))))

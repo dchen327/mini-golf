@@ -731,21 +731,22 @@ export function clearPatches({ angles, powers, phases, wins }: Omit<AceMap, 'way
 const SPECK = 0.12
 
 /** The winning shots: direction from the ball is aim, distance out is power. */
-export function drawAceMap(c: Ctx, tee: Vec, map: Omit<AceMap, 'ways'>) {
+export function drawAceMap(c: Ctx, tee: Vec, map: Omit<AceMap, 'ways'>, lucky = false) {
   c.beginPath()
   c.arc(tee.x, tee.y, MAP_OUT, 0, 7)
   c.fillStyle = 'rgba(10,25,60,0.45)'
   c.fill()
-  const half = Math.PI / map.angles, thick = 0.5 / map.powers, shown = clearPatches(map, true)
+  const half = Math.PI / map.angles, thick = 0.5 / map.powers, shown = lucky ? map.wins : clearPatches(map, true), most = Math.max(...shown)
   for (let i = 0; i < map.angles; i++)
     for (let j = 0; j < map.powers; j++) {
       const wins = shown[i * map.powers + j]
-      if (!wins) continue
+      // With luck about, nearly any shot can go in, so only good bets show, the best ones brightest.
+      if (!wins || (lucky && wins < most * 0.55)) continue
       const a = angleAt(map, i), p = powerAt(map, j)
       c.beginPath()
       c.arc(tee.x, tee.y, mapRadius(p + thick), a - half, a + half)
       c.arc(tee.x, tee.y, mapRadius(p - thick), a + half, a - half, true)
-      c.fillStyle = `rgba(110,215,255,${0.5 + (0.5 * wins) / map.phases})`
+      c.fillStyle = `rgba(110,215,255,${lucky ? (wins / most) ** 1.5 : 0.5 + (0.5 * wins) / map.phases})`
       c.fill()
     }
 }
@@ -1339,6 +1340,19 @@ export function drawHoops(c: Ctx, hole: Hole, time: number, back = 0) {
     arc(o.sticky ? 1.7 : 0.9, o.sticky ? '#d6fbf7' : '#ffd7a1', o.sticky ? 0 : -0.5)
     c.setLineDash([])
   }
+}
+
+/** Plinko pegs: round wooden studs that glow for a moment when hit. */
+export function drawPegs(c: Ctx, hole: Hole, lit: number[]) {
+  hole.pegs?.forEach(({ c: at, r }, i) => {
+    const dot = (x: number, y: number, size: number, color: string) => { c.beginPath(); c.arc(at.x + x, at.y + y, size, 0, 7); c.fillStyle = color; c.fill() }
+    const glow = lit[i] ?? 0
+    if (glow > 0.02) dot(0, 0, r + 3 * glow, `rgba(255,236,150,${0.6 * glow})`)
+    dot(0.5, 1.5, r, 'rgba(10,50,40,0.3)')
+    dot(0, 0, r, '#b8742f')
+    dot(0, -0.5, r * 0.84, glow > 0.02 ? '#fff3bf' : '#ffd9a0')
+    dot(-r * 0.25, -r * 0.45, r * 0.26, '#fff')
+  })
 }
 
 /** A glass triangle, with the three ways out marked. They depend on the way in, so they're only shown short and faint. */

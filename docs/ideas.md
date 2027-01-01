@@ -22,6 +22,7 @@ Each has its first level at the very front of New.
 | --- | --- | --- |
 | Mushroom (4) | Mario | Blue, like Mario's Mini Mushroom, with arrows pointing in. Shrinks the ball for the rest of the shot, so it fits through a tiny hole in a fence |
 | Prism | Light through glass | Splits the ball in three. Any of them can go in |
+| Plinko pegs | The arcade and TV game | Each peg knocks the ball left or right by luck. Needs wind behind it, so balls keep moving. Only on Lucky Plinko |
 | 8 ball (5) | Pool (the user's idea) | Same weight as yours. Off centre, the two part at about a right angle. Dead on, yours nearly stops |
 | Beach ball (5) | The user's idea | Very light, so yours only slows and turns a little |
 | Rotating ring (4) | The user's idea | A round wall with a quarter cut out. Get in through the gap, loop round the inside, come out the other end. It starts over after every miss, so nobody waits for the gap to come round. Orange ones bounce the ball across. Teal dotted ones (`sticky`) carry it smoothly round |

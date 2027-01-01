@@ -112,3 +112,9 @@ All in `scripts/restock/`. When feedback turns up a new rule, add it to `measure
 - Clear stars only on holes that were changed because of a comment.
 - `npm run ratings` prints them. Copy new ones to `ratings.json`.
 - Four stars or more makes a favorite. The public site starts with five fixed easy ones and reshuffles the rest by itself whenever the favorites change, so new holes land all through the list.
+
+## Pegs and luck
+
+Pegs (`pegs` on a hole) are the one thing that isn't the same every time: each shot gets its own `luck` in `Game.launch`. `shoot` takes a luck number too, so a test can play the same shot many times. `src/sim/luck.ts` works out the odds for "Reveal winning shots": only good bets show, the best ones brightest, and nothing snaps or turns green because no shot is certain. Such a hole has no saved winning routes.
+
+A peg must always send the ball off to one side. When it only turned the bounce a little, the wind pinned balls against pegs and one shot in six ran to the 10 second limit.

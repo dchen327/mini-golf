@@ -78,6 +78,8 @@ export class Game {
   private squash: number[] = []
   /** Which way each pool or beach ball has rolled round. */
   private turns: draw.Turn[] = []
+  /** How brightly each peg is still glowing from a hit, 0-1. */
+  private lit: number[] = []
   private onPad = false
 
   private scale = 1
@@ -140,7 +142,7 @@ export class Game {
     this.hole = hole
     this.world = newWorld(this.hole, this.tuning)
     this.ghost = this.drag = null
-    this.bits = this.swing = this.recoil = this.squash = []
+    this.bits = this.swing = this.recoil = this.squash = this.lit = []
     this.set({ revealed: false })
     this.paintCourse()
     this.restart()
@@ -240,7 +242,8 @@ export class Game {
    */
   private snap(aim: Aim): { aim: Aim; wins: boolean } {
     const { map } = this.state
-    if (!map || !this.mapLayer) return { aim, wins: false }
+    // With pegs about, nobody can promise a win.
+    if (!map || !this.mapLayer || this.hole.pegs) return { aim, wins: false }
     const sinks = (a: Aim) => shoot(this.world, this.hole.tee, a.angle, a.power, this.now).sunk
     if (sinks(aim)) return { aim, wins: true }
     const { angles, powers, wins } = map, near: { aim: Aim; off: number }[] = []
@@ -296,6 +299,7 @@ export class Game {
   private launch(aim: Aim) {
     const v = launchSpeed(aim.power, this.tuning)
     this.ball.boosted = this.ball.age = this.ball.used = 0
+    this.ball.luck = Math.floor(Math.random() * 2 ** 31)
     this.ball.vx = Math.cos(aim.angle) * v
     this.ball.vy = Math.sin(aim.angle) * v
     this.recording = new Trail()
@@ -325,7 +329,9 @@ export class Game {
     this.prev = { x: b.x, y: b.y }
     const { air, tube, kicks, pressed, gun, ride, warped, broken, tilts, r, split, id } = b, others = b.twins.filter(moving), speeds = b.loose.map((o) => Math.hypot(o.vx, o.vy)), sunken = b.loose.map((o) => o.gone), spots = b.loose.map((o) => ({ x: o.x, y: o.y }))
     const speed = Math.hypot(b.vx, b.vy)
+    const plinks = b.plinks + b.twins.reduce((n, t) => n + t.plinks, 0)
     step(this.world, b, time, this.hit)
+    if (this.hole.pegs) this.plink(b.plinks + b.twins.reduce((n, t) => n + t.plinks, 0) - plinks)
     this.slip.x *= SLIP
     this.slip.y *= SLIP
     if (tube <= 0 && b.tube <= 0 && b.warped === warped && b.id === id) {
@@ -416,6 +422,15 @@ export class Game {
     }
   }
 
+  /** Light up and ring whatever pegs were just hit. Higher up the course, higher the note. */
+  private plink(hits: number) {
+    if (hits <= 0) return
+    const { tee, cup, pegs } = this.hole, balls = [this.ball, ...this.ball.twins]
+    const near = pegs!.map((p, i) => ({ i, far: Math.min(...balls.filter((t) => t.plinks && !t.sunk).map((t) => Math.hypot(t.x - p.c.x, t.y - p.c.y))) - p.r })).sort((a, b) => a.far - b.far)
+    this.lit = [...this.lit]
+    for (const { i } of near.slice(0, hits)) { this.lit[i] = 1; sound.plink((tee.y - pegs![i].c.y) / (tee.y - cup.y)) }
+  }
+
   /** What to change about a tutorial shot that missed. */
   private judge() {
     const { shot } = PRACTICE[this.state.practice - 1], off = this.last.angle - shot.angle
@@ -467,6 +482,7 @@ export class Game {
     if (!moving(this.ball)) this.streak.shift()
     this.swing = this.swing.map((s) => s * Math.exp(-7 * dt))
     this.squash = this.squash.map((s) => (s ?? 0) * Math.exp(-6 * dt))
+    this.lit = Array.from(this.lit, (s) => (s ?? 0) * Math.exp(-3 * dt))
     this.back *= Math.exp(-7 * dt)
     this.recoil = this.recoil.map((s) => (s ?? 0) * Math.exp(-6 * dt))
     for (const p of this.bits) {
@@ -519,7 +535,7 @@ export class Game {
   private paintMap() {
     if (!this.state.map) return
     const canvas = document.createElement('canvas')
-    draw.drawAceMap(this.layer(canvas), this.hole.tee, this.state.map)
+    draw.drawAceMap(this.layer(canvas), this.hole.tee, this.state.map, !!this.hole.pegs)
     this.mapLayer = canvas
   }
 
@@ -545,6 +561,7 @@ export class Game {
     draw.drawSwings(c, hole)
     draw.drawPrisms(c, hole)
     draw.drawHoops(c, hole, time, this.back)
+    draw.drawPegs(c, hole, this.lit)
     draw.drawMagnets(c, hole, time)
     draw.drawPads(c, hole, time)
     draw.drawTargets(c, hole, time, b, this.tuning.pace)

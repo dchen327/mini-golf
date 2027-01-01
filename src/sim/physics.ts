@@ -1,5 +1,6 @@
 // Ball physics in course units (a course is 100 wide), so a hole plays the same
 // on every screen. Fixed timestep and no randomness: same shot, same result.
+// The one exception is pegs, which use the luck each shot is given.
 
 export interface Vec { x: number; y: number }
 /** A thick line. r is half its thickness. */
@@ -85,6 +86,8 @@ export interface Prism { c: Vec; r: number; spread: number }
 export interface Loose { c: Vec; r: number; weight: number; n?: number }
 /** A round wall with a quarter cut out, turning slowly. A ball that slips in through the gap loops round the inside and comes out of the gap's other end. `phase` is where the middle of the gap starts, and `period` one full turn, negative for the other way. `sticky`: the inside grips any hit, so the ball always runs smoothly round it. Without it, steep hits bounce across. */
 export interface Hoop { c: Vec; r: number; gap: number; period: number; phase: number; sticky?: boolean }
+/** A Plinko peg. Knocks the ball off a bit to one side or the other, by luck: the only thing in the game that isn't the same every time. */
+export interface Peg { c: Vec; r: number }
 export interface Hole {
   name: string
   /** Keeps the uneven bounce off curved walls that this hole was tuned and rated with. New holes leave it out. */
@@ -124,6 +127,7 @@ export interface Hole {
   prisms?: Prism[]
   balls?: Loose[]
   hoops?: Hoop[]
+  pegs?: Peg[]
 }
 
 export interface Tuning {
@@ -262,6 +266,9 @@ export interface Ball {
   /** How far round the inside of a hoop it has gone, and where it was a moment ago. */
   swept: number
   facing: number
+  /** What its next peg will do, different for every shot, and how many it has hit. */
+  luck: number
+  plinks: number
 }
 export interface Mover { x: number; y: number; vx: number; vy: number; r: number; gone: boolean }
 const NONE: number[] = []
@@ -269,7 +276,7 @@ const WHOLE: boolean[] = []
 const ALONE: Ball[] = []
 const STILL: Mover[] = []
 export function newBall(p: Vec): Ball {
-  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, fly: 0, gun: 0, kicks: 0, pressed: NONE, lost: false, clear: 0, free: 0, wait: 0, grip: 1, ride: 0, along: 0, warped: false, broken: WHOLE, tilts: NONE, r: BALL_R, id: 0, split: false, twins: ALONE, loose: STILL, swept: 0, facing: 0 }
+  return { x: p.x, y: p.y, vx: 0, vy: 0, overCup: 0, boosted: 0, sunk: false, bounces: 0, age: 0, used: 0, air: 0, tube: 0, fly: 0, gun: 0, kicks: 0, pressed: NONE, lost: false, clear: 0, free: 0, wait: 0, grip: 1, ride: 0, along: 0, warped: false, broken: WHOLE, tilts: NONE, r: BALL_R, id: 0, split: false, twins: ALONE, loose: STILL, swept: 0, facing: 0, luck: 0, plinks: 0 }
 }
 const rolling = (b: Ball) => !b.sunk && !b.lost && (b.vx !== 0 || b.vy !== 0)
 /** Whether the shot is still going. A ball that stopped dead against another can still be knocked in, so it lasts until they have all but stopped too. */
@@ -591,6 +598,7 @@ function room(w: World, b: Ball) {
   h.prisms?.forEach((o) => disc(o.c, o.r))
   h.balls?.forEach((o) => disc(o.c, o.r))
   h.hoops?.forEach((o) => disc(o.c, o.r + RIM))
+  h.pegs?.forEach((o) => disc(o.c, o.r + BALL_R))
   h.buttons?.forEach((o) => bar({ a: o.c, b: o.to ?? o.c, r: o.r }))
   h.gates?.forEach((o) => bar(o, Math.hypot(o.move.x, o.move.y)))
   h.mills?.forEach((m) => seen(Math.max(Math.abs(b.x - m.c.x) - m.half - 8, b.y - m.c.y - 10, m.c.y - m.deep - b.y)))
@@ -750,7 +758,7 @@ function move(w: World, b: Ball, time: number, onHit?: OnHit) {
         b.used |= USED.prism
         b.twins = [-1, 1].map((k, i) => {
           const c = Math.cos(k * prism.spread), s = Math.sin(k * prism.spread)
-          return { ...b, vx: b.vx * c - b.vy * s, vy: b.vx * s + b.vy * c, id: i + 1, twins: ALONE }
+          return { ...b, vx: b.vx * c - b.vy * s, vy: b.vx * s + b.vy * c, id: i + 1, twins: ALONE, luck: b.luck + (i + 1) * 0x3779b9 }
         })
       }
       const sliding = hole.chutes?.some((o) => onChute(b, o))
@@ -979,6 +987,19 @@ function move(w: World, b: Ball, time: number, onHit?: OnHit) {
     if (way > 0 || !hug(b, g, onHit, o.sticky ? 0.995 : HUG)) strike(g, 0, 0)
     else { b.used = before; b.clear = 0 }
   }
+  for (const p of hole.pegs ?? []) {
+    const g = gap(b, p.c.x, p.c.y, p.c.x, p.c.y, p.r)
+    if (g >= 0) continue
+    const nx = n.x, ny = n.y
+    if (!bounce(b, g, PEG_LOSS, 0, 0)) continue
+    b.clear = 0
+    b.plinks++
+    // Turned by luck, and always off to one side, or the wind would pin it there.
+    const a = (chance(b) * 2 - 1) * PEG_TURN, c = Math.cos(a), s = Math.sin(a), vx = b.vx * c - b.vy * s, vy = b.vx * s + b.vy * c
+    const out = Math.max(PEG_OUT, vx * nx + vy * ny), side = vy * nx - vx * ny, aside = Math.max(PEG_SIDE, Math.abs(side)) * (side < 0 ? -1 : 1)
+    b.vx = out * nx - aside * ny
+    b.vy = out * ny + aside * nx
+  }
   for (const p of hole.bumpers ?? []) {
     const g = gap(b, p.a.x, p.a.y, p.b.x, p.b.y, p.r)
     if (g >= 0 || !strike(g, 0, 0, 0)) continue
@@ -1034,6 +1055,20 @@ function move(w: World, b: Ball, time: number, onHit?: OnHit) {
   }
 }
 
+/** How much speed a peg takes, and the most it can turn a ball. */
+const PEG_LOSS = 0.5
+const PEG_TURN = 0.7
+/** A ball leaves a peg at least this fast, straight out and sideways. */
+const PEG_OUT = 12
+const PEG_SIDE = 34
+/** The next random number, 0-1, from the luck this ball was given. */
+function chance(b: Ball) {
+  b.luck = (b.luck + 0x6d2b79f5) | 0
+  let t = Math.imul(b.luck ^ (b.luck >>> 15), 1 | b.luck)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+
 /** Whether a move from one point to another passes through a wall's middle line. */
 function crosses(x0: number, y0: number, x1: number, y1: number, { a, b }: Wall) {
   const side = (px: number, py: number, qx: number, qy: number, x: number, y: number) => (qx - px) * (y - py) - (qy - py) * (x - px) > 0
@@ -1041,8 +1076,9 @@ function crosses(x0: number, y0: number, x1: number, y1: number, { a, b }: Wall)
 }
 
 export interface ShotResult { sunk: boolean; bounces: number; time: number; ball: Ball }
-export function shoot(w: World, from: Vec, angle: number, power: number, startTime = 0, onStep?: (b: Ball) => void): ShotResult {
+export function shoot(w: World, from: Vec, angle: number, power: number, startTime = 0, onStep?: (b: Ball) => void, luck = 0): ShotResult {
   const b = newBall(from)
+  b.luck = luck * 7919
   const v = launchSpeed(power, w.tuning)
   b.vx = Math.cos(angle) * v
   b.vy = Math.sin(angle) * v

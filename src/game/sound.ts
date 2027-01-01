@@ -53,6 +53,8 @@ export const sound = {
   knock: (light: boolean) => (light ? tone(240, 150, 0.16, 0.24, 'sine') : tone(1150, 820, 0.05, 0.2, 'triangle')),
   shrink: () => { tone(620, 1240, 0.22, 0.14); tone(930, 1660, 0.18, 0.07, 'sine', 0.06) },
   split: () => [659, 880, 1109].forEach((f, i) => tone(f, f, 0.3, 0.08, 'sine', i * 0.05)),
+  /** A wooden chime, higher the further up the board, 0-1. */
+  plink: (up: number) => { const note = [523, 587, 659, 784, 880, 1047][Math.max(0, Math.min(5, Math.floor(up * 6)))]; tone(note, note * 0.99, 0.22, 0.07) },
   grind: () => tone(900 + Math.random() * 500, 700, 0.05, 0.035, 'sawtooth'),
   splash: () => { tone(240, 60, 0.35, 0.3, 'sawtooth'); tone(700, 200, 0.2, 0.12, 'sine', 0.05) },
   sink: () => [0, 0.07, 0.12].forEach((d, i) => tone(420 - i * 90, 110, 0.1, 0.3 - i * 0.07, 'triangle', d)),
