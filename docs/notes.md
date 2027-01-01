@@ -4,6 +4,7 @@ What's going on right now, so nothing depends on anyone's memory. Update this wi
 
 ## Now
 
+- 1 January 2027: a Restock run failed because one of its 100 levels had no fair winning shot, which threw away all of them. `verify.ts` now takes out up to 10 such levels and lets the rest through.
 - 1 January 2027: Lucky Plinko is first in New, waiting for stars. The first version had 4 rows of pegs ("a great start"); the user wanted more rows, closer together, so it now has 9 rows of smaller ones and each ball hits about 16. The wind covers the whole course, also their wish, so every ball reaches the top from any shot. The user's idea: a prism splits the ball in three, a tailwind blows them through pegs, and winning takes luck, about 2 or 3 tries. It's the only level where the same shot can end differently. A straight shot into the prism wins about 44% of the time, measured with human-sized misses. Banks do worse. The width of the middle slot sets the odds. The automatic level maker doesn't use pegs.
 - 30 December 2026: the first automatic batch went out by itself in 30 minutes. All 100 were looked at afterwards: two had bricks sticking out past the border, so they were taken out and `measure.ts` now checks for that. 214 holes are in New.
 - 14 of the 18 record, pond and brick holes are rated and are now favorites: 4 stars for Grand Jukebox, Golden Skipping Stone and Hidden Chimney, 5 for the rest.
